@@ -1252,6 +1252,17 @@ if (getPlatform() == Platform.Android) {
   - The "play music" branch fails the future on purpose: a success makes Media3 apply its empty list over the queue being resumed.
   - Each request logs `Voice request: …` under the tag `AndroidAuto`. Google's docs let the assistant send a prepare before the play; both land here, so a song that starts twice shows up as two such lines.
 
+- **An album in a local playlist is one row, not its tracks (2026-10-17)**: "Add to a playlist" on an album stores the album itself and the playlist draws it as a single row.
+  - **The pair table became an item table.** `pair_song_local_playlist.songId` is nullable (an album has no song) and gained `itemType` (0 song, 1 album), `albumBrowseId`, `title`, `thumbnail` and `artistName`, so a row draws with no network call. `songId` stays the FK to `song`.
+  - **Two hand-written migrations, on all three platform builders**: 29 -> 30 rebuilds the table (SQLite cannot drop NOT NULL in place) and 30 -> 31 adds the nullable `artistName`; a manual migration is not listed in `autoMigrations`. Exported schema v31 comes from Room.
+  - **Rows are synthesized as a fake `SongEntity`** (`videoId = "album:<browseId>"`) so the existing row composable renders them unchanged; detection is always `PairSongLocalPlaylist.isAlbumItem`, never the fake id. `songId` being nullable forced `mapNotNull` where song lists are built.
+  - **Position comes from the table, not `tracks.size`** (`getNextPositionOfLocalPlaylist`, `COALESCE(MAX(position)+1, 0)`), because an album row leaves `tracks.size` unchanged.
+  - **One tap plays the album and carries into the rest of the list, a double tap opens the album page.** The queue is flattened from the database (`getAllPlaylistPairSongByPosition`) so an album's tracks sit at its position; the paged reader cannot grow a queue mid-list. `buildExpandedQueue(..., startAtAlbum)` keeps every entry point on the same list.
+  - **Remove is by row id** (`deletePairSongLocalPlaylistById`), since a videoId-keyed delete cannot find a NULL `songId`; the row's own sheet offers Open album / Remove. Move works because it already placed by primary key; the remote successor skips album rows.
+  - **Albums stay out of YouTube sync and out of `LocalPlaylistEntity.tracks`** by design: that list is videoIds only, and a browseId in it breaks shuffle, `getListTrackVideoId` and sync. Backup copies the raw database file, so album rows ride along.
+  - **The playlist header shows the album count beside the track count**, and shuffle picks among song rows only (an album row has no song to start from). Search and the Title sort skip album rows because they join `song`.
+  - Verified on the JVM (`:domain:compileKotlinJvm`, `:data:compileKotlinJvm`, `:composeApp:compileKotlinJvm`) and on Android (`:data:compileAndroidMain`).
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:

@@ -116,6 +116,7 @@ import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.entities.isAlbumItem
 import com.maxrave.domain.utils.FilterState
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
@@ -138,6 +139,7 @@ import com.maxrave.simpmusic.ui.component.DraggableItem
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
 import com.maxrave.simpmusic.ui.component.LoadingDialog
+import com.maxrave.simpmusic.ui.component.LocalPlaylistAlbumBottomSheet
 import com.maxrave.simpmusic.ui.component.LocalPlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
@@ -163,6 +165,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
+import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
@@ -299,6 +302,12 @@ fun LocalPlaylistScreen(
     }
 
     var itemBottomSheetShow by remember {
+        mutableStateOf(false)
+    }
+    var currentAlbum by remember {
+        mutableStateOf<Pair<SongEntity, PairSongLocalPlaylist>?>(null)
+    }
+    var albumBottomSheetShow by remember {
         mutableStateOf(false)
     }
     var playlistBottomSheetShow by remember {
@@ -1342,6 +1351,12 @@ fun LocalPlaylistScreen(
             val item = row?.first
             if (row != null && item != null) {
                 val rowKey = rowSelectionKey(row.second)
+                // An album entry is drawn through the same row but has no song behind it: a tap
+                // plays the album and carries on into the rest of the playlist, a double tap opens
+                // the album page, and the song-only actions — more sheet, add to queue, selection —
+                // are withheld so they cannot act on the placeholder.
+                val albumBrowseId = row.second.takeIf { it.isAlbumItem }?.albumBrowseId
+                val isAlbumRow = row.second.isAlbumItem
                 val content = @Composable { mod: Modifier ->
                     if (playingTrack?.videoId == item.videoId && isPlaying) {
                         SongFullWidthItems(
@@ -1349,20 +1364,38 @@ fun LocalPlaylistScreen(
                             isPlaying = true,
                             shouldShowDragHandle = changingOrder,
                             songEntity = item,
-                            onMoreClickListener = { onItemMoreClick(row) },
+                            onMoreClickListener = if (isAlbumRow) {
+                                {
+                                    currentAlbum = trackPagingItems[index]
+                                    albumBottomSheetShow = true
+                                }
+                            } else {
+                                { onItemMoreClick(row) }
+                            },
                             onClickListener = {
-                                Logger.w("PlaylistScreen", "index: $index")
-                                onPlaylistItemClick(it)
+                                if (isAlbumRow) {
+                                    albumBrowseId?.let { browseId ->
+                                        viewModel.onUIEvent(LocalPlaylistUIEvent.AlbumClick(browseId))
+                                    }
+                                } else {
+                                    Logger.w("PlaylistScreen", "index: $index")
+                                    onPlaylistItemClick(it)
+                                }
                             },
-                            onAddToQueue = {
-                                sharedViewModel.addListToQueue(
-                                    arrayListOf(item.toTrack()),
-                                )
+                            onDoubleClickListener = if (isAlbumRow && albumBrowseId != null) {
+                                { navController.navigate(AlbumDestination(browseId = albumBrowseId)) }
+                            } else {
+                                null
                             },
-                            selectionMode = selectionState.isActive,
+                            onAddToQueue = if (isAlbumRow) {
+                                null
+                            } else {
+                                { sharedViewModel.addListToQueue(arrayListOf(item.toTrack())) }
+                            },
+                            selectionMode = selectionState.isActive && !isAlbumRow,
                             isSelected = selectionState.isSelected(rowKey),
                             // No long press while reordering: that gesture already belongs to drag.
-                            onLongClick = if (changingOrder) null else ({ selectionState.start(rowKey) }),
+                            onLongClick = if (changingOrder || isAlbumRow) null else ({ selectionState.start(rowKey) }),
                             onSelectToggle = { selectionState.toggle(rowKey) },
                             modifier = mod,
                         )
@@ -1372,20 +1405,38 @@ fun LocalPlaylistScreen(
                             isPlaying = false,
                             shouldShowDragHandle = changingOrder,
                             songEntity = item,
-                            onMoreClickListener = { onItemMoreClick(row) },
+                            onMoreClickListener = if (isAlbumRow) {
+                                {
+                                    currentAlbum = trackPagingItems[index]
+                                    albumBottomSheetShow = true
+                                }
+                            } else {
+                                { onItemMoreClick(row) }
+                            },
                             onClickListener = {
-                                Logger.w("PlaylistScreen", "index: $index")
-                                onPlaylistItemClick(it)
+                                if (isAlbumRow) {
+                                    albumBrowseId?.let { browseId ->
+                                        viewModel.onUIEvent(LocalPlaylistUIEvent.AlbumClick(browseId))
+                                    }
+                                } else {
+                                    Logger.w("PlaylistScreen", "index: $index")
+                                    onPlaylistItemClick(it)
+                                }
                             },
-                            onAddToQueue = {
-                                sharedViewModel.addListToQueue(
-                                    arrayListOf(item.toTrack()),
-                                )
+                            onDoubleClickListener = if (isAlbumRow && albumBrowseId != null) {
+                                { navController.navigate(AlbumDestination(browseId = albumBrowseId)) }
+                            } else {
+                                null
                             },
-                            selectionMode = selectionState.isActive,
+                            onAddToQueue = if (isAlbumRow) {
+                                null
+                            } else {
+                                { sharedViewModel.addListToQueue(arrayListOf(item.toTrack())) }
+                            },
+                            selectionMode = selectionState.isActive && !isAlbumRow,
                             isSelected = selectionState.isSelected(rowKey),
                             // No long press while reordering: that gesture already belongs to drag.
-                            onLongClick = if (changingOrder) null else ({ selectionState.start(rowKey) }),
+                            onLongClick = if (changingOrder || isAlbumRow) null else ({ selectionState.start(rowKey) }),
                             onSelectToggle = { selectionState.toggle(rowKey) },
                             modifier = mod,
                         )
@@ -1519,6 +1570,21 @@ fun LocalPlaylistScreen(
             },
             navController = navController,
             song = track,
+        )
+    }
+    val albumEntry = currentAlbum
+    if (albumBottomSheetShow && albumEntry != null) {
+        LocalPlaylistAlbumBottomSheet(
+            onDismiss = {
+                albumBottomSheetShow = false
+                currentAlbum = null
+            },
+            onOpenAlbum = {
+                albumEntry.second.albumBrowseId?.let { browseId ->
+                    navController.navigate(AlbumDestination(browseId = browseId))
+                }
+            },
+            onRemove = { viewModel.deleteAlbumItem(uiState.id, albumEntry) },
         )
     }
     if (playlistBottomSheetShow) {

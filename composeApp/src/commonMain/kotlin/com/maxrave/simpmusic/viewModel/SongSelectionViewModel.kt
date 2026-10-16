@@ -143,6 +143,35 @@ class SongSelectionViewModel(
     }
 
     /** Removes each picked row (pair id to videoId), so a song in the playlist twice loses only that copy. */
+
+    /**
+     * Add a whole album as a single entry. Unlike [addToPlaylist] the album is not expanded to its
+     * tracks and is stored with no YouTube playlist to sync against, so a second add is allowed
+     * (an album may legitimately appear twice, as a playlist may hold a song twice).
+     */
+    fun addAlbumToPlaylist(
+        playlistId: Long,
+        albumBrowseId: String,
+        title: String?,
+        thumbnail: String?,
+    ) {
+        viewModelScope.launch {
+            localPlaylistRepository
+                .addAlbumToLocalPlaylist(
+                    id = playlistId,
+                    albumBrowseId = albumBrowseId,
+                    title = title,
+                    thumbnail = thumbnail,
+                    successMessage = getString(Res.string.added_to_playlist),
+                ).collectResource(
+                    onSuccess = { },
+                    onError = { },
+                )
+            makeToast(getString(Res.string.added_to_playlist))
+        }
+    }
+
+>>>>>>> 0668037f (feat(album): add a whole album to a local playlist as one entry)
     fun removeFromLocalPlaylist(
         playlistId: Long,
         rows: List<Pair<Int, String>>,
