@@ -3106,6 +3106,7 @@ fun PlaylistBottomSheet(
     // Opened from outside the playlist page (a Home card, a list row): the row to show and save.
     // Null on the page itself, which has its own header and heart.
     saveAs: PlaylistEntity? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
     playlistRepository: PlaylistRepository = koinInject(),
 ) {
@@ -3254,6 +3255,12 @@ fun PlaylistBottomSheet(
                         enable = !isSavedToLocal,
                     ) {
                         onSaveToLocal.invoke()
+                        hideModalBottomSheet()
+                    }
+                }
+                if (onAddToPlaylist != null) {
+                    ActionButton(icon = SimpIcons.PlaylistAdd, text = Res.string.add_to_a_playlist) {
+                        onAddToPlaylist.invoke()
                         hideModalBottomSheet()
                     }
                 }
