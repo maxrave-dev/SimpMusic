@@ -154,6 +154,7 @@ class SongSelectionViewModel(
         albumBrowseId: String,
         title: String?,
         thumbnail: String?,
+        artistName: String?,
     ) {
         viewModelScope.launch {
             localPlaylistRepository
@@ -162,6 +163,7 @@ class SongSelectionViewModel(
                     albumBrowseId = albumBrowseId,
                     title = title,
                     thumbnail = thumbnail,
+                    artistName = artistName,
                     successMessage = getString(Res.string.added_to_playlist),
                 ).collectResource(
                     onSuccess = { },
@@ -169,7 +171,6 @@ class SongSelectionViewModel(
                 )
             makeToast(getString(Res.string.added_to_playlist))
         }
-    }
 
 >>>>>>> 0668037f (feat(album): add a whole album to a local playlist as one entry)
     fun removeFromLocalPlaylist(
