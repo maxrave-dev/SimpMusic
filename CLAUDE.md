@@ -422,6 +422,7 @@ filled states render identically.
 - **Required Dependencies**:
   - libmpv: audio + video playback (bundled via `mpvSetupAll`; falls back to a system-wide libmpv when `mpv-natives/` has not been staged)
 - **Minimum macOS: 15.0** — raised from 11.0 when VLC was replaced by mpv. mpv's macOS release builds target macOS 15 (96/98 arm64 dylibs declare `minos 15.0`; on Intel `libmpv` itself does), and Conveyor rejects a lower `LSMinimumSystemVersion`. No mpv artifact covers both architectures below 15.
+- **Minimum Windows: 10 1709 (build 16299)** — `app.windows.manifests.msix.min-version` in `conveyor.conf` (2026-11-27). Conveyor's default is 1809 (17763), and Windows refuses an MSIX below its `MinVersion` at install time (`0x80073CFD`), before the app runs; a user on 1803 could not install. 1709 is the floor of both MSIX and Conveyor. The app itself is untested below 1809.
 - **Features**:
   - Deep link support (`simpmusic://` and `simpmusic.org`)
   - Mini Player window (always-on-top, resizable, draggable)
@@ -1265,6 +1266,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-11-26
+**Last updated**: 2026-11-27
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors
