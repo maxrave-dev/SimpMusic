@@ -117,6 +117,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -2057,7 +2058,7 @@ fun SheetSurface(
         }
     }
     // Concentric with the screen: the display's corner minus the inset, so both corners share a centre.
-    val radius = (rememberDisplayCornerRadius() ?: SheetFallbackDisplayCorner) - SheetInset
+    val radius = ((rememberDisplayCornerRadius() ?: SheetFallbackDisplayCorner) - SheetInset).coerceAtLeast(0.dp)
     val inset = lerp(SheetInset, 0.dp, fullHeight)
     val bottomRadius = lerp(radius, 0.dp, fullHeight)
     val shape =
