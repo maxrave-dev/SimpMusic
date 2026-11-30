@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.navigation.graph
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import com.maxrave.simpmusic.ui.navigation.destination.login.DiscordLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LastfmLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
@@ -21,7 +20,7 @@ fun NavGraphBuilder.loginScreenGraph(
     hideBottomBar: () -> Unit,
     showBottomBar: () -> Unit,
 ) {
-    composable<LoginDestination> {
+    screen<LoginDestination> {
         LoginScreen(
             innerPadding = innerPadding,
             navController = navController,
@@ -30,7 +29,7 @@ fun NavGraphBuilder.loginScreenGraph(
         )
     }
 
-    composable<SpotifyLoginDestination> {
+    screen<SpotifyLoginDestination> {
         SpotifyLoginScreen(
             innerPadding = innerPadding,
             navController = navController,
@@ -39,7 +38,7 @@ fun NavGraphBuilder.loginScreenGraph(
         )
     }
 
-    composable<DiscordLoginDestination> {
+    screen<DiscordLoginDestination> {
         // A Full build carries a Discord application and logs in through Discord's own page; a FOSS
         // build keeps the WebView login whose token kizzy uses.
         if (isDiscordOAuthAvailable()) {
@@ -59,7 +58,7 @@ fun NavGraphBuilder.loginScreenGraph(
         }
     }
 
-    composable<LastfmLoginDestination> {
+    screen<LastfmLoginDestination> {
         LastfmLoginScreen(
             innerPadding = innerPadding,
             navController = navController,
