@@ -202,8 +202,9 @@ kotlin {
             implementation(libs.native.tray)
             implementation(libs.nucleus.core.runtime)
             implementation(projects.mediaJvmUi)
-            // macOS: hand window drags to the Window Server (ui/component/MacWindowDrag.kt)
+            // Native desktop window handling: AppKit drags and Win32 borderless fullscreen.
             implementation(libs.jna)
+            implementation(libs.jna.platform)
             // Login sync QR code
             implementation(libs.zxing.core)
         }
