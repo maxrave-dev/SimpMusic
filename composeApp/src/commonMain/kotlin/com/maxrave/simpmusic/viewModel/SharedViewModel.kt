@@ -2111,8 +2111,8 @@ class SharedViewModel(
                             mediaPlayerHandler.nowPlaying.first()?.mediaId,
                         ).collect { response ->
                             if (response == 200) {
+                                setYouTubeLikeStatusFor(videoId, YouTubeLikeStatus.LIKE)
                                 makeToast(getString(Res.string.added_to_youtube_liked))
-                                getLikeStatus(videoId)
                             } else {
                                 makeToast(getString(Res.string.error))
                             }
@@ -2123,14 +2123,30 @@ class SharedViewModel(
                             mediaPlayerHandler.nowPlaying.first()?.mediaId,
                         ).collect {
                             if (it == 200) {
+                                setYouTubeLikeStatusFor(videoId, YouTubeLikeStatus.INDIFFERENT)
                                 makeToast(getString(Res.string.removed_from_youtube_liked))
-                                getLikeStatus(videoId)
                             } else {
                                 makeToast(getString(Res.string.error))
                             }
                         }
                 }
             }
+        }
+    }
+
+    /**
+     * Sets the like status from YouTube's answer, as [addToYouTubeDisliked] does, rather than reading
+     * it back: the read-back can still return the old state for a moment, which left the + showing
+     * after "Added to YouTube Liked". Only while [videoId] is still playing, and a status load still
+     * running for it is cancelled so it cannot overwrite the answer.
+     */
+    private fun setYouTubeLikeStatusFor(
+        videoId: String,
+        status: YouTubeLikeStatus,
+    ) {
+        if (mediaPlayerHandler.nowPlaying.value?.mediaId == videoId) {
+            likeStatusJob?.cancel()
+            _likeStatus.value = status
         }
     }
 
