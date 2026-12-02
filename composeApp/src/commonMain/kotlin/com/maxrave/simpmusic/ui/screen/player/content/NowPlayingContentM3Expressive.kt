@@ -100,8 +100,6 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.AddCircleOutline
-import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -785,12 +783,7 @@ internal fun ExpressiveTrackInfoRow(
                     ),
                 modifier = Modifier.size(48.dp),
             ) {
-                Crossfade(targetState = state.likeStatus) { liked ->
-                    Icon(
-                        imageVector = if (liked) SimpIcons.CheckCircle else SimpIcons.AddCircleOutline,
-                        contentDescription = "",
-                    )
-                }
+                YouTubeLikedGlyph(liked = state.likeStatus, pending = state.youTubeLikePending, videoId = state.videoId)
             }
         }
         Spacer(modifier = Modifier.size(8.dp))

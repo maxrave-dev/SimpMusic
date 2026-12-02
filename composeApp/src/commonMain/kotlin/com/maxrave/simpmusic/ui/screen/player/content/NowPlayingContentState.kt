@@ -113,6 +113,8 @@ class NowPlayingContentState(
     val timelineState: TimeLine,
     val timelineFlow: StateFlow<TimeLine>,
     val likeStatus: Boolean,
+    // The add-to-YouTube-Liked request is still waiting for YouTube.
+    val youTubeLikePending: Boolean,
     val castState: GenericCastState,
     val shouldShowVideo: Boolean,
     val isUserLoggedIn: Boolean,

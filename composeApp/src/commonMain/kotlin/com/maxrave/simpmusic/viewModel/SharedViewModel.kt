@@ -268,6 +268,15 @@ class SharedViewModel(
             pending != null && pending == now?.mediaId
         }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    // The tracks whose add-to/remove-from YouTube Liked request is still out. A set, not one id:
+    // skipping away and tapping + on the next track must not forget the first request, or coming
+    // back to that track would show no ring and let a second request go out for it.
+    private val _youTubeLikingVideoIds = MutableStateFlow<Set<String>>(emptySet())
+    val isYouTubeLikePending: StateFlow<Boolean> =
+        combine(_youTubeLikingVideoIds, mediaPlayerHandler.nowPlaying) { pending, now ->
+            now?.mediaId in pending
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /**
      * Which body of the Apple Music player was open last — held by ENUM NAME so this class stays
      * ignorant of the UI enum, which is internal to the player package.
@@ -2101,35 +2110,28 @@ class SharedViewModel(
     }
 
     fun addToYouTubeLiked() {
+        val videoId = mediaPlayerHandler.nowPlaying.value?.mediaId
+        if (videoId.isNullOrEmpty() || videoId in _youTubeLikingVideoIds.value) return
+        _youTubeLikingVideoIds.update { it + videoId }
         viewModelScope.launch {
-            val videoId = mediaPlayerHandler.nowPlaying.first()?.mediaId
-            if (videoId != null) {
+            try {
                 val like = likeStatus.value == YouTubeLikeStatus.LIKE
-                if (!like) {
-                    songRepository
-                        .addToYouTubeLiked(
-                            mediaPlayerHandler.nowPlaying.first()?.mediaId,
-                        ).collect { response ->
-                            if (response == 200) {
-                                setYouTubeLikeStatusFor(videoId, YouTubeLikeStatus.LIKE)
-                                makeToast(getString(Res.string.added_to_youtube_liked))
-                            } else {
-                                makeToast(getString(Res.string.error))
-                            }
-                        }
-                } else {
-                    songRepository
-                        .removeFromYouTubeLiked(
-                            mediaPlayerHandler.nowPlaying.first()?.mediaId,
-                        ).collect {
-                            if (it == 200) {
-                                setYouTubeLikeStatusFor(videoId, YouTubeLikeStatus.INDIFFERENT)
-                                makeToast(getString(Res.string.removed_from_youtube_liked))
-                            } else {
-                                makeToast(getString(Res.string.error))
-                            }
-                        }
+                val request =
+                    if (!like) {
+                        songRepository.addToYouTubeLiked(videoId)
+                    } else {
+                        songRepository.removeFromYouTubeLiked(videoId)
+                    }
+                request.collect { response ->
+                    if (response == 200) {
+                        setYouTubeLikeStatusFor(videoId, if (!like) YouTubeLikeStatus.LIKE else YouTubeLikeStatus.INDIFFERENT)
+                        makeToast(getString(if (!like) Res.string.added_to_youtube_liked else Res.string.removed_from_youtube_liked))
+                    } else {
+                        makeToast(getString(Res.string.error))
+                    }
                 }
+            } finally {
+                _youTubeLikingVideoIds.update { it - videoId }
             }
         }
     }
