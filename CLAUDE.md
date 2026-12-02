@@ -56,7 +56,7 @@
 
 #### 1. **composeApp/**
 - **Shared Compose Multiplatform module** - main module containing shared code
-- Supports: Android, Desktop (JVM), iOS (future)
+- Supports: Android, Desktop (JVM), iOS (opt-in: `-PenableIos=true`, Xcode project in `iosApp/`)
 - Contains all UI (Compose) and business logic
 - Source sets:
   - `commonMain/`: Shared code for all platforms
@@ -1242,6 +1242,17 @@ if (getPlatform() == Platform.Android) {
 
 - **AMOLED returns as a theme (2026-11-26)**: Settings › User interface › Theme offers System, Dark, Light and **AMOLED**. `DataStoreManager.THEME_MODE_AMOLED` (`"AMOLED"`) is stored in the same `theme_mode` key; `isDarkTheme()` reads it as dark, and `AppTheme` passes `isAmoled = true` to MaterialKolor (background/surface `#000`, onBackground/onSurface `#FFF`) and pins the Wallpaper scheme's background/surface to black, the two things the 2026-10-15 change removed. Dark itself stays the tone-6 page. Everything that was moved off `Color.Black` onto `colorScheme.background` on 2026-10-15 follows the page by itself. **The Desktop panels do not read the colour scheme**: they take the fixed `desktopPanelDark` (`#121212`, App.kt, HomeScreen, BrowseScreen, MixForYouScreen, AmbientThemeGlow), so AMOLED first changed nothing visible on Desktop; `desktopPanelDark` is now a `@ReadOnlyComposable` getter that returns black while `LocalIsAmoled` (provided by `AppTheme`) is set, and panel and window are then both black. The cold-start `windowBackground` stays `#131313`: a theme XML cannot read the setting.
 
+- **iOS app (2026-12-03, PR #2901 by blimjoe, then finished in-house)**: opt-in with `-PenableIos=true`; Xcode project `iosApp/` builds the static `ComposeApp` framework through `scripts/build-ios-framework.py :composeApp:link<Config>Framework<Target>`. Merge rule: iOS only adds (expect/actual, `|| Platform.iOS` branches); Android and Desktop code stay as dev had them.
+  - **No capabilities or entitlements, ever.** The app ships as an IPA users sign themselves, and any capability (App Groups included) makes Xcode register an explicit App ID on the builder's team (`com.maxrave.simpmusic` is taken). Hence no widget, no Control Center control, no multicast (Library sync's UDP probe is skipped; the /24 sweep remains).
+  - **Player** (`core/data/src/iosMain/.../player/`): `AvPlayerAdapter` (two AVPlayer decks for crossfade/DJ/AutoMix, math from `MpvPlayerAdapter`), `TrackAudioProcessor` on an MTAudioProcessingTap (EQ, delay, reverb, 8D, pitch, normalization; kernels copied from media3), `IosAudioCache` (AVAssetResourceLoader on `simpcache://`, sequential 2 MB fill, 8 kHz analysis), `IosDownloads` (background URLSession) and `IosVideoDownloads` (HLS). The iOS handler is the Desktop handler copied, so the adapter must fire mpv's events: `onIsLoadingChanged(true)` on load, `false` at ready, true/false on a stall. An audio interruption pauses for real: an app that takes the session for good (Apple Music) never sends "ended".
+  - **YouTube's DASH audio doubles in AVFoundation.** The fMP4 files (itags 139/140/141) also write the full length into mvhd/tkhd/mdhd, and AVFoundation adds that to the fragments: a 3:27 track read as 6:55, its second half silent (a restored position there played nothing). `FragmentedMp4.kt` zeroes those three fields when the moov holds an mvex, on the first cache chunk, cached files, downloads and analysis input. ExoPlayer and mpv never had it.
+  - **256 kbps** comes the way PipePipe gets it: WEB_REMIX with the cookie, signature/n solved by `FaradayCipherEngine` in QuickJS on a 32 MB-stack thread, `cpn` appended, only 141/774 kept (`PremiumAudio.ios.kt`). No PoToken: web_music needs one for GVS only, and Premium none.
+  - **Google Cast** through SPM `GoogleCastStatic` 4.8.6, which needs `-ObjC` in OTHER_LDFLAGS (its README; without it `+[NSLocale gck_preferredLanguageCode]` crashes at launch). Swift `GoogleCastBridge` implements Kotlin's `CastBridge`; the adapter's remote mode follows `IosCastHub`.
+  - **Lock screen**: skip ±N commands stay disabled (they take Next/Previous's places), the duration rides along with each elapsed update (it is 0 when the track changes), and the favourite button is `likeCommand` with `active` (iOS 17.1+).
+  - **Login/Library sync**: `core/service/loginSync` gained iOS (AES-GCM from CommonCrypto ECB + GHASH, zlib, getifaddrs). iOS 17+ ATS blocks plain http to IP addresses, so `NSAllowsLocalNetworking` is set; over Tailscale no Local Network prompt appears (TN3179: VPN is not local).
+  - **Restart**: iOS cannot relaunch a process, so backup restore and applying synced settings rebuild the app in-process (`restartIosApp`): UI down, handler and player released, DataStores closed through their own scopes (`IosDataStores.kt`), stopKoin, files swapped, startKoin, new UI generation.
+  - Sentry uses its own key `SENTRY_DSN_IOS` (BuildKonfig `sentryDsnIos`), Sentry KMP 0.30.0 with SPM sentry-cocoa 9.35.0.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:
@@ -1266,6 +1277,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-11-30
+**Last updated**: 2026-12-03
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors

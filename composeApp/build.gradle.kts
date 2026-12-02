@@ -59,17 +59,19 @@ kotlin {
         }
     }
 
-//    listOf(
-//        iosArm64(),
-//        iosSimulatorArm64()
-//    ).forEach { iosTarget ->
-//        iosTarget.binaries.framework {
-//            baseName = "ComposeApp"
-//            isStatic = true
-//        }
-//    }
+    // The iOS port is in progress. Opt in to compile/link diagnostics without
+    // making the unfinished Native source sets part of normal Android/Desktop builds.
+    if (providers.gradleProperty("enableIos").map(String::toBoolean).getOrElse(false)) {
+        listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
+            iosTarget.binaries.framework {
+                baseName = "ComposeApp"
+                isStatic = true
+            }
+        }
+    }
 
     jvm()
+    applyDefaultHierarchyTemplate()
 
     sourceSets {
         dependencies {
@@ -77,9 +79,12 @@ kotlin {
             val koinBom = project.dependencies.platform(libs.koin.bom)
             implementation(composeBom)
             implementation(koinBom)
-            implementation(libs.commons.io)
         }
         androidMain.dependencies {
+            implementation(libs.commons.io)
+            // Was in commonMain; androidx ui-tooling-preview ships no iOS variant.
+            implementation(libs.ui.tooling.preview)
+            api(libs.coil.network.okhttp)
             api(project.dependencies.platform(libs.koin.bom))
             api(libs.koin.android)
             implementation(libs.koin.androidx.compose)
@@ -125,7 +130,6 @@ kotlin {
             implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.material.ripple)
 
-            implementation(libs.ui.tooling.preview)
 
             // Other module
             api(projects.common)
@@ -151,7 +155,7 @@ kotlin {
 
             // Coil
             api(libs.coil.compose)
-            api(libs.coil.network.okhttp)
+            api(libs.coil.network.core)
             api(libs.kmpalette.core)
             api(libs.kmpalette.network)
             implementation(libs.materialkolor)
@@ -188,10 +192,20 @@ kotlin {
             implementation(libs.liquid.glass)
             implementation(libs.liquid.glass.shape)
         }
+        findByName("iosMain")?.dependencies {
+            implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil3.get()}")
+            implementation(libs.ktor.client.darwin)
+            // Crash reporting with its own DSN (SENTRY_DSN_IOS); iOS has no FOSS build to keep it out of.
+            implementation(libs.sentry.kmp)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
         jvmMain.dependencies {
+            implementation(libs.commons.io)
+            // Was in commonMain; androidx ui-tooling-preview ships no iOS variant.
+            implementation(libs.ui.tooling.preview)
+            api(libs.coil.network.okhttp)
             // Desktop app entry (main.kt), jpackage/Conveyor
             // packaging, and tray icon live in :desktopApp per the
             // JetBrains 2026 KMP default structure. This module keeps the
@@ -859,6 +873,11 @@ buildkonfig {
                 )
                 buildConfigField(
                     STRING,
+                    "sentryDsnIos",
+                    properties.getProperty("SENTRY_DSN_IOS") ?: "",
+                )
+                buildConfigField(
+                    STRING,
                     "lastfmApiKey",
                     properties.getProperty("LASTFM_API_KEY") ?: "",
                 )
@@ -875,12 +894,14 @@ buildkonfig {
             } catch (e: Exception) {
                 println("Failed to load secrets from local.properties: ${e.message}")
                 buildConfigField(STRING, "sentryDsn", "")
+                buildConfigField(STRING, "sentryDsnIos", "")
                 buildConfigField(STRING, "lastfmApiKey", "")
                 buildConfigField(STRING, "lastfmSecret", "")
                 buildConfigField(STRING, "discordClientId", "")
             }
         } else {
             buildConfigField(STRING, "sentryDsn", "")
+            buildConfigField(STRING, "sentryDsnIos", "")
             // A FOSS build ships no Last.fm credentials, so `isLastfmAvailable()` stays false and
             // the feature hides itself. The stub module is linked in this flavour anyway.
             buildConfigField(STRING, "lastfmApiKey", "")

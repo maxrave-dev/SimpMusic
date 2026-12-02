@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.component
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -11,13 +10,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
-import java.text.Bidi
 
+// java.text.Bidi on Android and Desktop (LyricText.android.kt / LyricText.jvm.kt); iOS has its own.
 @Composable
-internal fun rememberLyricLayoutDirection(text: String): LayoutDirection =
-    remember(text) {
-        if (Bidi(text, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()) LayoutDirection.Ltr else LayoutDirection.Rtl
-    }
+internal expect fun rememberLyricLayoutDirection(text: String): LayoutDirection
+
+/** A sung word's own reading direction, and whether every character of it runs left to right. */
+@Composable
+internal expect fun rememberWordBidi(
+    word: String,
+    lineDirection: LayoutDirection,
+): Pair<TextDirection, Boolean>
 
 /**
  * A lyric and its subtitles share an edge, while each text keeps its own reading direction.

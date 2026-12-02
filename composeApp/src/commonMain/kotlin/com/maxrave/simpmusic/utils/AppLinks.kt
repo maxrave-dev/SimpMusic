@@ -25,7 +25,7 @@ fun isAppLinkAvailable(
     when {
         appPath !in APP_LINK_PATHS -> false
         appPath == "analytics" || appPath == "taste" -> localTrackingOn
-        appPath == "recognize" -> getPlatform() == Platform.Android
+        appPath == "recognize" -> getPlatform() == Platform.Android || getPlatform() == Platform.iOS
         appPath == "library" && libraryTab == LibraryChipType.WRAPPED -> localTrackingOn
         appPath == "library" && libraryTab == LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> youTubeLoggedIn
         else -> true

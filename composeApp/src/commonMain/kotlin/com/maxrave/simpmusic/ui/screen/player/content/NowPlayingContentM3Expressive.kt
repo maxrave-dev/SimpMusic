@@ -525,7 +525,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                     },
                             ) {
                                 ExpressiveTrackInfoRow(state = state, actions = actions)
-                                if (getPlatform() == Platform.Android) {
+                                if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                                     ExpressivePlaybackControls(
                                         state = state,
                                         actions = actions,
