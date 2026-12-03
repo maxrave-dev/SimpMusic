@@ -1,4 +1,4 @@
-# TV Music: an Android TV front end for the SimpMusic core
+# SimpMusicTV: an Android TV front end for the SimpMusic core
 
 Unofficial fork, GPL-3.0. Based on SimpMusic by maxrave-dev; not affiliated with that project or Google.
 Written against SimpMusic commit f18dac0 with core 36db877. **Not yet compiled or run.**
