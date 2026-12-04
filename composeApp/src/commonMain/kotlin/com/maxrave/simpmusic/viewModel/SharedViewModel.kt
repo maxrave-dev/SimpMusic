@@ -1521,11 +1521,16 @@ class SharedViewModel(
                 song.title,
                 duration,
             ).collectLatest { res ->
-                val data = res.data
-                if (res is Resource.Success && data != null) {
-                    insertLyrics(
-                        data.toLyricsEntity(song.videoId),
-                    )
+                when (res) {
+                    is Resource.Success -> {
+                        val data = res.data
+                        if (data != null) {
+                            insertLyrics(data.toLyricsEntity(song.videoId))
+                        }
+                    }
+                    is Resource.Error -> {
+                        // Log error but don't crash
+                    }
                 }
             }
     }
