@@ -1495,16 +1495,24 @@ class SharedViewModel(
                     videoId,
                     dataStoreManager.translationLanguage.first(),
                 ).collectLatest { res ->
-                    if (res is Resource.Success && res.data != null) {
-                        insertTranslatedLyrics(
-                            TranslatedLyricsEntity(
-                                videoId = videoId,
-                                language = dataStoreManager.translationLanguage.first(),
-                                error = false,
-                                lines = res.data.lines,
-                                syncType = res.data.syncType,
-                            )
-                        )
+                    when (res) {
+                        is Resource.Success -> {
+                            val data = res.data
+                            if (data != null) {
+                                insertTranslatedLyrics(
+                                    TranslatedLyricsEntity(
+                                        videoId = videoId,
+                                        language = dataStoreManager.translationLanguage.first(),
+                                        error = false,
+                                        lines = data.lines,
+                                        syncType = data.syncType,
+                                    )
+                                )
+                            }
+                        }
+                        is Resource.Error -> {
+                            // Log error but don't crash
+                        }
                     }
                 }
         }
