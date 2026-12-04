@@ -1540,23 +1540,28 @@ class SharedViewModel(
             .getYouTubeCaption(dataStoreManager.youtubeSubtitleLanguage.first(), videoId)
             .cancellable()
             .collect { response ->
-                val data = response.data
                 when (response) {
-                    is Resource.Success if (data != null) -> {
-                        val lyrics = data.first
-                        val translatedLyrics = data.second
-                        insertLyrics(lyrics.toLyricsEntity(videoId))
-                        if (translatedLyrics != null) {
-                            insertTranslatedLyrics(
-                                TranslatedLyricsEntity(
-                                    videoId = videoId,
-                                    language = dataStoreManager.translationLanguage.first(),
-                                    error = false,
-                                    lines = translatedLyrics.lines,
-                                    syncType = translatedLyrics.syncType,
+                    is Resource.Success -> {
+                        val data = response.data
+                        if (data != null) {
+                            val lyrics = data.first
+                            val translatedLyrics = data.second
+                            insertLyrics(lyrics.toLyricsEntity(videoId))
+                            if (translatedLyrics != null) {
+                                insertTranslatedLyrics(
+                                    TranslatedLyricsEntity(
+                                        videoId = videoId,
+                                        language = dataStoreManager.translationLanguage.first(),
+                                        error = false,
+                                        lines = translatedLyrics.lines,
+                                        syncType = translatedLyrics.syncType,
+                                    )
                                 )
-                            )
+                            }
                         }
+                    }
+                    is Resource.Error -> {
+                        // Log error but don't crash
                     }
                 }
             }
@@ -1573,11 +1578,16 @@ class SharedViewModel(
                 song.title,
                 duration,
             ).collectLatest { res ->
-                val data = res.data
-                if (res is Resource.Success && data != null) {
-                    insertLyrics(
-                        data.toLyricsEntity(song.videoId),
-                    )
+                when (res) {
+                    is Resource.Success -> {
+                        val data = res.data
+                        if (data != null) {
+                            insertLyrics(data.toLyricsEntity(song.videoId))
+                        }
+                    }
+                    is Resource.Error -> {
+                        // Log error but don't crash
+                    }
                 }
             }
     }
@@ -2061,7 +2071,7 @@ class SharedViewModel(
                 if (_nowPlayingScreenData.value.lyricsData == null) {
                     _nowPlayingScreenData.update { it.copy(lyricsNotFound = true) }
                 }
-                return
+                return@launch
             }
             val lyricsProvider = dataStoreManager.lyricsProvider.first()
             when (lyricsProvider) {
