@@ -1248,6 +1248,10 @@ if (getPlatform() == Platform.Android) {
   - **A scanned code or a link only fills in the form, it never joins.** It came from outside the app, and joining shows the user's name to that room. `roomCodeFromText` returns only a validated 8-character code, so a QR code cannot open a page either. It also reads Metrolist's `https://metrolist.cc/listen?code=X`, since rooms are shared; a phone's camera cannot open that link in SimpMusic because the domain is not ours, but the in-app scanner and a paste into the code field can.
   - A room exists on one server, so a code or QR code from a custom server means nothing to someone on the default one. Deliberately not carried in the link: a QR code could then point the app at any server.
 
+- **Voice requests in Android Auto (2026-12-04, issues #1347, #1509)**: "Play X" said to the car's assistant (Gemini, which replaced Google Assistant there) reaches the app as `onPlayFromSearch`. Media3 hands it to `SimpleMediaSessionCallback.onSetMediaItems` as one item with an EMPTY `mediaId`, the words in `requestMetadata.searchQuery` and `MediaStore.EXTRA_MEDIA_*` in its extras. Only `mediaId` used to be read, so the car answered "something went wrong". `playFromVoice` now plays the user's playlist of that name (Favorites, Downloaded, local playlists), otherwise the matching song as its radio; no words ("play music") resumes the queue. Being installed outside Google Play does not block this in the car.
+  - The "play music" branch fails the future on purpose: a success makes Media3 apply its empty list over the queue being resumed.
+  - Each request logs `Voice request: …` under the tag `AndroidAuto`. Google's docs let the assistant send a prepare before the play; both land here, so a song that starts twice shows up as two such lines.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:
@@ -1272,6 +1276,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-11-30
+**Last updated**: 2026-12-04
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors
