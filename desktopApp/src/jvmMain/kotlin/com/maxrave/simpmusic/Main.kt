@@ -45,6 +45,11 @@ private fun forceLinuxWmClass(appName: String = "SimpMusic") {
 }
 
 fun main(args: Array<String>) {
-    forceLinuxWmClass()
-    runDesktopApp(args)
+    try {
+        DesktopTempEnvironment.configure()
+        forceLinuxWmClass()
+        runDesktopApp(args)
+    } catch (t: Throwable) {
+        CrashDialog.reportAndExit(throwable = t)
+    }
 }
