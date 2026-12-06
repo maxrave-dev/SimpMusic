@@ -965,7 +965,8 @@ fun App(
                                 onClick = {
                                     shouldShowUpdateDialog = false
                                     viewModel.showedUpdateDialog = false
-                                    openUrl("https://simpmusic.org/download")
+                                    // The fork's own releases, not the upstream download page.
+                                    openUrl("https://github.com/lenvora/SimpMusic-Fork/releases/latest")
                                 },
                             ) {
                                 Text(
