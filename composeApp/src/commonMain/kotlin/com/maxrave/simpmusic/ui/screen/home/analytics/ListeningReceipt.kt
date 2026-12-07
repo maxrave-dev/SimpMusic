@@ -48,7 +48,7 @@ import com.maxrave.simpmusic.ui.component.ShareImageSheet
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsCardMaxWidth
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.theme.fontFamily
+import com.maxrave.simpmusic.ui.theme.poppinsFontFamily
 import com.maxrave.simpmusic.viewModel.AnalyticsUiState
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.Font
@@ -280,7 +280,7 @@ private fun ListeningReceiptPaper(
             modifier = Modifier.fillMaxWidth(),
             style =
                 TextStyle(
-                    fontFamily = fontFamily(),
+                    fontFamily = poppinsFontFamily(),
                     fontWeight = FontWeight.Bold,
                     fontSize = 38.sp,
                     lineHeight = 40.sp,
@@ -293,7 +293,7 @@ private fun ListeningReceiptPaper(
             modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
             style =
                 TextStyle(
-                    fontFamily = fontFamily(),
+                    fontFamily = poppinsFontFamily(),
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
                     color = Ink,

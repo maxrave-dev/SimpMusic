@@ -80,6 +80,9 @@ import kotlin.time.Clock
 /** DataStore key of the "Scroll long text" setting, read by [SharedViewModel.getTitleMarquee] too. */
 const val TITLE_MARQUEE_KEY = "title_marquee"
 
+/** DataStore key of the "Use system font" setting, read by [SharedViewModel.getSystemFont] too. */
+const val SYSTEM_FONT_KEY = "system_font"
+
 /** DataStore keys of the two lyrics background settings, read by the lyrics pages' LyricsFlowBackground too. */
 const val ANIMATED_LYRICS_BACKGROUND_KEY = "animated_lyrics_background"
 const val LYRICS_BACKGROUND_PULSE_KEY = "lyrics_background_pulse"
@@ -216,6 +219,9 @@ class SettingsViewModel(
 
     private val _titleMarquee = MutableStateFlow(true)
     val titleMarquee: StateFlow<Boolean> = _titleMarquee
+
+    private val _systemFont = MutableStateFlow(false)
+    val systemFont: StateFlow<Boolean> = _systemFont
 
     private val _animatedLyricsBackground = MutableStateFlow(false)
     val animatedLyricsBackground: StateFlow<Boolean> = _animatedLyricsBackground
@@ -356,6 +362,9 @@ class SettingsViewModel(
         getEnableLiquidGlass()
         viewModelScope.launch {
             dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(SYSTEM_FONT_KEY).collect { _systemFont.value = it == DataStoreManager.TRUE }
         }
         viewModelScope.launch {
             dataStoreManager.getString(ANIMATED_LYRICS_BACKGROUND_KEY).collect { _animatedLyricsBackground.value = it == DataStoreManager.TRUE }
@@ -710,6 +719,12 @@ class SettingsViewModel(
     fun setTitleMarquee(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(TITLE_MARQUEE_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setSystemFont(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(SYSTEM_FONT_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
     }
 

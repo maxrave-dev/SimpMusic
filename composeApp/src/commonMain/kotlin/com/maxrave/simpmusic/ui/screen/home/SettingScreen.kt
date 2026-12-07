@@ -496,6 +496,8 @@ import simpmusic.composeapp.generated.resources.update_channel
 import simpmusic.composeapp.generated.resources.upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in
 import simpmusic.composeapp.generated.resources.use_ai_translation
 import simpmusic.composeapp.generated.resources.use_ai_translation_description
+import simpmusic.composeapp.generated.resources.use_system_font
+import simpmusic.composeapp.generated.resources.use_system_font_description
 import simpmusic.composeapp.generated.resources.use_your_system_equalizer
 import simpmusic.composeapp.generated.resources.user_interface
 import simpmusic.composeapp.generated.resources.version
@@ -648,6 +650,7 @@ fun SettingScreen(
     val updateChannel by viewModel.updateChannel.collectAsStateWithLifecycle()
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
     val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
+    val useSystemFont by viewModel.systemFont.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
     val lyricsBackgroundPulse by viewModel.lyricsBackgroundPulse.collectAsStateWithLifecycle()
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
@@ -1147,6 +1150,12 @@ fun SettingScreen(
                             subtitle = stringResource(Res.string.scroll_long_text_description),
                             smallSubtitle = true,
                             switch = (scrollLongText to { viewModel.setTitleMarquee(it) }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.use_system_font),
+                            subtitle = stringResource(Res.string.use_system_font_description),
+                            smallSubtitle = true,
+                            switch = (useSystemFont to { viewModel.setSystemFont(it) }),
                         )
                     }
                 }
