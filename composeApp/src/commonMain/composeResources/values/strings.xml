@@ -580,6 +580,8 @@
     <string name="data_sync_id_retrieved">DataSyncId retrieved</string>
     <string name="retrieve_youtube_data">Retrieve YouTube Data</string>
     <string name="no_results_found">No results found</string>
+    <string name="search_waiting_for_network">No connection. The search will run again when you are back online.</string>
+    <string name="search_some_results_failed">Some results could not be loaded</string>
     <string name="ai">AI</string>
     <string name="ai_provider">AI provider</string>
     <string name="openai">OpenAI</string>

@@ -35,7 +35,9 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.TasteViewModel
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
+import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.withOptions
 import org.koin.dsl.module
 
 val viewModelModule =
@@ -62,7 +64,7 @@ val viewModelModule =
                 get(),
                 get(),
             )
-        }
+        } withOptions { onClose { it?.cancelSearch() } }
         viewModel {
             SongSelectionViewModel(
                 get(),
