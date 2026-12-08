@@ -22,14 +22,32 @@ import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import platform.AVFoundation.*
 import platform.AVKit.AVPlayerViewController
+import platform.CoreMedia.CMTimeMakeWithSeconds
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 
 @Composable
 actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolean, onFirstFrame: () -> Unit) {
-    val player = remember(url) { AVPlayer(NSURL.URLWithString(url)!!) }
+    val player = remember(url) {
+        AVPlayer(NSURL.URLWithString(url)!!).apply {
+            // Held at the end instead of paused there; the observer below starts the clip over, as
+            // Android's REPEAT_MODE_ONE and Desktop's loop-file do.
+            actionAtItemEnd = AVPlayerActionAtItemEndNone
+            // The clip stays on this screen: with AirPlay picked it would otherwise take over the receiver's
+            // screen, and closing it there ends the AirPlay route the song is playing on.
+            allowsExternalPlayback = false
+        }
+    }
     val controller = remember(player) { AVPlayerViewController().apply {
         this.player = player
         showsPlaybackControls = false
+        // Default YES: the controller would publish this clip to the Lock Screen over the song,
+        // with AVKit's own ±10 s buttons, no title and the clip's length.
+        updatesNowPlayingInfoCenter = false
+        // Default YES: iOS carried the canvas clip into Picture in Picture when the app left the screen.
+        // Only the fullscreen video player (MediaPlayerViewWithSubtitle, shouldPip) offers PiP.
+        allowsPictureInPicturePlayback = false
         videoGravity = if (cropToBounds) AVLayerVideoGravityResizeAspectFill else AVLayerVideoGravityResizeAspect
     } }
     val callback by rememberUpdatedState(onFirstFrame)
@@ -38,7 +56,20 @@ actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolea
         while (!controller.readyForDisplay) delay(50)
         callback()
     }
-    DisposableEffect(player) { onDispose { player.pause(); player.replaceCurrentItemWithPlayerItem(null) } }
+    DisposableEffect(player) {
+        val loop =
+            NSNotificationCenter.defaultCenter.addObserverForName(
+                AVPlayerItemDidPlayToEndTimeNotification, player.currentItem, NSOperationQueue.mainQueue,
+            ) { _ ->
+                player.seekToTime(CMTimeMakeWithSeconds(0.0, 1000))
+                player.play()
+            }
+        onDispose {
+            NSNotificationCenter.defaultCenter.removeObserver(loop)
+            player.pause()
+            player.replaceCurrentItemWithPlayerItem(null)
+        }
+    }
     UIKitViewController(factory = { controller }, modifier = modifier)
 }
 
@@ -68,6 +99,8 @@ actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, s
     val controller = remember(player) { AVPlayerViewController().apply {
         this.player = player
         showsPlaybackControls = false
+        // The Lock Screen is SystemMediaBridge's; AVKit would replace it with its own, untitled.
+        updatesNowPlayingInfoCenter = false
         allowsPictureInPicturePlayback = shouldPip
         // Leaving the app while a video plays carries it on in Picture in Picture, as Android does.
         canStartPictureInPictureAutomaticallyFromInline = shouldPip

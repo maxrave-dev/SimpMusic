@@ -18,7 +18,7 @@
 /* Begin PBXFileReference section */
 		000000000000000000000006 /* SimpMusic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = SimpMusic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000007 /* SimpMusicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpMusicApp.swift; sourceTree = "<group>"; };
-		000000000000000000000009 /* ComposeApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ComposeApp.framework; path = "../composeApp/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/ComposeApp.framework"; sourceTree = SOURCE_ROOT; };
+		000000000000000000000009 /* ComposeApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ComposeApp.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/ComposeApp.framework"; sourceTree = SOURCE_ROOT; };
 		000000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000033 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -145,7 +145,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nif [ \"${SKIP_KOTLIN_BUILD:-NO}\" = \"YES\" ]; then exit 0; fi\ncd \"$SRCROOT/..\"\nif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then target=IosSimulatorArm64; else target=IosArm64; fi\npython3 scripts/build-ios-framework.py \":composeApp:link${CONFIGURATION}Framework${target}\"\n";
+			shellScript = "set -eu\nif [ \"${SKIP_KOTLIN_BUILD:-NO}\" = \"YES\" ]; then exit 0; fi\ncd \"$SRCROOT/..\"\nif [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then target=IosSimulatorArm64; else target=IosArm64; fi\npython3 scripts/build-ios-framework.py \":iosFramework:link${CONFIGURATION}Framework${target}\"\n";
 		};
 		00000000000000000000000F /* Copy Compose resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -216,7 +216,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../composeApp/build/bin/$(KOTLIN_TARGET)/debugFramework",
+					"$(SRCROOT)/../iosFramework/build/bin/$(KOTLIN_TARGET)/debugFramework",
 				);
 				INFOPLIST_FILE = SimpMusic/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -252,7 +252,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(SRCROOT)/../composeApp/build/bin/$(KOTLIN_TARGET)/releaseFramework",
+					"$(SRCROOT)/../iosFramework/build/bin/$(KOTLIN_TARGET)/releaseFramework",
 				);
 				INFOPLIST_FILE = SimpMusic/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;

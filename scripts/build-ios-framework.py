@@ -19,7 +19,7 @@ if not env.get("JAVA_HOME"):
     bundled = Path("/Applications/Android Studio.app/Contents/jbr/Contents/Home")
     if bundled.exists():
         env["JAVA_HOME"] = str(bundled)
-tasks = sys.argv[1:] or [":composeApp:linkDebugFrameworkIosSimulatorArm64"]
+tasks = sys.argv[1:] or [":iosFramework:linkDebugFrameworkIosSimulatorArm64"]
 try:
     # The repository pins a vendor that may not be installed; use any local JDK 21.
     criteria.write_text("toolchainVersion=21\n")

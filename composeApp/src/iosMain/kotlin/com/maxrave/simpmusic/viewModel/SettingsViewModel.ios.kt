@@ -11,6 +11,7 @@ import com.maxrave.data.db.documentDirectory
 import com.maxrave.data.io.fileDir
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
+import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.topViewController
 import com.maxrave.simpmusic.restartIosApp
 import multiplatform.network.cmptoast.ToastGravity
@@ -47,7 +48,7 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
             val canvasCache = cacheRepository.getCacheSize(Config.CANVAS_CACHE)
             val thumbSize = SingletonImageLoader.get(PlatformContext.INSTANCE).diskCache?.size ?: 0L
             // The whole sandbox; the thumbnail cache lives inside it, so it is counted once, as thumbnails.
-            val appSize = (directorySize(NSHomeDirectory()) - thumbSize).coerceAtLeast(0L)
+            val appSize = (sizeOf(NSHomeDirectory().toPath()) - thumbSize).coerceAtLeast(0L)
             val otherApp = (totalBytes - freeBytes - appSize - thumbSize).coerceAtLeast(0L)
             val database = (appSize - playerCache - downloadCache - canvasCache).coerceAtLeast(0L)
             val total = totalBytes.toFloat()
@@ -60,11 +61,23 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
                 appDatabase = database / total,
                 freeSpace = freeBytes / total,
             )
-        }.getOrNull()
+        }.onFailure { Logger.e("SettingsViewModel", "Could not measure storage: ${it.message}", it) }
+            .getOrNull()
     }
 
-private fun directorySize(path: String): Long =
-    fs.listRecursively(path.toPath()).sumOf { child -> fs.metadataOrNull(child)?.takeIf { it.isRegularFile }?.size ?: 0L }
+// An entry that cannot be read counts as nothing: the sandbox holds a SystemData folder iOS keeps to
+// itself, and the cache deletes files meanwhile. listRecursively throws on either and loses the total.
+private fun sizeOf(path: Path): Long =
+    runCatching {
+        val metadata = fs.metadataOrNull(path)
+        when {
+            metadata == null -> 0L
+            metadata.isRegularFile -> metadata.size ?: 0L
+            metadata.isDirectory -> fs.listOrNull(path).orEmpty().sumOf { sizeOf(it) }
+            else -> 0L
+        }
+    }.getOrDefault(0L)
+
 actual suspend fun readPickedFile(uri: Uri): ByteArray = withContext(Dispatchers.IO) { fs.read(path(uri)) { readByteArray() } }
 actual fun getPackageName(): String = "com.maxrave.simpmusic"
 actual fun getFileDir(): String = fileDir()

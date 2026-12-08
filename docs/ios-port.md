@@ -38,7 +38,7 @@ standalone checks, passed as arguments to `build-ios-framework.py`, include:
 ```text
 :data:compileKotlinIosSimulatorArm64
 :composeApp:compileKotlinIosSimulatorArm64
-:composeApp:linkDebugFrameworkIosSimulatorArm64
+:iosFramework:linkDebugFrameworkIosSimulatorArm64
 :data:compileKotlinJvm
 :composeApp:jvmTest
 :data:compileAndroidMain
@@ -134,7 +134,7 @@ successfully linked with a temporary 12 GB heap (about 13 minutes):
 
 ```sh
 JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' \
-  python3 scripts/build-ios-framework.py :composeApp:linkReleaseFrameworkIosArm64 \
+  python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64 \
   '-Dorg.gradle.jvmargs=-Xmx12g -XX:+UseG1GC' --max-workers=2
 xcodebuild -project iosApp/SimpMusic.xcodeproj -scheme SimpMusic \
   -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \

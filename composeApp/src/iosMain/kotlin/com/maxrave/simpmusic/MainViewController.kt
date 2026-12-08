@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.YouTubeLocale
@@ -21,6 +23,10 @@ import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import okio.Path.Companion.toPath
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
+import com.maxrave.common.SELECTED_LANGUAGE
+import com.maxrave.common.SUPPORTED_LANGUAGE
+import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
@@ -34,7 +40,10 @@ import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.utils.VersionManager
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
+import io.sentry.kotlin.multiplatform.Scope
 import io.sentry.kotlin.multiplatform.Sentry
+import com.maxrave.domain.data.player.PlayerError
+import com.maxrave.domain.utils.Telemetry
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import androidx.lifecycle.ViewModelStore
@@ -48,6 +57,9 @@ import platform.UIKit.UIDevice
 
 private var initialized = false
 
+/** Frame rate for frames that only redraw; see the comment where it is applied. */
+private const val REDRAW_FRAME_RATE = 60f
+
 private fun initializeIosApp() {
     if (initialized) return
     com.maxrave.simpmusic.viewModel.applyPendingIosRestore()
@@ -57,7 +69,11 @@ private fun initializeIosApp() {
         Sentry.init { options ->
             options.dsn = BuildKonfig.sentryDsnIos
             options.release = "com.maxrave.simpmusic@${BuildKonfig.versionName}"
+            // As on Android and Desktop, so a Debug run's crashes and metrics stay out of production numbers.
+            options.environment = if (isDebugBinary()) "development" else "production"
             options.sendDefaultPii = false
+            // sentry-cocoa reports every 5xx NSURLSession response as an error; Android reports none.
+            options.enableCaptureFailedRequests = false
         }
     }
     // Before startKoin, as on Android (SimpMusicApplication): the repositories read these once.
@@ -78,7 +94,23 @@ private fun startIosKoin() {
         ))
         loadKoinModules(viewModelModule)
     }
+    // Here rather than once at launch: restartIosApp builds a new handler each time it starts Koin again.
+    if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
+        getKoin().get<MediaPlayerHandler>().pushPlayerError = ::reportPlayerError
+    }
     VersionManager.initialize()
+}
+
+// As Android's crashlytics pushPlayerError: the stack trace when the player gave one; otherwise the old
+// message, so those issues keep grouping. Sent with crash reports, whatever the usage-statistics switch says.
+private fun reportPlayerError(error: PlayerError) {
+    val tags: (Scope) -> Unit = { scope -> Telemetry.playerErrorTags(error).forEach { (key, value) -> scope.setTag(key, value) } }
+    val cause = error.cause
+    if (cause != null) {
+        Sentry.captureException(cause, tags)
+    } else {
+        Sentry.captureMessage("Player Error: ${error.message}, code: ${error.errorCode}, code name: ${error.errorCodeName}", tags)
+    }
 }
 
 // Set by restartIosApp; while it holds a value the UI is down and the app is being rebuilt.
@@ -109,10 +141,12 @@ private class AppViewModels : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
 }
 
-@OptIn(coil3.annotation.ExperimentalCoilApi::class)
+@OptIn(coil3.annotation.ExperimentalCoilApi::class, ExperimentalComposeUiApi::class)
 fun MainViewController(): platform.UIKit.UIViewController {
     initializeIosApp()
-    return ComposeUIViewController {
+    // Liquid glass flickers on real iPhones with parallel rendering on: the render thread plays back the
+    // layer the glass samples while the main thread is re-recording it, and draws an empty frame (CMP-11201).
+    return ComposeUIViewController(configure = { parallelRendering = false }) {
     setSingletonImageLoaderFactory { context ->
         // Same loader as Desktop (DesktopApp.kt): 24-hour TTL with a stale-cache fallback offline,
         // and a 512 MB disk cache, kept in Library/Caches so iOS may purge it under storage pressure.
@@ -155,16 +189,39 @@ fun MainViewController(): platform.UIKit.UIViewController {
             // Music is unavailable in some system regions. Apply the app's supported region
             // and language before Home launches requests, without blocking the main thread.
             val settings = getKoin().get<DataStoreManager>()
+            // The UI speaks the language iOS picked for the app; YouTube must answer in the same
+            // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
+            // Android's MainActivity keeps the stored language in step with the UI the same way.
+            iosUiLanguageCode()?.let { code ->
+                if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
+            }
             getKoin().get<YouTube>().locale = YouTubeLocale(
                 settings.location.first(), settings.language.first().take(2),
             )
             preferencesReady = true
         }
-        if (preferencesReady) App()
-        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        if (preferencesReady) {
+            // Compose renders at the screen's maximum (120 Hz on ProMotion) and keeps that rate until a
+            // layer votes otherwise. Playback never stops animating something that only redraws (the
+            // mini player's progress, scrolling titles, the wavy ring), so the whole window was
+            // re-rendered 120 times a second for as long as music played. Every layer inherits 60 from
+            // here; a layer that moves (scrolling, screen transitions) still votes 120 for its frames.
+            Box(Modifier.fillMaxSize().preferredFrameRate(REDRAW_FRAME_RATE), propagateMinConstraints = true) { App() }
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
         }
         }
     }
+}
+
+/** The supported language the UI is shown in: iOS's first preferred language for the app, exact match first. */
+private fun iosUiLanguageCode(): String? {
+    val preferred = NSLocale.preferredLanguages.firstOrNull() as? String ?: return null
+    return SUPPORTED_LANGUAGE.codes.firstOrNull { it.equals(preferred, ignoreCase = true) }
+        ?: SUPPORTED_LANGUAGE.codes.firstOrNull {
+            it.substringBefore('-').equals(preferred.substringBefore('-'), ignoreCase = true)
+        }
 }
 
 private fun imageCacheDirectory(): String =

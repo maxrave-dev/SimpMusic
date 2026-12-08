@@ -61,13 +61,10 @@ kotlin {
 
     // The iOS port is in progress. Opt in to compile/link diagnostics without
     // making the unfinished Native source sets part of normal Android/Desktop builds.
+    // The framework the Xcode app links is built by :iosFramework, which exports only what Swift calls.
     if (providers.gradleProperty("enableIos").map(String::toBoolean).getOrElse(false)) {
-        listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
-            iosTarget.binaries.framework {
-                baseName = "ComposeApp"
-                isStatic = true
-            }
-        }
+        iosArm64()
+        iosSimulatorArm64()
     }
 
     jvm()
