@@ -12,6 +12,12 @@ data class LastfmSession(
     val sessionKey: String,
 )
 
+/** One play waiting to be sent: the track and when its playback started. */
+data class LastfmScrobble(
+    val track: LastfmTrack,
+    val startedAtEpochSeconds: Long,
+)
+
 /** What SimpMusic knows about a track, in the shape Last.fm's parameters expect. */
 data class LastfmTrack(
     val artist: String,
@@ -132,8 +138,25 @@ suspend fun scrobble(
     startedAtEpochSeconds: Long,
 ): LastfmOutcome {
     if (!isLastfmAvailable()) return LastfmOutcome.Error(0, "Last.fm is not configured")
-    return LastfmClient.scrobble(apiKey, sharedSecret, sessionKey, track, startedAtEpochSeconds)
+    return LastfmClient.scrobble(apiKey, sharedSecret, sessionKey, listOf(LastfmScrobble(track, startedAtEpochSeconds)))
 }
+
+/**
+ * Sends up to [MAX_SCROBBLE_BATCH] cached plays in one request, oldest first, as Last.fm's
+ * scrobbling guide asks of a client sending plays it could not send earlier. Plays Last.fm filters
+ * out (a filtered name, a timestamp too old) are dropped by Last.fm and come back as [LastfmOutcome.Ok]:
+ * sending them again would be filtered the same way.
+ */
+suspend fun scrobbleBatch(
+    sessionKey: String,
+    scrobbles: List<LastfmScrobble>,
+): LastfmOutcome {
+    if (!isLastfmAvailable()) return LastfmOutcome.Error(0, "Last.fm is not configured")
+    return LastfmClient.scrobble(apiKey, sharedSecret, sessionKey, scrobbles)
+}
+
+/** Last.fm's limit on one `track.scrobble` request. */
+const val MAX_SCROBBLE_BATCH = 50
 
 /** Mirrors a like onto Last.fm's loved tracks. */
 suspend fun setLoved(

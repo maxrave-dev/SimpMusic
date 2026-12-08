@@ -455,6 +455,8 @@ import simpmusic.composeapp.generated.resources.proxy_username_message
 import simpmusic.composeapp.generated.resources.quality
 import simpmusic.composeapp.generated.resources.radio_audio_only
 import simpmusic.composeapp.generated.resources.radio_audio_only_description
+import simpmusic.composeapp.generated.resources.skip_ai_artists
+import simpmusic.composeapp.generated.resources.skip_ai_artists_description
 import simpmusic.composeapp.generated.resources.requires_android_12
 import simpmusic.composeapp.generated.resources.restore_your_data
 import simpmusic.composeapp.generated.resources.restore_your_saved_data
@@ -602,6 +604,7 @@ fun SettingScreen(
     val combineLocalAndYouTubeLiked by viewModel.combineLocalAndYouTubeLiked.collectAsStateWithLifecycle()
     val playVideo by remember { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val radioAudioOnly by remember { viewModel.radioAudioOnly.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+    val skipAiArtists by remember { viewModel.skipAiArtists.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
     val sendData by remember { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val normalizeVolume by remember { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
@@ -1427,6 +1430,12 @@ fun SettingScreen(
                         subtitle = stringResource(Res.string.radio_audio_only_description),
                         smallSubtitle = true,
                         switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.skip_ai_artists),
+                        subtitle = stringResource(Res.string.skip_ai_artists_description),
+                        smallSubtitle = true,
+                        switch = (skipAiArtists to { viewModel.setSkipAiArtists(it) }),
                     )
                     SettingItem(
                         title = stringResource(Res.string.sync_follow_to_youtube),

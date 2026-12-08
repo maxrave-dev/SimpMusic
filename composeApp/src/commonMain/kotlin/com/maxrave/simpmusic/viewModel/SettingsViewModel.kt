@@ -152,6 +152,8 @@ class SettingsViewModel(
 
     private var _radioAudioOnly: MutableStateFlow<String?> = MutableStateFlow(null)
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
+    private var _skipAiArtists: MutableStateFlow<String?> = MutableStateFlow(null)
+    val skipAiArtists: StateFlow<String?> = _skipAiArtists
     private var _videoQuality: MutableStateFlow<String?> = MutableStateFlow(null)
     val videoQuality: StateFlow<String?> = _videoQuality
     private var _thumbCacheSize = MutableStateFlow<Long?>(null)
@@ -346,6 +348,7 @@ class SettingsViewModel(
         getUseTranslation()
         getPlayVideoInsteadOfAudio()
         getRadioAudioOnly()
+        getSkipAiArtists()
         getVideoQuality()
         getSpotifyLogIn()
         getSpotifyLyrics()
@@ -1384,6 +1387,18 @@ class SettingsViewModel(
     fun setRadioAudioOnly(audioOnly: Boolean) {
         viewModelScope.launch {
             dataStoreManager.setRadioAudioOnly(audioOnly)
+        }
+    }
+
+    private fun getSkipAiArtists() {
+        viewModelScope.launch {
+            dataStoreManager.skipAiArtists.collect { _skipAiArtists.emit(it) }
+        }
+    }
+
+    fun setSkipAiArtists(skip: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setSkipAiArtists(skip)
         }
     }
 
