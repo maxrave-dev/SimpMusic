@@ -118,7 +118,7 @@ logged-in users enable "Send back to Google" feature, SimpMusic only uses YouTub
 supporting artist or YouTube Creator (For API reference,      
 see [this](https://github.com/maxrave-dev/core/blob/master/service/kotlinYtmusicScraper/src/commonMain/kotlin/com/maxrave/kotlinytmusicscraper/Ytmusic.kt)).
 
-We collect crash data in the Full version to improve the app.
+The Full version sends crash reports, and usage statistics you can turn off in Settings › About us: counts such as which screens and features are used and which settings are on, never songs, searches or accounts.
    
 ## Full or FOSS version
 Every Android release comes in two builds, `SimpMusic-full-*.apk` and `SimpMusic-foss-*.apk`. The Desktop app is the Full build.
@@ -126,11 +126,12 @@ Every Android release comes in two builds, `SimpMusic-full-*.apk` and `SimpMusic
 | | Full | FOSS |
 |---|---|---|
 | Crash reports | [Sentry](https://github.com/getsentry/sentry) (open source) | None |
+| Usage statistics | Sentry, can be turned off in Settings › About us | None |
 | Google Cast | Yes | No (no Google Play Services) |
 | Last.fm scrobbling | Yes | No |
 | Discord Rich Presence | Log in on Discord's own page | Log in with your Discord account token |
 
-Last.fm and the Discord login need the app's own API keys, which only the official Full build carries. The FOSS build has no keys, no Google Play Services and no tracking. If you don't want crash data collected, use the FOSS version.
+Last.fm and the Discord login need the app's own API keys, which only the official Full build carries. The FOSS build has no keys, no Google Play Services and no tracking. If you want neither crash reports nor usage statistics, use the FOSS version.
  
 ## Desktop app
 

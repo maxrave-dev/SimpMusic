@@ -258,6 +258,9 @@ import simpmusic.composeapp.generated.resources.auto_backup
 import simpmusic.composeapp.generated.resources.auto_backup_description
 import simpmusic.composeapp.generated.resources.auto_check_for_update
 import simpmusic.composeapp.generated.resources.auto_check_for_update_description
+import simpmusic.composeapp.generated.resources.usage_statistics
+import simpmusic.composeapp.generated.resources.usage_statistics_description
+import com.maxrave.domain.utils.Telemetry
 import simpmusic.composeapp.generated.resources.auto_download_liked_songs
 import simpmusic.composeapp.generated.resources.auto_download_liked_songs_description
 import simpmusic.composeapp.generated.resources.backup
@@ -636,6 +639,7 @@ fun SettingScreen(
     val proxyUsername by viewModel.proxyUsername.collectAsStateWithLifecycle()
     val proxyPassword by viewModel.proxyPassword.collectAsStateWithLifecycle()
     val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
+    val usageStatistics by viewModel.usageStatistics.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
     // Stored provider → its name, in the order the picker lists them: OpenAI and Gemini, the presets,
     // then the compatible endpoint the user configures.
@@ -3024,6 +3028,14 @@ fun SettingScreen(
                         subtitle = stringResource(Res.string.auto_check_for_update_description),
                         switch = (autoCheckUpdate to { viewModel.setAutoCheckUpdate(it) }),
                     )
+                    // Only builds that can report have the switch: FOSS installs no sink.
+                    if (Telemetry.isAvailable) {
+                        SettingItem(
+                            title = stringResource(Res.string.usage_statistics),
+                            subtitle = stringResource(Res.string.usage_statistics_description),
+                            switch = (usageStatistics to { viewModel.setUsageStatistics(it) }),
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.update_channel),
                         subtitle =

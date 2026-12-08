@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.data.listentogether.ListenTogetherPlaybackBridge
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.data.listentogether.ListenTogetherPrefs
 import com.maxrave.domain.data.model.listentogether.ListenTogetherRoom
 import com.maxrave.domain.data.model.listentogether.RoomConnection
@@ -112,6 +113,7 @@ class ListenTogetherViewModel(
     fun createRoom() {
         val name = _displayName.value.trim()
         if (!formIsReady(roomFormProblems(name))) return
+        Telemetry.event("feature", "name" to "listen_together_create")
         whenConnected { repository.createRoom(name) }
     }
 
@@ -119,6 +121,7 @@ class ListenTogetherViewModel(
         val name = _displayName.value.trim()
         val code = _roomCodeInput.value
         if (!formIsReady(roomFormProblems(name, code))) return
+        Telemetry.event("feature", "name" to "listen_together_join")
         whenConnected { repository.joinRoom(code, name) }
     }
 

@@ -85,6 +85,12 @@ import kotlin.time.Clock
 /** DataStore key of the "Scroll long text" setting, read by [SharedViewModel.getTitleMarquee] too. */
 const val TITLE_MARQUEE_KEY = "title_marquee"
 
+/** Usage statistics (Full builds): on unless the user turned it off. Crash reports do not depend on it. */
+const val USAGE_STATISTICS_KEY = "usage_statistics"
+
+/** The country YouTube placed this connection in, with the UTC day it was read: "VN|2026-12-08". */
+const val USAGE_STATISTICS_COUNTRY_KEY = "usage_statistics_country"
+
 /** DataStore key of the "Use system font" setting, read by [SharedViewModel.getSystemFont] too. */
 const val SYSTEM_FONT_KEY = "system_font"
 
@@ -226,6 +232,9 @@ class SettingsViewModel(
 
     private val _titleMarquee = MutableStateFlow(true)
     val titleMarquee: StateFlow<Boolean> = _titleMarquee
+
+    private val _usageStatistics = MutableStateFlow(true)
+    val usageStatistics: StateFlow<Boolean> = _usageStatistics
 
     private val _systemFont = MutableStateFlow(false)
     val systemFont: StateFlow<Boolean> = _systemFont
@@ -379,6 +388,9 @@ class SettingsViewModel(
         getEnableLiquidGlass()
         viewModelScope.launch {
             dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(USAGE_STATISTICS_KEY).collect { _usageStatistics.value = it != DataStoreManager.FALSE }
         }
         viewModelScope.launch {
             dataStoreManager.getString(SYSTEM_FONT_KEY).collect { _systemFont.value = it == DataStoreManager.TRUE }
@@ -781,6 +793,12 @@ class SettingsViewModel(
             dataStoreManager.enableLiquidGlass.collect { enableLiquidGlass ->
                 _enableLiquidGlass.value = enableLiquidGlass == DataStoreManager.TRUE
             }
+        }
+    }
+
+    fun setUsageStatistics(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(USAGE_STATISTICS_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
     }
 

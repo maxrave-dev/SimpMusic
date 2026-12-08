@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.getPlatform
@@ -81,6 +82,8 @@ fun LyricsPromoLine(
             )
     }
     val (promo, text) = picked ?: return
+    val promoId = promo.id ?: "lyrics"
+    LaunchedEffect(promoId) { Telemetry.event("promo", "id" to promoId, "action" to "shown") }
 
     fun putAway() {
         promo.id?.let(sharedViewModel::markPromoShown)
@@ -99,6 +102,7 @@ fun LyricsPromoLine(
                         Modifier.clip(shape).background(Color.White.copy(alpha = 0.24f))
                     },
                 ).clickable {
+                    Telemetry.event("promo", "id" to promoId, "action" to "opened")
                     putAway()
                     // Always https (lyricsPromo). openUrl rather than LocalUriHandler, which throws
                     // where no browser answers.
@@ -119,7 +123,11 @@ fun LyricsPromoLine(
         Spacer(modifier = Modifier.width(6.dp))
         Icon(imageVector = SimpIcons.ArrowOutward, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
         Box(
-            modifier = Modifier.size(height).clickable { putAway() },
+            modifier =
+                Modifier.size(height).clickable {
+                    Telemetry.event("promo", "id" to promoId, "action" to "closed")
+                    putAway()
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(imageVector = SimpIcons.Close, contentDescription = "", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
