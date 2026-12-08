@@ -66,6 +66,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.domain.data.model.radiobuilder.RadioBuilder
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.radiobuilder.RadioChipIcon
 import com.maxrave.domain.data.model.radiobuilder.RadioSeed
 import com.maxrave.domain.data.model.radiobuilder.RadioSeedKind
@@ -195,6 +196,7 @@ fun RadioBuilderScreen(
                 // Done opens the radio in the Playlist page's radio mode, replacing this page.
                 onDone = {
                     viewModel.radioId()?.let { id ->
+                        Telemetry.event("feature", "name" to "radio_builder_done")
                         navController.navigate(PlaylistDestination(playlistId = id)) {
                             popUpTo<RadioBuilderDestination> { inclusive = true }
                         }

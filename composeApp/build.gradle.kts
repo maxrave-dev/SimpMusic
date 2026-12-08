@@ -107,7 +107,7 @@ kotlin {
                 implementation(projects.castEmpty)
             }
 
-            // Login sync QR scanner: CameraX + ZXing, not ML Kit, which F-Droid rejects as proprietary
+            // QR codes and their scanner: CameraX + ZXing, not ML Kit, which F-Droid rejects as proprietary
             implementation(libs.camera.camera2)
             implementation(libs.camera.lifecycle)
             implementation(libs.camera.view)
@@ -146,6 +146,8 @@ kotlin {
             }
             // `api` for the same reason: :androidApp hands it the Discord application id at startup.
             api(projects.discord)
+            // ListenBrainz: Settings checks a pasted token before saving it.
+            implementation(projects.listenbrainz)
 
             // Navigation Compose
             implementation(libs.navigation.compose)
@@ -219,7 +221,7 @@ kotlin {
             // Native desktop window handling: AppKit drags and Win32 borderless fullscreen.
             implementation(libs.jna)
             implementation(libs.jna.platform)
-            // Login sync QR code
+            // QR codes
             implementation(libs.zxing.core)
         }
     }

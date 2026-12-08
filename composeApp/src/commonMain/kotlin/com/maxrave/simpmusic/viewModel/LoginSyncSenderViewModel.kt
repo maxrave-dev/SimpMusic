@@ -9,6 +9,7 @@ import com.maxrave.domain.data.model.loginsync.LoginSyncException
 import com.maxrave.domain.data.model.loginsync.LoginSyncService
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.domain.repository.LoginSyncSenderRepository
+import com.maxrave.domain.utils.Telemetry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -139,6 +140,7 @@ class LoginSyncSenderViewModel(
         val choose = _uiState.value.step as? Step.Choose ?: return
         val services = _uiState.value.selected
         if (services.isEmpty()) return
+        Telemetry.event("feature", "name" to "login_sync_send")
         if (_uiState.value.pairedTo != null) return sendPaired(choose.desktop, services)
         step(Step.Sending)
         viewModelScope.launch {

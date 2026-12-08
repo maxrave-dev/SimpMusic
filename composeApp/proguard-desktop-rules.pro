@@ -43,6 +43,13 @@
 # 2–5 s after every launch. Dev runs skip ProGuard and never saw it.
 -keep class dev.nucleusframework.composenativetray.** { *; }
 
+# kuromoji opens its ipadic dictionary relative to its own class: Tokenizer.Builder hands
+# getClass() to SimpleResourceResolver, which calls getResourceAsStream("tokenInfoDictionary.bin").
+# The .bin files stay at com/atilika/kuromoji/ipadic/, but obfuscation moved the classes to
+# com/a/a/d/ (2.7.0), so every lookup missed, the romanizer swallowed the error and Japanese lyrics
+# had no romaji in any release build. Dev runs skip ProGuard and never saw it.
+-keep class com.atilika.kuromoji.** { *; }
+
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }
 -keepclassmembers class * extends com.sun.jna.Structure {

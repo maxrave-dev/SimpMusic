@@ -19,8 +19,13 @@ import org.jetbrains.compose.resources.Font
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.poppins_medium
 
+/** The app's text font: the device's own with "Use system font" on ([LocalSystemFont]), Poppins otherwise. */
 @Composable
-fun fontFamily(): FontFamily =
+fun fontFamily(): FontFamily = if (LocalSystemFont.current) FontFamily.Default else poppinsFontFamily()
+
+/** Poppins whatever the setting says, for designs drawn in it, such as the listening receipt. */
+@Composable
+fun poppinsFontFamily(): FontFamily =
     FontFamily(
         Font(Res.font.poppins_medium, FontWeight.Normal, FontStyle.Normal),
     )

@@ -9,6 +9,7 @@ import com.maxrave.domain.data.entities.analytics.query.TopPlayedAlbum
 import com.maxrave.domain.data.entities.analytics.query.TopPlayedArtist
 import com.maxrave.domain.data.entities.analytics.query.TopPlayedTracks
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
+import com.maxrave.domain.data.model.analytics.ListeningYear
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
@@ -68,6 +69,7 @@ class AnalyticsViewModel(
     private var topTracksJob: Job? = null
     private var topArtistsJob: Job? = null
     private var topAlbumsJob: Job? = null
+    private var listeningYearJob: Job? = null
 
     // Set by [showRange]. A view model opened for one fixed range must not have its lists replaced
     // by the navigator's own "latest period" load, which [init] starts asynchronously and which can
@@ -137,6 +139,18 @@ class AnalyticsViewModel(
         }
         getScrobblesLineChart(state.dayRange, end.date)
         getPeriodStats(state.dayRange, state.periodOffset)
+        getListeningYear(end.date.year)
+    }
+
+    /** Loaded once per year: stepping between weeks of the same year keeps the calendar as it is. */
+    private fun getListeningYear(year: Int) {
+        if (_analyticsUIState.value.listeningYear.data?.year == year) return
+        listeningYearJob?.cancel()
+        listeningYearJob =
+            viewModelScope.launch {
+                val loaded = analyticsRepository.getListeningYear(year)
+                _analyticsUIState.update { it.copy(listeningYear = LocalResource.Success(loaded)) }
+            }
     }
 
     /**
@@ -515,6 +529,8 @@ data class AnalyticsUiState(
     val topArtists: LocalResource<List<Pair<TopPlayedArtist, ArtistEntity>>> = LocalResource.Loading(),
     val topAlbums: LocalResource<List<Pair<TopPlayedAlbum, AlbumEntity>>> = LocalResource.Loading(),
     val scrobblesLineChart: LocalResource<List<Pair<ChartType, Long>>> = LocalResource.Loading(),
+    /** The calendar year holding the period on screen, for the listening calendar and milestones. */
+    val listeningYear: LocalResource<ListeningYear> = LocalResource.Loading(),
 ) {
     /** True while the window is in the past, so the forward arrow has somewhere to go. */
     val canStepForward: Boolean get() = periodOffset > 0

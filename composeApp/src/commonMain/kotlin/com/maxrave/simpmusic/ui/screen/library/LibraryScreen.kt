@@ -54,6 +54,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.common.LibraryChipType
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.taste.TasteProfile
 import com.maxrave.domain.utils.LocalResource
@@ -194,6 +195,7 @@ fun LibraryScreen(
     }
 
     LaunchedEffect(currentFilter) {
+        Telemetry.event("library_tab", "tab" to currentFilter.toStringValue())
         when (currentFilter) {
             LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
                 if (youTubePlaylist.data.isNullOrEmpty()) {

@@ -9,7 +9,7 @@ fun reportCrash(throwable: Throwable) {
     Logger.e("Crashlytics", "NON-SENTRY crash: ${throwable.localizedMessage}")
 }
 
-fun configCrashlytics(applicationContext: Context, dsn: String) {
+fun configCrashlytics(applicationContext: Context, dsn: String, isDevBuild: Boolean = false) {
     Logger.d("Crashlytics", "NON-SENTRY start app")
 }
 
