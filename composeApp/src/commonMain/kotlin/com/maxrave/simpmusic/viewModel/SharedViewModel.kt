@@ -1972,7 +1972,11 @@ class SharedViewModel(
     ) {
         Logger.d(tag, "Get AI Translation Lyrics for $videoId")
         if (dataStoreManager.useAITranslation.first() == TRUE &&
-            dataStoreManager.aiApiKey.first().isNotEmpty() &&
+            // Kilo is the one provider that translates without a key.
+            (
+                dataStoreManager.aiApiKey.first().isNotEmpty() ||
+                    dataStoreManager.aiProvider.first() == DataStoreManager.AI_PROVIDER_KILO
+            ) &&
             dataStoreManager.enableTranslateLyric.first() == FALSE
         ) {
             val savedTranslatedLyrics =

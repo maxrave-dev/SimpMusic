@@ -142,6 +142,8 @@ kotlin {
             }
             // `api` for the same reason: :androidApp hands it the Discord application id at startup.
             api(projects.discord)
+            // ListenBrainz: Settings checks a pasted token before saving it.
+            implementation(projects.listenbrainz)
 
             // Navigation Compose
             implementation(libs.navigation.compose)

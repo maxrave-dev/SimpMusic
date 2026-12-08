@@ -212,9 +212,18 @@ import simpmusic.composeapp.generated.resources.custom_base_url_message
 import simpmusic.composeapp.generated.resources.custom_headers
 import simpmusic.composeapp.generated.resources.custom_headers_json
 import simpmusic.composeapp.generated.resources.custom_headers_message
+import simpmusic.composeapp.generated.resources.default_model_kilo
 import simpmusic.composeapp.generated.resources.headers_json
+import simpmusic.composeapp.generated.resources.intro_login_to_listenbrainz
 import simpmusic.composeapp.generated.resources.invalid_json_format
 import simpmusic.composeapp.generated.resources.invalid_url_format
+import simpmusic.composeapp.generated.resources.listenbrainz
+import simpmusic.composeapp.generated.resources.listenbrainz_scrobbling_info
+import simpmusic.composeapp.generated.resources.listenbrainz_token_empty
+import simpmusic.composeapp.generated.resources.listenbrainz_token_message
+import simpmusic.composeapp.generated.resources.listenbrainz_user_token
+import simpmusic.composeapp.generated.resources.log_in_to_listenbrainz
+import simpmusic.composeapp.generated.resources.log_out_from_listenbrainz
 import simpmusic.composeapp.generated.resources.not_set
 import simpmusic.composeapp.generated.resources.about_us
 import simpmusic.composeapp.generated.resources.add_an_account
@@ -500,6 +509,7 @@ import simpmusic.composeapp.generated.resources.use_system_font
 import simpmusic.composeapp.generated.resources.use_system_font_description
 import simpmusic.composeapp.generated.resources.use_your_system_equalizer
 import simpmusic.composeapp.generated.resources.user_interface
+import simpmusic.composeapp.generated.resources.user_token
 import simpmusic.composeapp.generated.resources.version
 import simpmusic.composeapp.generated.resources.version_format
 import simpmusic.composeapp.generated.resources.video_download_quality
@@ -673,6 +683,9 @@ fun SettingScreen(
     val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
+    val listenBrainzLoggedIn by viewModel.listenBrainzLoggedIn.collectAsStateWithLifecycle()
+    val listenBrainzUsername by viewModel.listenBrainzUsername.collectAsStateWithLifecycle()
+    val listenBrainzScrobbleEnabled by viewModel.listenBrainzScrobbleEnabled.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
@@ -2141,6 +2154,7 @@ fun SettingScreen(
                     SettingItem(
                         title = stringResource(Res.string.ai_api_key),
                         subtitle = if (isHasApiKey) "XXXXXXXXXX" else "N/A",
+                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
@@ -2167,13 +2181,16 @@ fun SettingScreen(
                         title = stringResource(Res.string.custom_ai_model_id),
                         subtitle =
                             customModelId.ifEmpty {
-                                // Presets have no default model.
-                                if (aiProvider in DataStoreManager.AI_PROVIDER_PRESETS) {
+                                // Presets have no default model, except Kilo.
+                                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
+                                    stringResource(Res.string.default_model_kilo)
+                                } else if (aiProvider in DataStoreManager.AI_PROVIDER_PRESETS) {
                                     stringResource(Res.string.ai_model_id_required)
                                 } else {
                                     stringResource(Res.string.default_models)
                                 }
                             },
+                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
                         onClick = {
                             viewModel.loadAiModels()
                             showAiModelPicker = true
@@ -2259,7 +2276,8 @@ fun SettingScreen(
                         title = stringResource(Res.string.use_ai_translation),
                         subtitle = stringResource(Res.string.use_ai_translation_description),
                         switch = (useAITranslation to { viewModel.setAITranslation(it) }),
-                        isEnable = isHasApiKey,
+                        // Kilo translates with no key.
+                        isEnable = isHasApiKey || aiProvider == DataStoreManager.AI_PROVIDER_KILO,
                     )
                 }
             }
@@ -2380,6 +2398,58 @@ fun SettingScreen(
                             isEnable = lastfmLoggedIn,
                         )
                     }
+                }
+            }
+            // ListenBrainz needs no app credentials, so unlike Last.fm it shows in every build.
+            item(key = "listenbrainz") {
+                SettingGroup(title = stringResource(Res.string.listenbrainz)) {
+                    SettingItem(
+                        title =
+                            if (listenBrainzLoggedIn) {
+                                stringResource(Res.string.log_out_from_listenbrainz)
+                            } else {
+                                stringResource(Res.string.log_in_to_listenbrainz)
+                            },
+                        subtitle =
+                            if (listenBrainzLoggedIn) {
+                                stringResource(Res.string.logged_in_as, listenBrainzUsername)
+                            } else {
+                                stringResource(Res.string.intro_login_to_listenbrainz)
+                            },
+                        onClick = {
+                            if (listenBrainzLoggedIn) {
+                                viewModel.confirmLogOut(
+                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_listenbrainz) },
+                                ) { viewModel.logOutListenBrainz() }
+                            } else {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.listenbrainz_user_token) },
+                                        message = runBlocking { getString(Res.string.listenbrainz_token_message) },
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = runBlocking { getString(Res.string.user_token) },
+                                                value = "",
+                                                verifyCodeBlock = {
+                                                    it.isNotBlank() to runBlocking { getString(Res.string.listenbrainz_token_empty) }
+                                                },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.save) } to { state ->
+                                                viewModel.saveListenBrainzToken(state.textField?.value.orEmpty())
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.enable_scrobbling),
+                        subtitle = stringResource(Res.string.listenbrainz_scrobbling_info),
+                        switch = (listenBrainzScrobbleEnabled to { viewModel.setListenBrainzScrobbleEnabled(it) }),
+                        isEnable = listenBrainzLoggedIn,
+                    )
                 }
             }
             item(key = "sponsor_block") {

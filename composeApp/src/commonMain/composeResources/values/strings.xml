@@ -587,6 +587,7 @@
     <string name="default_models">Default models are "gemini-2.0-flash" and "gpt-4o"</string>
     <string name="invalid">Invalid</string>
     <string name="ai_model_id_required">Required for this provider</string>
+    <string name="default_model_kilo">Default model is "kilo-auto/free"</string>
     <string name="ai_model_id">Model ID</string>
     <string name="search_ai_models">Search models</string>
     <string name="other_ai_model">Other…</string>
@@ -687,6 +688,17 @@
     <string name="intro_login_to_lastfm">Log in to scrobble what you listen to</string>
     <string name="enable_scrobbling">Enable scrobbling</string>
     <string name="scrobbling_info">Send what you play to your Last.fm profile</string>
+    <string name="listenbrainz">ListenBrainz</string>
+    <string name="log_in_to_listenbrainz">Log in to ListenBrainz</string>
+    <string name="log_out_from_listenbrainz">Log out from ListenBrainz</string>
+    <string name="intro_login_to_listenbrainz">Paste your user token to scrobble what you listen to</string>
+    <string name="listenbrainz_scrobbling_info">Send what you play to your ListenBrainz profile</string>
+    <string name="listenbrainz_user_token">ListenBrainz user token</string>
+    <string name="listenbrainz_token_message">Copy your user token from listenbrainz.org/settings and paste it here.</string>
+    <string name="user_token">User token</string>
+    <string name="listenbrainz_token_empty">Paste your user token</string>
+    <string name="listenbrainz_token_invalid">This token is not valid</string>
+    <string name="listenbrainz_token_check_failed">Couldn't check the token. Check your connection and try again.</string>
     <string name="lastfm_login_step_1">Open the Last.fm page and grant SimpMusic access to your account.</string>
     <string name="lastfm_login_step_2">SimpMusic opens again on its own once you have granted access.</string>
     <string name="lastfm_open_authorize_page">Open Last.fm</string>
