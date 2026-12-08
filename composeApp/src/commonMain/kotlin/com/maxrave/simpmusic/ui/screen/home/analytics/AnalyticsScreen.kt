@@ -1202,8 +1202,8 @@ private fun MilestonesSection(
 private fun SectionHeader(
     title: String,
     gutter: androidx.compose.ui.unit.Dp,
-    onMore: (() -> Unit)? = null,
     trailing: String? = null,
+    onMore: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -116,8 +117,8 @@ private fun calendarShades(): List<Color> =
 
 /**
  * One year as GitHub draws contributions: a column per week from Monday, a row per weekday, darker
- * for more plays. Days after [today] are not drawn. On a narrow screen it scrolls sideways and opens
- * on the current week (on December for a past year).
+ * for more plays. Days after [today] are not drawn. Cells grow to fill the width; below [CELL] the grid
+ * scrolls sideways instead and opens on the current week (on December for a past year).
  */
 @Composable
 internal fun ListeningCalendarGrid(
@@ -142,85 +143,91 @@ internal fun ListeningCalendarGrid(
         )
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val cellPx = with(density) { CELL.toPx() }
-    val stepPx = with(density) { (CELL + GAP).toPx() }
     val monthRowPx = with(density) { MONTH_ROW.toPx() }
-    val cornerPx = with(density) { 2.5.dp.toPx() }
     val ringPx = with(density) { 1.5.dp.toPx() }
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
     var scrolledFor by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(year.year, scroll.maxValue, viewport) {
-        if (scroll.maxValue == 0 || viewport == 0 || scrolledFor == year.year) return@LaunchedEffect
-        val endColumn = if (today.year == year.year) calendarColumn(start, today) else columns - 1
-        scroll.scrollTo(((endColumn + 1) * stepPx - viewport).roundToInt().coerceIn(0, scroll.maxValue))
-        scrolledFor = year.year
-    }
+    BoxWithConstraints(modifier) {
+        val cell = maxOf(CELL, (maxWidth - DAY_LABELS - GAP * (columns - 1)) / columns)
+        val cellPx = with(density) { cell.toPx() }
+        val stepPx = with(density) { (cell + GAP).toPx() }
+        // Keeps the corner in proportion as the cell grows: 2.5 on the 11 it was drawn for.
+        val cornerPx = cellPx * (2.5f / 11f)
 
-    Row(modifier) {
-        Column(
-            modifier = Modifier.width(DAY_LABELS).padding(top = MONTH_ROW),
-            verticalArrangement = Arrangement.spacedBy(GAP),
-        ) {
-            repeat(7) { row ->
-                Box(Modifier.height(CELL), contentAlignment = Alignment.CenterStart) {
-                    // Mon, Wed and Fri only, as GitHub labels them.
-                    if (row % 2 == 0 && row < 6) Text(dayLabels[row / 2], style = labelStyle, maxLines = 1)
+        LaunchedEffect(year.year, scroll.maxValue, viewport) {
+            if (scroll.maxValue == 0 || viewport == 0 || scrolledFor == year.year) return@LaunchedEffect
+            val endColumn = if (today.year == year.year) calendarColumn(start, today) else columns - 1
+            scroll.scrollTo(((endColumn + 1) * stepPx - viewport).roundToInt().coerceIn(0, scroll.maxValue))
+            scrolledFor = year.year
+        }
+
+        Row {
+            Column(
+                modifier = Modifier.width(DAY_LABELS).padding(top = MONTH_ROW),
+                verticalArrangement = Arrangement.spacedBy(GAP),
+            ) {
+                repeat(7) { row ->
+                    Box(Modifier.height(cell), contentAlignment = Alignment.CenterStart) {
+                        // Mon, Wed and Fri only, as GitHub labels them.
+                        if (row % 2 == 0 && row < 6) Text(dayLabels[row / 2], style = labelStyle, maxLines = 1)
+                    }
                 }
             }
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .onSizeChanged { viewport = it.width }
-                .horizontalScroll(scroll),
-        ) {
-            Canvas(
+            Box(
                 Modifier
-                    .width(CELL * columns + GAP * (columns - 1))
-                    .height(MONTH_ROW + CELL * 7 + GAP * 6)
-                    .pointerInput(year.year, today) {
-                        detectTapGestures { offset ->
-                            val column = (offset.x / stepPx).toInt()
-                            val row = ((offset.y - monthRowPx) / stepPx).toInt()
-                            if (offset.y < monthRowPx || row !in 0..6) return@detectTapGestures
-                            val day = start.plus(column * 7 + row, DateTimeUnit.DAY)
-                            if (day.year == year.year && day <= today) onSelect(day)
-                        }
-                    },
+                    .weight(1f)
+                    .onSizeChanged { viewport = it.width }
+                    .horizontalScroll(scroll),
             ) {
-                var lastLabelColumn = Int.MIN_VALUE
-                Month.entries.forEachIndexed { index, month ->
-                    val column = calendarColumn(start, LocalDate(year.year, month, 1))
-                    // A month starting late in a week would print over the one before it.
-                    if (column - lastLabelColumn < 3) return@forEachIndexed
-                    drawText(measurer, monthNames[index], topLeft = Offset(column * stepPx, 0f), style = labelStyle)
-                    lastLabelColumn = column
-                }
-                var day = LocalDate(year.year, 1, 1)
-                while (day <= lastDay && day <= today) {
-                    val topLeft =
-                        Offset(
-                            calendarColumn(start, day) * stepPx,
-                            monthRowPx + (day.dayOfWeek.isoDayNumber - 1) * stepPx,
-                        )
-                    drawRoundRect(
-                        color = shades[level(year.playsByDay[day] ?: 0)],
-                        topLeft = topLeft,
-                        size = Size(cellPx, cellPx),
-                        cornerRadius = CornerRadius(cornerPx),
-                    )
-                    if (day == selected) {
-                        drawRoundRect(
-                            color = Color.White,
-                            topLeft = topLeft - Offset(ringPx, ringPx),
-                            size = Size(cellPx + 2 * ringPx, cellPx + 2 * ringPx),
-                            cornerRadius = CornerRadius(cornerPx + ringPx),
-                            style = Stroke(ringPx),
-                        )
+                Canvas(
+                    Modifier
+                        .width(cell * columns + GAP * (columns - 1))
+                        .height(MONTH_ROW + cell * 7 + GAP * 6)
+                        .pointerInput(year.year, today) {
+                            detectTapGestures { offset ->
+                                val column = (offset.x / stepPx).toInt()
+                                val row = ((offset.y - monthRowPx) / stepPx).toInt()
+                                if (offset.y < monthRowPx || row !in 0..6) return@detectTapGestures
+                                val day = start.plus(column * 7 + row, DateTimeUnit.DAY)
+                                if (day.year == year.year && day <= today) onSelect(day)
+                            }
+                        },
+                ) {
+                    // Not Int.MIN_VALUE: `column - MIN_VALUE` overflows to a negative and skipped every month.
+                    var lastLabelColumn = -3
+                    Month.entries.forEachIndexed { index, month ->
+                        val column = calendarColumn(start, LocalDate(year.year, month, 1))
+                        // A month starting late in a week would print over the one before it.
+                        if (column - lastLabelColumn < 3) return@forEachIndexed
+                        drawText(measurer, monthNames[index], topLeft = Offset(column * stepPx, 0f), style = labelStyle)
+                        lastLabelColumn = column
                     }
-                    day = day.plus(1, DateTimeUnit.DAY)
+                    var day = LocalDate(year.year, 1, 1)
+                    while (day <= lastDay && day <= today) {
+                        val topLeft =
+                            Offset(
+                                calendarColumn(start, day) * stepPx,
+                                monthRowPx + (day.dayOfWeek.isoDayNumber - 1) * stepPx,
+                            )
+                        drawRoundRect(
+                            color = shades[level(year.playsByDay[day] ?: 0)],
+                            topLeft = topLeft,
+                            size = Size(cellPx, cellPx),
+                            cornerRadius = CornerRadius(cornerPx),
+                        )
+                        if (day == selected) {
+                            drawRoundRect(
+                                color = Color.White,
+                                topLeft = topLeft - Offset(ringPx, ringPx),
+                                size = Size(cellPx + 2 * ringPx, cellPx + 2 * ringPx),
+                                cornerRadius = CornerRadius(cornerPx + ringPx),
+                                style = Stroke(ringPx),
+                            )
+                        }
+                        day = day.plus(1, DateTimeUnit.DAY)
+                    }
                 }
             }
         }
