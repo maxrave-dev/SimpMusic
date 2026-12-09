@@ -40,6 +40,12 @@ private object SentryTelemetrySink : TelemetrySink {
         attributes: Map<String, String>,
     ) = Sentry.metrics().count(name, 1.0, null, SentryMetricsParameters.create(attributes))
 
+    override fun add(
+        name: String,
+        value: Double,
+        attributes: Map<String, String>,
+    ) = Sentry.metrics().distribution(name, value, null, SentryMetricsParameters.create(attributes))
+
     override fun flush() = Sentry.flush(2_000)
 }
 

@@ -44,6 +44,12 @@ interface MetricsBridge {
         attributes: Map<String, String>,
     )
 
+    fun add(
+        name: String,
+        value: Double,
+        attributes: Map<String, String>,
+    )
+
     /** Blocking: Telemetry calls it off the main thread. */
     fun flush()
 }
@@ -57,6 +63,12 @@ fun iosSetMetricsBridge(bridge: MetricsBridge) {
                 name: String,
                 attributes: Map<String, String>,
             ) = bridge.count(name, attributes)
+
+            override fun add(
+                name: String,
+                value: Double,
+                attributes: Map<String, String>,
+            ) = bridge.add(name, value, attributes)
 
             override fun flush() = bridge.flush()
         }

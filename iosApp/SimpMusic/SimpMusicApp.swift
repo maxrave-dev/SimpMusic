@@ -24,6 +24,10 @@ final class SentryMetricsBridge: NSObject, MetricsBridge {
         SentrySDK.metrics.count(name, value: 1, options: SentryMetricOptions(attributes: attributes))
     }
 
+    func add(name: String, value: Double, attributes: [String: String]) {
+        SentrySDK.metrics.distribution(name, value: value, options: SentryMetricOptions(attributes: attributes))
+    }
+
     func flush() {
         SentrySDK.flush(timeout: 2)
     }

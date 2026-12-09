@@ -55,6 +55,7 @@ import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
+import com.maxrave.domain.repository.UsageStatisticsRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.PlaylistRepository
@@ -156,6 +157,7 @@ class SharedViewModel(
     private val cacheRepository: CacheRepository,
     private val discordRepository: DiscordRepository,
     private val librarySyncRepository: LibrarySyncRepository,
+    private val usageStatisticsRepository: UsageStatisticsRepository,
 ) : BaseViewModel() {
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
@@ -329,6 +331,8 @@ class SharedViewModel(
                     ->
                     mapOf(
                         "channel" to if (appIdentity.isDevBuild) "dev" else "release",
+                        // Ours, unlike the SDK's release: it rides the settings ledger, so an update mid-day takes the old version's row back.
+                        "app_version" to VersionManager.getVersionName(),
                         "country" to (country ?: "unknown"),
                         "yt_region" to region,
                         "app_language" to language,
@@ -362,7 +366,7 @@ class SharedViewModel(
         dataStoreManager.putString(USAGE_STATISTICS_COUNTRY_KEY, "$country|$today")
     }
 
-    /** Every setting on the Settings screen, one event per group, logged once per launch (and when the switch is turned on). */
+    /** Every setting on the Settings screen, one group each, checked once per launch (and when the switch is turned on). */
     private suspend fun reportSettings() {
         val d = dataStoreManager
 
@@ -382,107 +386,111 @@ class SharedViewModel(
                 crossfadeMs == DataStoreManager.CROSSFADE_DURATION_AUTO -> "auto"
                 else -> "manual"
             }
-        Telemetry.event(
-            "settings_ui",
-            "theme" to d.themeMode.first(),
-            "theme_color" to d.themeColorSource.first(),
-            "now_playing_style" to d.nowPlayingStyle.first(),
-            "lyrics_style" to d.lyricsStyle.first(),
-            "animated_lyrics_bg" to key(ANIMATED_LYRICS_BACKGROUND_KEY),
-            "lyrics_bg_pulse" to key(LYRICS_BACKGROUND_PULSE_KEY),
-            "liquid_glass" to d.enableLiquidGlass.on(),
-            "marquee" to (d.getString(TITLE_MARQUEE_KEY).first() != FALSE).toString(),
-            "system_font" to key(SYSTEM_FONT_KEY),
-            "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
-            *listOfNotNull(currentAppIcon()?.let { "app_icon" to it.name.lowercase() }).toTypedArray(),
-        )
-        Telemetry.event(
-            "settings_content",
-            "audio_quality" to d.quality.first(),
-            "download_quality" to d.downloadQuality.first(),
-            "video_quality" to d.videoQuality.first(),
-            "video_download_quality" to d.videoDownloadQuality.first(),
-            "audio_language" to d.preferredAudioLanguage.first().ifEmpty { "original" },
-            "smart_downloads" to if (d.smartDownloadsEnabled.first() == TRUE) d.smartDownloadsCount.first().toString() else "off",
-            "auto_download_liked" to d.autoDownloadLikedSongs.on(),
-            "watch_video" to d.watchVideoInsteadOfPlayingAudio.on(),
-            "radio_audio_only" to d.radioAudioOnly.on(),
-            "skip_ai_artists" to d.skipAiArtists.on(),
-            "sync_follow_youtube" to d.syncFollowToYouTube.on(),
-            "send_back_google" to d.sendBackToGoogle.on(),
-            "explicit" to d.explicitContentEnabled.on(),
-            "keep_yt_playlist_offline" to d.keepYouTubePlaylistOffline.on(),
-            "combine_liked" to d.combineLocalAndYouTubeLiked.on(),
-            "proxy" to if (d.usingProxy.first() == TRUE) d.proxyType.first().name.removePrefix("PROXY_TYPE_").lowercase() else "off",
-        )
-        Telemetry.event(
-            "settings_playback",
-            "normalize_volume" to d.normalizeVolume.on(),
-            "skip_silent" to d.skipSilent.on(),
-            "save_playback_state" to d.saveStateOfPlayback.on(),
-            "kill_service_on_exit" to d.killServiceOnExit.on(),
-            "equalizer_type" to d.equalizerType.first(),
-            "equalizer" to d.equalizerEnabled.on(),
-            "autoeq_profile" to d.equalizerAutoEqProfile.isSet(),
-            "delay" to d.delayEnabled.on(),
-            "reverb" to d.reverbEnabled.on(),
-            "reverb_preset" to d.reverbPreset.first(),
-            "eight_d" to d.eightDEnabled.on(),
-            "eight_d_direction" to d.eightDDirection.first(),
-            "eight_d_period" to d.eightDPeriodSeconds.first().toString(),
-            "crossfade" to crossfade,
-            *listOfNotNull(("crossfade_seconds" to (crossfadeMs / 1000).toString()).takeIf { crossfade == "manual" }).toTypedArray(),
-            "dj_mode" to d.crossfadeDjMode.on(),
-            "crossfade_skip_album" to d.crossfadeSkipAlbum.on(),
-            "endless_queue" to d.endlessQueue.on(),
-            "speed" to d.playbackSpeed.first().toString(),
-            "pitch" to d.pitch.first().toString(),
-        )
-        Telemetry.event(
-            "settings_lyrics",
-            "lyrics_provider" to d.lyricsProvider.first(),
-            "lyrics_offset_ms" to d.lyricsOffsetMs.first().toString(),
-            "translation_language" to d.translationLanguage.first(),
-            "subtitle_language" to d.youtubeSubtitleLanguage.first(),
-            "help_build_lyrics_db" to d.helpBuildLyricsDatabase.on(),
-        )
-        Telemetry.event(
-            "settings_ai",
-            "ai_provider" to d.aiProvider.first(),
-            // A model name, not personal data; capped because it is typed by hand.
-            "ai_model" to d.customModelId.first().take(64).ifEmpty { "default" },
-            "ai_key_set" to d.aiApiKey.isSet(),
-            "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
-            "ai_headers_set" to d.customOpenAIHeaders.isSet(),
-            "ai_translation" to d.useAITranslation.on(),
-        )
-        Telemetry.event(
-            "settings_services",
-            "spotify_signed_in" to d.spdc.isSet(),
-            "spotify_lyrics" to d.spotifyLyrics.on(),
-            "canvas" to d.spotifyCanvas.on(),
-            "animated_artwork" to d.amAnimatedArtwork.on(),
-            "discord_signed_in" to discordRepository.loggedIn.first().toString(),
-            "rich_presence" to d.richPresenceEnabled.on(),
-            "lastfm_signed_in" to d.lastfmSessionKey.isSet(),
-            "lastfm_scrobble" to d.lastfmScrobbleEnabled.on(),
-            "listenbrainz_signed_in" to d.listenBrainzToken.isSet(),
-            "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
-            "sponsorblock" to d.sponsorBlockEnabled.on(),
-            "sponsorblock_categories" to d.getSponsorBlockCategories().sorted().joinToString(","),
-            "local_tracking" to d.localTrackingEnabled.on(),
-        )
-        Telemetry.event(
-            "settings_other",
-            *listOfNotNull(("cache_limit" to d.maxSongCacheSize.first().toString()).takeIf { getPlatform() == Platform.Android }).toTypedArray(),
-            "auto_backup" to if (d.autoBackupEnabled.first() == TRUE) d.autoBackupFrequency.first() else "off",
-            "keep_backups" to d.autoBackupMaxFiles.first().toString(),
-            "backup_downloaded" to d.backupDownloaded.on(),
-            "auto_check_update" to d.autoCheckForUpdates.on(),
-            "update_channel" to d.updateChannel.first(),
-            "blog_notification" to d.blogNotificationEnabled.on(),
-            "library_sync_paired" to syncPaired.toString(),
-        )
+        val groups =
+            listOf(
+                "settings_ui" to
+                    Telemetry.attributes(
+                        "theme" to d.themeMode.first(),
+                        "theme_color" to d.themeColorSource.first(),
+                        "now_playing_style" to d.nowPlayingStyle.first(),
+                        "lyrics_style" to d.lyricsStyle.first(),
+                        "animated_lyrics_bg" to key(ANIMATED_LYRICS_BACKGROUND_KEY),
+                        "lyrics_bg_pulse" to key(LYRICS_BACKGROUND_PULSE_KEY),
+                        "liquid_glass" to d.enableLiquidGlass.on(),
+                        "marquee" to (d.getString(TITLE_MARQUEE_KEY).first() != FALSE).toString(),
+                        "system_font" to key(SYSTEM_FONT_KEY),
+                        "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
+                        *listOfNotNull(currentAppIcon()?.let { "app_icon" to it.name.lowercase() }).toTypedArray(),
+                    ),
+                "settings_content" to
+                    Telemetry.attributes(
+                        "audio_quality" to d.quality.first(),
+                        "download_quality" to d.downloadQuality.first(),
+                        "video_quality" to d.videoQuality.first(),
+                        "video_download_quality" to d.videoDownloadQuality.first(),
+                        "audio_language" to d.preferredAudioLanguage.first().ifEmpty { "original" },
+                        "smart_downloads" to if (d.smartDownloadsEnabled.first() == TRUE) d.smartDownloadsCount.first().toString() else "off",
+                        "auto_download_liked" to d.autoDownloadLikedSongs.on(),
+                        "watch_video" to d.watchVideoInsteadOfPlayingAudio.on(),
+                        "radio_audio_only" to d.radioAudioOnly.on(),
+                        "skip_ai_artists" to d.skipAiArtists.on(),
+                        "sync_follow_youtube" to d.syncFollowToYouTube.on(),
+                        "send_back_google" to d.sendBackToGoogle.on(),
+                        "explicit" to d.explicitContentEnabled.on(),
+                        "keep_yt_playlist_offline" to d.keepYouTubePlaylistOffline.on(),
+                        "combine_liked" to d.combineLocalAndYouTubeLiked.on(),
+                        "proxy" to if (d.usingProxy.first() == TRUE) d.proxyType.first().name.removePrefix("PROXY_TYPE_").lowercase() else "off",
+                    ),
+                "settings_playback" to
+                    Telemetry.attributes(
+                        "normalize_volume" to d.normalizeVolume.on(),
+                        "skip_silent" to d.skipSilent.on(),
+                        "save_playback_state" to d.saveStateOfPlayback.on(),
+                        "kill_service_on_exit" to d.killServiceOnExit.on(),
+                        "equalizer_type" to d.equalizerType.first(),
+                        "equalizer" to d.equalizerEnabled.on(),
+                        "autoeq_profile" to d.equalizerAutoEqProfile.isSet(),
+                        "delay" to d.delayEnabled.on(),
+                        "reverb" to d.reverbEnabled.on(),
+                        "reverb_preset" to d.reverbPreset.first(),
+                        "eight_d" to d.eightDEnabled.on(),
+                        "eight_d_direction" to d.eightDDirection.first(),
+                        "eight_d_period" to d.eightDPeriodSeconds.first().toString(),
+                        "crossfade" to crossfade,
+                        *listOfNotNull(("crossfade_seconds" to (crossfadeMs / 1000).toString()).takeIf { crossfade == "manual" }).toTypedArray(),
+                        "dj_mode" to d.crossfadeDjMode.on(),
+                        "crossfade_skip_album" to d.crossfadeSkipAlbum.on(),
+                        "endless_queue" to d.endlessQueue.on(),
+                        "speed" to d.playbackSpeed.first().toString(),
+                        "pitch" to d.pitch.first().toString(),
+                    ),
+                "settings_lyrics" to
+                    Telemetry.attributes(
+                        "lyrics_provider" to d.lyricsProvider.first(),
+                        "lyrics_offset_ms" to d.lyricsOffsetMs.first().toString(),
+                        "translation_language" to d.translationLanguage.first(),
+                        "subtitle_language" to d.youtubeSubtitleLanguage.first(),
+                        "help_build_lyrics_db" to d.helpBuildLyricsDatabase.on(),
+                    ),
+                "settings_ai" to
+                    Telemetry.attributes(
+                        "ai_provider" to d.aiProvider.first(),
+                        // A model name, not personal data; capped because it is typed by hand.
+                        "ai_model" to d.customModelId.first().take(64).ifEmpty { "default" },
+                        "ai_key_set" to d.aiApiKey.isSet(),
+                        "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
+                        "ai_headers_set" to d.customOpenAIHeaders.isSet(),
+                        "ai_translation" to d.useAITranslation.on(),
+                    ),
+                "settings_services" to
+                    Telemetry.attributes(
+                        "spotify_signed_in" to d.spdc.isSet(),
+                        "spotify_lyrics" to d.spotifyLyrics.on(),
+                        "canvas" to d.spotifyCanvas.on(),
+                        "animated_artwork" to d.amAnimatedArtwork.on(),
+                        "discord_signed_in" to discordRepository.loggedIn.first().toString(),
+                        "rich_presence" to d.richPresenceEnabled.on(),
+                        "lastfm_signed_in" to d.lastfmSessionKey.isSet(),
+                        "lastfm_scrobble" to d.lastfmScrobbleEnabled.on(),
+                        "listenbrainz_signed_in" to d.listenBrainzToken.isSet(),
+                        "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
+                        "sponsorblock" to d.sponsorBlockEnabled.on(),
+                        "sponsorblock_categories" to d.getSponsorBlockCategories().sorted().joinToString(","),
+                        "local_tracking" to d.localTrackingEnabled.on(),
+                    ),
+                "settings_other" to
+                    Telemetry.attributes(
+                        *listOfNotNull(("cache_limit" to d.maxSongCacheSize.first().toString()).takeIf { getPlatform() == Platform.Android }).toTypedArray(),
+                        "auto_backup" to if (d.autoBackupEnabled.first() == TRUE) d.autoBackupFrequency.first() else "off",
+                        "keep_backups" to d.autoBackupMaxFiles.first().toString(),
+                        "backup_downloaded" to d.backupDownloaded.on(),
+                        "auto_check_update" to d.autoCheckForUpdates.on(),
+                        "update_channel" to d.updateChannel.first(),
+                        "blog_notification" to d.blogNotificationEnabled.on(),
+                        "library_sync_paired" to syncPaired.toString(),
+                    ),
+            )
+        usageStatisticsRepository.reportSettings(groups)
     }
 
     init {
