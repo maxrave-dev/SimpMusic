@@ -2058,6 +2058,8 @@ fun SheetSurface(
         }
     }
     // Concentric with the screen: the display's corner minus the inset, so both corners share a centre.
+    // A display whose corner is under the inset (Galaxy S24 Ultra) gets square sheet corners, never
+    // negative ones, which RoundedCornerShape rejects with an exception (#2990).
     val radius = ((rememberDisplayCornerRadius() ?: SheetFallbackDisplayCorner) - SheetInset).coerceAtLeast(0.dp)
     val inset = lerp(SheetInset, 0.dp, fullHeight)
     val bottomRadius = lerp(radius, 0.dp, fullHeight)
@@ -2392,7 +2394,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         )
                     }
                     Text(
-                        text = "x${String.format("%.1f", playbackSpeed)}",
+                        text = "x${com.maxrave.simpmusic.extension.formatPlaybackSpeed(playbackSpeed)}",
                         style = typo().titleMedium,
                         color = rememberSurfaceDarkColors().subtitle,
                         modifier = Modifier.widthIn(min = 60.dp),

@@ -127,6 +127,7 @@ import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
 import com.maxrave.simpmusic.expect.ui.isWallpaperDynamicColorSupported
 import com.maxrave.simpmusic.expect.ui.openEqResult
 import com.maxrave.simpmusic.expect.ui.rememberLocalNetworkPermission
+import com.maxrave.simpmusic.extension.formatLocalTimestamp
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.bytesToMB
 import com.maxrave.simpmusic.extension.displayString
@@ -526,9 +527,6 @@ import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
 import simpmusic.composeapp.generated.resources.youtube_transcript
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -715,10 +713,7 @@ fun SettingScreen(
                 return@derivedStateOf runBlocking {
                     getString(
                         Res.string.last_checked_at,
-                        DateTimeFormatter
-                            .ofPattern("yyyy-MM-dd HH:mm:ss")
-                            .withZone(ZoneId.systemDefault())
-                            .format(Instant.ofEpochMilli(lastCheckLong)),
+                        formatLocalTimestamp(lastCheckLong),
                     )
                 }
             }
@@ -828,11 +823,11 @@ fun SettingScreen(
                         SettingItem(
                             title =
                                 stringResource(
-                                    if (getPlatform() == Platform.Android) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
+                                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
                                 ),
                             subtitle =
                                 when {
-                                    getPlatform() != Platform.Android -> stringResource(Res.string.login_sync_desktop_description)
+                                    getPlatform() != Platform.Android && getPlatform() != Platform.iOS -> stringResource(Res.string.login_sync_desktop_description)
                                     syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
                                     else -> stringResource(Res.string.login_sync_android_description)
                                 },
@@ -848,7 +843,7 @@ fun SettingScreen(
 
                                     syncPeer == null -> {
                                         stringResource(
-                                            if (getPlatform() == Platform.Android) {
+                                            if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                                                 Res.string.library_sync_not_paired_android
                                             } else {
                                                 Res.string.library_sync_not_paired_desktop
@@ -962,6 +957,8 @@ fun SettingScreen(
                                                     val selected = state.selectOne?.getSelected()
                                                     appIconOptions.firstOrNull { it.second == selected }?.first?.let { style ->
                                                         if (style != current) {
+                                                            // iOS switches the icon in place and shows its own notice: nothing closes.
+                                                            if (getPlatform() == Platform.iOS) setAppIcon(style) else
                                                             // The switch closes the app, so ask first, as a language change does.
                                                             viewModel.setBasicAlertData(
                                                                 SettingBasicAlertState(
@@ -1378,8 +1375,8 @@ fun SettingScreen(
                         smallSubtitle = true,
                         switch = (autoDownloadLikedSongs to { viewModel.setAutoDownloadLikedSongs(it) }),
                     )
-                    // Smart downloads are Android only.
-                    if (getPlatform() == Platform.Android) {
+                    // Smart downloads are Android and iOS only.
+                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                         SettingItem(
                             title = stringResource(Res.string.smart_downloads),
                             subtitle =
@@ -1644,6 +1641,23 @@ fun SettingScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+            if (getPlatform() == Platform.iOS) {
+                // iOS has no system equalizer to choose, so its Audio group carries only the two switches.
+                item(key = "audio") {
+                    SettingGroup(title = stringResource(Res.string.audio)) {
+                        SettingItem(
+                            title = stringResource(Res.string.normalize_volume),
+                            subtitle = stringResource(Res.string.balance_media_loudness),
+                            switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.skip_silent),
+                            subtitle = stringResource(Res.string.skip_no_music_part),
+                            switch = (skipSilent to { viewModel.setSkipSilent(it) }),
+                        )
                     }
                 }
             }
@@ -2540,7 +2554,7 @@ fun SettingScreen(
                     )
                 }
             }
-            if (getPlatform() == Platform.Android) {
+            if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                 item(key = "storage") {
                     SettingGroup(title = stringResource(Res.string.storage)) {
                         SettingItem(
@@ -2878,8 +2892,8 @@ fun SettingScreen(
                         subtitle = stringResource(Res.string.backup_downloaded_description),
                         switch = (backupDownloaded to { viewModel.setBackupDownloaded(it) }),
                     )
-                    // Auto Backup (Android only)
-                    if (getPlatform() == Platform.Android) {
+                    // Auto Backup (Android and iOS)
+                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                         SettingItem(
                             title = stringResource(Res.string.auto_backup),
                             subtitle = stringResource(Res.string.auto_backup_description),
@@ -2976,10 +2990,7 @@ fun SettingScreen(
                                         if (autoBackupLastTime == 0L) {
                                             stringResource(Res.string.never)
                                         } else {
-                                            DateTimeFormatter
-                                                .ofPattern("yyyy-MM-dd HH:mm:ss")
-                                                .withZone(ZoneId.systemDefault())
-                                                .format(Instant.ofEpochMilli(autoBackupLastTime))
+                                            formatLocalTimestamp(autoBackupLastTime)
                                         },
                                 )
                             }
@@ -3099,7 +3110,7 @@ fun SettingScreen(
                             uriHandler.openUri("https://www.simpmusic.org/blogs")
                         },
                     )
-                    if (getPlatform() == Platform.Android) {
+                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                         SettingItem(
                             title = stringResource(Res.string.blog_notification_title),
                             subtitle = stringResource(Res.string.blog_notification_description),

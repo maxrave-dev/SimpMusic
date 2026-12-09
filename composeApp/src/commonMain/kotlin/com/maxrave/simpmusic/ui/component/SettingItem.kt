@@ -38,7 +38,6 @@ import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.typo
-import java.text.Normalizer
 
 @Composable
 fun SettingItem(
@@ -226,9 +225,11 @@ fun SettingGroup(
 val LocalSettingSearch = compositionLocalOf { "" }
 
 /** Lower case, accents dropped and đ read as d, so typing "loi bai hat" finds "Lời bài hát". */
+/** Canonical decomposition (NFD): java.text.Normalizer on Android and Desktop, Foundation on iOS. */
+internal expect fun normalizeNfd(text: String): String
+
 fun searchKey(text: String): String =
-    Normalizer
-        .normalize(text.lowercase(), Normalizer.Form.NFD)
+    normalizeNfd(text.lowercase())
         .replace(CombiningMarks, "")
         .replace('đ', 'd')
 

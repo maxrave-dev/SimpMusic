@@ -60,6 +60,8 @@ slf4j = "1.7.36"
 sentry-android = "8.66.0"
 sentry-gradle-android = "6.27.0"
 sentry-jvm = "8.66.0"
+# iOS crash reporting; its sentry-cocoa must match the SPM package in iosApp (9.35.0).
+sentry-kmp = "0.30.0"
 newpipe = "v0.26.1"
 brave-newpipe = "991b158fee"
 # org.json ships with the Android SDK but is absent on JVM desktop; PipePipeExtractor references it.
@@ -166,6 +168,7 @@ car-app-projected = { group = "androidx.car.app", name = "app-projected", versio
 androidx-media = { group = "androidx.media", name = "media", version.ref = "androidx-media" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil3" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil3" }
+coil-network-core = { group = "io.coil-kt.coil3", name = "coil-network-core", version.ref = "coil3" }
 kmpalette-core = { module = "com.kmpalette:kmpalette-core", version.ref = "kmpalette" }
 kmpalette-network = { module = "com.kmpalette:extensions-network", version.ref = "kmpalette" }
 materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
@@ -254,6 +257,7 @@ koin-android = { module = "io.insert-koin:koin-android"}
 #Sentry
 sentry-android = { module = "io.sentry:sentry-android", version.ref = "sentry-android"}
 sentry-jvm = { module = "io.sentry:sentry", version.ref = "sentry-jvm"}
+sentry-kmp = { module = "io.sentry:sentry-kotlin-multiplatform", version.ref = "sentry-kmp"}
 
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 

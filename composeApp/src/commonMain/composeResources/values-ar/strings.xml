@@ -9,6 +9,8 @@
     <string name="view_count">%1$s مشاهدات</string>
     <string name="clear_search_history">حذف سجل البحث</string>
     <string name="liked">معجب</string>
+    <string name="liked_songs">الأغاني المفضلة</string>
+    <string name="liked_songs_by">الأغاني المفضلة بواسطة</string>
     <string name="like">أعجبني</string>
     <string name="hello_blank_fragment">مرحبا جزء فارغ</string>
     <string name="download">تنزيل</string>

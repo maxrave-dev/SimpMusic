@@ -403,7 +403,7 @@ private fun NowPlayingSoundCloudLayout(
                     .background(colors.surfaceContainer)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = togglePlayPause),
         ) {
-            if (getPlatform() == Platform.Android) {
+            if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                 LeftToRight {
                     HorizontalPager(
                         state = state.artworkPagerState,
