@@ -77,7 +77,7 @@ fun startIosPlaybackSmokeTest(url: String) {
             report.appendLine("RESULT PASS")
         } catch (error: Throwable) {
             report.appendLine("RESULT FAIL ${error.message}")
-            report.appendLine("state=${player.playbackState} intent=${player.playWhenReady} playing=${player.isPlaying} position=${player.currentPosition} rate=${player.nativePlayer.rate}")
+            report.appendLine("state=${player.playbackState} intent=${player.playWhenReady} playing=${player.isPlaying} position=${player.currentPosition} speed=${player.playbackParameters.speed}")
         } finally {
             player.removeListener(listener)
             FileSystem.SYSTEM.createDirectories(fileDir().toPath())
