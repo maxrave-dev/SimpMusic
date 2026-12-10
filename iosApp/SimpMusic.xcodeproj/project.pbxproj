@@ -76,6 +76,7 @@
 				00000000000000000000000C /* Frameworks */,
 				00000000000000000000000D /* Resources */,
 				00000000000000000000000F /* Copy Compose resources */,
+				000000000000000000000037 /* Set version from catalog */,
 			);
 			buildRules = (
 			);
@@ -161,6 +162,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "set -eu\nsource=\"$SRCROOT/../composeApp/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources\"\ntarget=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/compose-resources/composeResources/simpmusic.composeapp.generated.resources\"\nmkdir -p \"$target\"\ncp -R \"$source\"/. \"$target\"/\n";
+		};
+		000000000000000000000037 /* Set version from catalog */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Set version from catalog";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n# The version lives in gradle/libs.versions.toml, as it does for Android and Desktop.\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\ncatalog=\"$SRCROOT/../gradle/libs.versions.toml\"\nname=$(sed -n 's/^version-name *= *\"\\(.*\\)\"/\\1/p' \"$catalog\")\ncode=$(sed -n 's/^version-code *= *\"\\(.*\\)\"/\\1/p' \"$catalog\")\ntest -n \"$name\" && test -n \"$code\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $name\" -c \"Set :CFBundleVersion $code\" \"$plist\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
