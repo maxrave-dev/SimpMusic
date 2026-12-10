@@ -134,8 +134,6 @@ import simpmusic.composeapp.generated.resources.vote_submitted
 import kotlin.math.abs
 import kotlin.reflect.KClass
 import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import com.maxrave.domain.utils.Telemetry
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
@@ -315,25 +313,19 @@ class SharedViewModel(
 
     // ---- Usage statistics (Full builds only: FOSS installs no sink). Every event is a log line; see Telemetry. ----
 
-    /** The country YouTube placed this connection in, cached per UTC day as "VN|2026-12-08". */
-    private val youTubeCountry = MutableStateFlow<String?>(null)
-
     private fun startUsageStatistics() {
         if (!Telemetry.isAvailable) return
         viewModelScope.launch(Dispatchers.IO) {
-            youTubeCountry.value = dataStoreManager.getString(USAGE_STATISTICS_COUNTRY_KEY).first()?.substringBefore('|')
             val persona =
-                combine(dataStoreManager.location, dataStoreManager.language, dataStoreManager.loggedIn, youTubeCountry) {
+                combine(dataStoreManager.location, dataStoreManager.language, dataStoreManager.loggedIn) {
                     region,
                     language,
                     loggedIn,
-                    country,
                     ->
                     mapOf(
                         "channel" to if (appIdentity.isDevBuild) "dev" else "release",
                         // Ours, unlike the SDK's release: it rides the settings ledger, so an update mid-day takes the old version's row back.
                         "app_version" to VersionManager.getVersionName(),
-                        "country" to (country ?: "unknown"),
                         "yt_region" to region,
                         "app_language" to language,
                         "signed_in" to (loggedIn == TRUE).toString(),
@@ -351,19 +343,9 @@ class SharedViewModel(
                     if (enabled) {
                         reportSettings()
                         Telemetry.flush()
-                        refreshYouTubeCountry()
                     }
                 }
         }
-    }
-
-    private suspend fun refreshYouTubeCountry() {
-        val today = Clock.System.todayIn(TimeZone.UTC).toString()
-        val cached = dataStoreManager.getString(USAGE_STATISTICS_COUNTRY_KEY).first()
-        if (cached?.substringAfter('|') == today) return
-        val country = streamRepository.getYouTubeCountry() ?: return
-        youTubeCountry.value = country
-        dataStoreManager.putString(USAGE_STATISTICS_COUNTRY_KEY, "$country|$today")
     }
 
     /** Every setting on the Settings screen, one group each, checked once per launch (and when the switch is turned on). */

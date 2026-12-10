@@ -31,6 +31,14 @@ final class SentryMetricsBridge: NSObject, MetricsBridge {
     func flush() {
         SentrySDK.flush(timeout: 2)
     }
+
+    /// Sampled on its own context: Sentry KMP cannot set the tracesSampler Android and Desktop use, and tracing
+    /// stays off for everything else, as there.
+    func appOpen() {
+        let context = TransactionContext(name: "app.open", operation: "app.open", sampled: .yes,
+                                         sampleRate: NSNumber(value: 1.0), sampleRand: nil)
+        SentrySDK.startTransaction(transactionContext: context).finish()
+    }
 }
 
 @main

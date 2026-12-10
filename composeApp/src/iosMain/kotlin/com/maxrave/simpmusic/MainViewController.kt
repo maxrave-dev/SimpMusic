@@ -71,10 +71,11 @@ private fun initializeIosApp() {
             options.release = "com.maxrave.simpmusic@${BuildKonfig.versionName}"
             // As on Android and Desktop, so a Debug run's crashes and metrics stay out of production numbers.
             options.environment = if (isDebugBinary()) "development" else "production"
-            options.sendDefaultPii = false
+            options.sendDefaultPii = true
             // sentry-cocoa reports every 5xx NSURLSession response as an error; Android reports none.
             options.enableCaptureFailedRequests = false
         }
+        sentryBridge?.appOpen()
     }
     // Before startKoin, as on Android (SimpMusicApplication): the repositories read these once.
     configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)

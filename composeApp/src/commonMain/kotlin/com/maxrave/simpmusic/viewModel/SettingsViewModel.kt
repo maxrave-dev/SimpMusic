@@ -88,9 +88,6 @@ const val TITLE_MARQUEE_KEY = "title_marquee"
 /** Usage statistics (Full builds): on unless the user turned it off. Crash reports do not depend on it. */
 const val USAGE_STATISTICS_KEY = "usage_statistics"
 
-/** The country YouTube placed this connection in, with the UTC day it was read: "VN|2026-12-08". */
-const val USAGE_STATISTICS_COUNTRY_KEY = "usage_statistics_country"
-
 /** DataStore key of the "Use system font" setting, read by [SharedViewModel.getSystemFont] too. */
 const val SYSTEM_FONT_KEY = "system_font"
 

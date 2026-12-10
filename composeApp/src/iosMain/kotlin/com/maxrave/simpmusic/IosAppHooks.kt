@@ -52,11 +52,18 @@ interface MetricsBridge {
 
     /** Blocking: Telemetry calls it off the main thread. */
     fun flush()
+
+    /** The `app.open` launch transaction Android and Desktop send; Sentry KMP has no transaction API. */
+    fun appOpen()
 }
+
+/** Set by the app delegate, which runs before [initializeIosApp] starts Sentry and sends `app.open` through it. */
+internal var sentryBridge: MetricsBridge? = null
 
 /** From the app delegate. Only when this build reports to Sentry, as Android and Desktop install their sink. */
 fun iosSetMetricsBridge(bridge: MetricsBridge) {
     if (BuildKonfig.sentryDsnIos.isEmpty()) return
+    sentryBridge = bridge
     Telemetry.sink =
         object : TelemetrySink {
             override fun count(
