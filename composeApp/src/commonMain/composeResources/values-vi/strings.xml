@@ -637,6 +637,10 @@
     <string name="update_channel">Kênh cập nhật</string>
     <string name="enable_liquid_glass_effect">Bật liquid glass (BETA)</string>
     <string name="enable_liquid_glass_effect_description">Bật thiết kế Liquid glass trong một số vị trí (Android 13+)</string>
+    <string name="liquid_glass_look">Giao diện liquid glass</string>
+    <string name="liquid_glass_look_description">Làm kính trong hơn hoặc đậm màu hơn</string>
+    <string name="liquid_glass_clear">Trong</string>
+    <string name="liquid_glass_tinted">Đậm màu</string>
     <string name="scroll_long_text">Cuộn chữ dài</string>
     <string name="scroll_long_text_description">Tiêu đề và tên quá dài so với hàng sẽ tự cuộn ngang. Tắt để giữ chúng đứng yên</string>
     <string name="use_system_font">Dùng phông chữ hệ thống</string>
@@ -800,10 +804,12 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Nhập danh sách phát</string>
     <string name="import_playlists_from_other_apps">Nhập danh sách phát từ ứng dụng khác</string>
-    <string name="import_data_intro">Tính năng nhập sẽ thêm các danh sách phát đã chuyển đổi từ Spotify hoặc một ứng dụng YT Music khác.\nCông cụ chuyển đổi: https://www.simpmusic.org/tools\nSimpMusic chỉ nhập được tệp danh sách phát theo định dạng riêng của SimpMusic</string>
+    <string name="import_data_intro">Tính năng nhập sẽ thêm các danh sách phát đã chuyển đổi từ Spotify, Apple Music hoặc một ứng dụng YT Music khác, kể cả danh sách phát và album từ liên kết Spotify hoặc Apple Music.\nCông cụ chuyển đổi: https://www.simpmusic.org/tools\nSimpMusic chỉ nhập được các tệp danh sách phát theo định dạng riêng của chúng tôi</string>
     <string name="import_reading_file">Đang đọc tệp…</string>
+    <string name="import_progress_matching">Đang tìm bài hát trên YouTube Music: %1$d / %2$d</string>
     <string name="import_progress_songs">%1$d / %2$d bài hát</string>
     <string name="import_result">Đã tạo %1$d danh sách phát và nhập %2$d bài hát.</string>
+    <string name="import_result_not_found">Không tìm thấy %1$d bài hát trên YouTube Music nên đã bỏ qua.</string>
     <string name="import_result_skipped">%1$d mục đã bị bỏ qua do thiếu bài hát tương ứng trong tệp.</string>
     <string name="import_failed">Nhập dữ liệu thất bại</string>
     <string name="import_invalid_file">Tệp này không phải là tệp nhập SimpMusic hợp lệ. Hãy chuyển đổi thư viện của bạn tại simpmusic.org trước.</string>

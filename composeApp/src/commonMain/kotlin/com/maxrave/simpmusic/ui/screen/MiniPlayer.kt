@@ -75,6 +75,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -153,6 +154,14 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private const val TAG = "MiniPlayer"
+
+/**
+ * The mini player animates for as long as music plays (progress retargeted every tick, the wavy ring,
+ * scrolling titles), and on iOS each of those frames re-renders the whole window, its glass blurs
+ * included. Voting 30 halves those frames whenever the mini player is the only thing moving; anything
+ * else that moves (a scroll, a transition) still votes its own rate.
+ */
+private const val MINI_PLAYER_FRAME_RATE = 30f
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -291,6 +300,7 @@ fun MiniPlayer(
                 ),
             modifier =
                 modifier
+                    .preferredFrameRate(MINI_PLAYER_FRAME_RATE)
                     .then(
                         if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
                             Modifier.liquidGlass(backdrop, layer, luminance, RoundedCornerShape(16.dp))
@@ -652,6 +662,7 @@ fun MiniPlayer(
         val density = LocalDensity.current
         Box(
             modifier
+                .preferredFrameRate(MINI_PLAYER_FRAME_RATE)
                 .then(
                     if (useGlassSurface) {
                         Modifier.liquidGlass(backdrop, layer, luminance, capsuleShape, blurScale = 1.2f)
