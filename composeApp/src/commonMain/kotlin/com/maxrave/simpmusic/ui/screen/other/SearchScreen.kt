@@ -46,6 +46,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
@@ -174,6 +175,8 @@ import simpmusic.composeapp.generated.resources.recognize_song
 import simpmusic.composeapp.generated.resources.retry
 import simpmusic.composeapp.generated.resources.search_for
 import simpmusic.composeapp.generated.resources.search_for_songs_artists_albums_playlists_and_more
+import simpmusic.composeapp.generated.resources.search_some_results_failed
+import simpmusic.composeapp.generated.resources.search_waiting_for_network
 import simpmusic.composeapp.generated.resources.song
 import simpmusic.composeapp.generated.resources.videos
 import simpmusic.composeapp.generated.resources.what_do_you_want_to_listen_to
@@ -304,6 +307,9 @@ fun SearchScreen(
         if (searchText.isNotEmpty() && isFocused) {
             searchViewModel.suggestQuery(searchText)
         }
+        // A cleared box drops the search too: one still waiting for the network would otherwise
+        // fill the page later with results for a query that is gone.
+        if (searchText.isEmpty()) searchViewModel.cancelSearch()
     }
 
     LaunchedEffect(isSearchSubmitted) {
@@ -830,6 +836,12 @@ fun SearchScreen(
                                                             ),
                                                         state = resultsState,
                                                     ) {
+                                                        val sectionsFailed = searchScreenState.searchFailedSections.isNotEmpty()
+                                                        if (searchScreenState.searchType == SearchType.ALL && sectionsFailed) {
+                                                            item {
+                                                                MissingSectionsNote(onRetry = { searchViewModel.retryAllSearch() })
+                                                            }
+                                                        }
                                                         items(currentResults) { result ->
                                                             when (result) {
                                                                 is SongsResult -> {
@@ -965,6 +977,14 @@ fun SearchScreen(
                                                         scrollState = resultsState,
                                                         modifier = Modifier.padding(top = searchBarHeight, bottom = DesktopMiniPlayerClearance),
                                                     )
+                                                } else if (searchScreenState.searchType in searchScreenState.searchFailedSections) {
+                                                    // This chip's section failed in the "All" search: unknown, not empty.
+                                                    Box(
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        MissingSectionsNote(onRetry = { searchViewModel.retryAllSearch() })
+                                                    }
                                                 } else {
                                                     Box(
                                                         modifier = Modifier.fillMaxSize(),
@@ -982,27 +1002,31 @@ fun SearchScreen(
                                         }
                                     }
 
-                                    is SearchScreenUIState.Error -> {
-                                        Box {
-                                            // Error state
+                                    is SearchScreenUIState.Error, is SearchScreenUIState.WaitingForNetwork -> {
+                                        // Full size, or "centre" is the top of a box no taller than its text,
+                                        // which sits under the floating search bar.
+                                        Box(modifier = Modifier.fillMaxSize()) {
                                             Column(
-                                                modifier = Modifier.align(Alignment.Center),
+                                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                             ) {
                                                 Text(
-                                                    text = stringResource(Res.string.error_occurred),
+                                                    text =
+                                                        stringResource(
+                                                            if (uiState is SearchScreenUIState.WaitingForNetwork) {
+                                                                Res.string.search_waiting_for_network
+                                                            } else {
+                                                                Res.string.error_occurred
+                                                            },
+                                                        ),
                                                     style = typo().titleMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     textAlign = TextAlign.Center,
                                                     modifier = Modifier.fillMaxWidth(),
                                                 )
                                                 Spacer(modifier = Modifier.height(10.dp))
-                                                Button(onClick = {
-                                                    if (searchText.isNotEmpty()) {
-                                                        searchViewModel.searchAll(searchText)
-                                                    }
-                                                }) {
-                                                    Text(text = stringResource(Res.string.retry))
+                                                Button(onClick = { searchViewModel.retrySearch() }) {
+                                                    Text(text = stringResource(Res.string.retry), color = LocalContentColor.current)
                                                 }
                                             }
                                         }
@@ -1381,4 +1405,22 @@ enum class SearchUIType {
     SEARCH_HISTORY,
     SEARCH_SUGGESTIONS,
     SEARCH_RESULTS,
+}
+
+/** One line above "All" results that are missing the sections that failed, with a way to try again. */
+@Composable
+private fun MissingSectionsNote(onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.search_some_results_failed),
+            style = typo().bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry) {
+            Text(text = stringResource(Res.string.retry), color = LocalContentColor.current)
+        }
+    }
 }

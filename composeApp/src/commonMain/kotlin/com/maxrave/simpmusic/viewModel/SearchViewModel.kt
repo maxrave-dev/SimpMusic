@@ -17,16 +17,25 @@ import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toQueryList
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.expect.networkStatus
+import com.maxrave.simpmusic.expect.reportNetworkProblem
+import com.maxrave.simpmusic.utils.retryWhenOnline
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
@@ -51,6 +60,9 @@ data class SearchScreenState(
     val searchPodcastsResult: List<PlaylistsResult> = emptyList(),
     val suggestQueries: List<String> = emptyList(),
     val suggestYTItems: List<SearchResultType> = emptyList(),
+    // Sections of the last "All" search that failed even after retrying: the "All" list is missing
+    // them, and their own chips offer Retry instead of saying "No results found".
+    val searchFailedSections: Set<SearchType> = emptySet(),
 )
 
 // Loại tìm kiếm
@@ -86,6 +98,9 @@ sealed class SearchScreenUIState {
     object Success : SearchScreenUIState()
 
     object Error : SearchScreenUIState()
+
+    // Nothing to show yet, and the search is waiting for the connection to come back.
+    object WaitingForNetwork : SearchScreenUIState()
 }
 
 class SearchViewModel(
@@ -187,154 +202,213 @@ class SearchViewModel(
         }
     }
 
-    fun searchSongs(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            searchRepository.getSearchDataSong(query).collect { values ->
-                when (values) {
-                    is Resource.Success -> {
-                        values.data?.let { songsList ->
-                            _searchScreenState.update { state ->
-                                state.copy(searchSongsResult = songsList)
-                            }
-                        }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
-                    }
+    // The search on screen. Each new search cancels the one before, so a slow old search can never
+    // finish late and replace newer results with its own (often empty) ones.
+    private var searchJob: Job? = null
+    private var repeatLastSearch: (() -> Unit)? = null
+    private val network = networkStatus()
 
-                    is Resource.Error -> {
-                        _searchScreenUIState.value = SearchScreenUIState.Error
-                    }
-                }
-            }
-        }
+    // The chip is set when a search starts, never when it ends: a search can end minutes later,
+    // after the user has picked another chip.
+    private fun startSearch(
+        type: SearchType,
+        repeat: () -> Unit,
+        block: suspend CoroutineScope.() -> Unit,
+    ) {
+        repeatLastSearch = repeat
+        _searchScreenState.update { it.copy(searchType = type) }
+        _searchScreenUIState.value = SearchScreenUIState.Loading
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch(block = block)
     }
 
+    /** Runs the last search again, as it was asked for: same query, same type. */
+    fun retrySearch() {
+        repeatLastSearch?.invoke()
+    }
+
+    /**
+     * Stops the search in progress: when the query is cleared, and when Koin drops this instance
+     * (MainActivity reloads the view models whenever the activity is recreated, a rotation say).
+     * A search waiting for the network would otherwise run later for a screen that moved on.
+     */
+    fun cancelSearch() {
+        searchJob?.cancel()
+    }
+
+    /**
+     * Waits until a search that gave up is worth running again, and returns whether that used one
+     * of the [LATE_TIMER_ROUNDS] timed rounds.
+     *
+     * Offline it waits for the connection, however long. Online, the failure may be a Wi-Fi that
+     * has lost the internet, which Android does not notice until told; the first round tells it
+     * (once, as a failure may also be YouTube's), and then waits for the system to report the
+     * connection back, or [LATE_RETRY_MS] for the first rounds, since the system may never notice.
+     */
+    private suspend fun awaitConnectionBack(round: Int): Boolean {
+        val timed =
+            if (!network.value.online) {
+                network.first { it.online }
+                false
+            } else {
+                val generation = network.value.generation
+                if (round == 0) reportNetworkProblem()
+                suspend fun cameBack() = network.first { it.online && it.generation != generation }
+                if (round < LATE_TIMER_ROUNDS) withTimeoutOrNull(LATE_RETRY_MS) { cameBack() } else cameBack()
+                true
+            }
+        _searchScreenUIState.value = SearchScreenUIState.Loading
+        return timed
+    }
+
+    private suspend fun <T : Any> fetchWithRetry(
+        query: String,
+        fetch: (String) -> Flow<Resource<T>>,
+        waitWhileOffline: Boolean = true,
+        onWaitingForNetwork: (Boolean) -> Unit = {},
+    ): T? =
+        retryWhenOnline(network, waitWhileOffline = waitWhileOffline, onWaitingForNetwork = onWaitingForNetwork) {
+            fetch(query).lastOrNull()?.takeIf { it is Resource.Success }?.data
+        }
+
+    // The query behind the "All" results on screen, for the Retry offered for their failed
+    // sections. Not the last search: a typed search may have run since.
+    private var allResultsQuery: String? = null
+
+    /** Runs the "All" search behind the results on screen again. */
+    fun retryAllSearch() {
+        allResultsQuery?.let(::searchAll)
+    }
+
+    /**
+     * Searches every type at once and shows the results once every section is done. A failed
+     * section is retried on its own while online (see [retryWhenOnline]); offline it gives up at
+     * once, so what did load is shown, and the whole search waits for the connection only when
+     * nothing did.
+     */
     fun searchAll(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            var song = ArrayList<SongsResult>()
-            val video = ArrayList<VideosResult>()
-            var album = ArrayList<AlbumsResult>()
-            var artist = ArrayList<ArtistsResult>()
-            var playlist = ArrayList<PlaylistsResult>()
-            var featuredPlaylist = ArrayList<PlaylistsResult>()
-            var podcast = ArrayList<PlaylistsResult>()
-            val temp: ArrayList<SearchResultType> = ArrayList()
+        startSearch(SearchType.ALL, repeat = { searchAll(query) }) {
+            var round = 0
+            while (true) {
+                val progress = AllSearchProgress()
 
-            val job1 =
-                launch {
-                    searchRepository.getSearchDataSong(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { song = it }
-                            is Resource.Error -> {}
-                        }
-                    }
+                fun <T : Any> section(
+                    type: SearchType,
+                    fetch: (String) -> Flow<Resource<T>>,
+                    store: AllSearchProgress.(T) -> Unit,
+                ) = launch {
+                    val data = fetchWithRetry(query, fetch, waitWhileOffline = false)
+                    if (data != null) progress.store(data) else progress.failed.add(type)
                 }
-            val job2 =
-                launch {
-                    searchRepository.getSearchDataArtist(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { artist = it }
-                            is Resource.Error -> {}
-                        }
-                    }
-                }
-            val job3 =
-                launch {
-                    searchRepository
-                        .getSearchDataAlbum(query)
-                        .collect { values ->
-                            when (values) {
-                                is Resource.Success -> values.data?.let { album = it }
-                                is Resource.Error -> {}
-                            }
-                        }
-                }
-            val job4 =
-                launch {
-                    searchRepository.getSearchDataPlaylist(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { playlist = it }
-                            is Resource.Error -> {}
-                        }
-                    }
-                }
-            val job5 =
-                launch {
-                    searchRepository.getSearchDataVideo(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { video.addAll(it) }
-                            is Resource.Error -> {}
-                        }
-                    }
-                }
-            val job6 =
-                launch {
-                    searchRepository.getSearchDataFeaturedPlaylist(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { featuredPlaylist = it }
-                            is Resource.Error -> {}
-                        }
-                    }
-                }
-            val job7 =
-                launch {
-                    searchRepository.getSearchDataPodcast(query).collect { values ->
-                        when (values) {
-                            is Resource.Success -> values.data?.let { podcast = it }
-                            is Resource.Error -> {}
-                        }
-                    }
-                }
-            job1.join()
-            job2.join()
-            job3.join()
-            job4.join()
-            job5.join()
-            job6.join()
-            job7.join()
-
-            try {
-                if (artist.size >= 3) {
-                    for (i in 0..2) {
-                        temp += artist[i]
-                    }
-                    temp.addAll(song)
-                    temp.addAll(video)
-                    temp.addAll(album)
-                    temp.addAll(playlist)
-                    temp.addAll(featuredPlaylist)
-                    temp.addAll(podcast)
-                } else {
-                    temp.addAll(artist)
-                    temp.addAll(song)
-                    temp.addAll(video)
-                    temp.addAll(album)
-                    temp.addAll(playlist)
-                    temp.addAll(featuredPlaylist)
-                    temp.addAll(podcast)
-                }
-
-                _searchScreenState.update { state ->
-                    state.copy(
-                        searchType = SearchType.ALL,
-                        searchAllResult = temp,
-                        searchSongsResult = song,
-                        searchArtistsResult = artist,
-                        searchAlbumsResult = album,
-                        searchPlaylistsResult = playlist,
-                        searchVideosResult = video,
-                        searchFeaturedPlaylistsResult = featuredPlaylist,
-                        searchPodcastsResult = podcast,
-                    )
-                }
-                _searchScreenUIState.value = SearchScreenUIState.Success
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _searchScreenUIState.value = SearchScreenUIState.Error
+                listOf(
+                    section(SearchType.SONGS, searchRepository::getSearchDataSong) { songs = it },
+                    section(SearchType.ARTISTS, searchRepository::getSearchDataArtist) { artists = it },
+                    section(SearchType.ALBUMS, searchRepository::getSearchDataAlbum) { albums = it },
+                    section(SearchType.PLAYLISTS, searchRepository::getSearchDataPlaylist) { playlists = it },
+                    section(SearchType.VIDEOS, searchRepository::getSearchDataVideo) { videos = it },
+                    section(SearchType.FEATURED_PLAYLISTS, searchRepository::getSearchDataFeaturedPlaylist) {
+                        featuredPlaylists = it
+                    },
+                    section(SearchType.PODCASTS, searchRepository::getSearchDataPodcast) { podcasts = it },
+                ).joinAll()
+                showResults(query, progress)
+                // Results with a section missing stay put; the screen offers Retry for those instead.
+                if (_searchScreenUIState.value == SearchScreenUIState.Success) break
+                if (awaitConnectionBack(round)) round++
             }
         }
     }
+
+    private fun showResults(
+        query: String,
+        progress: AllSearchProgress,
+    ) {
+        val all = progress.allResults()
+        allResultsQuery = query
+        _searchScreenState.update { state ->
+            state.copy(
+                searchAllResult = all,
+                searchSongsResult = progress.songs,
+                searchVideosResult = progress.videos,
+                searchAlbumsResult = progress.albums,
+                searchArtistsResult = progress.artists,
+                searchPlaylistsResult = progress.playlists,
+                searchFeaturedPlaylistsResult = progress.featuredPlaylists,
+                searchPodcastsResult = progress.podcasts,
+                searchFailedSections = progress.failed.toSet(),
+            )
+        }
+        // Nothing to show and something failed: the answer is unknown, not "no results".
+        _searchScreenUIState.value =
+            when {
+                all.isNotEmpty() || progress.failed.isEmpty() -> SearchScreenUIState.Success
+                !network.value.online -> SearchScreenUIState.WaitingForNetwork
+                else -> SearchScreenUIState.Error
+            }
+    }
+
+    /** Searches one type, retrying the way [searchAll] retries each of its sections. */
+    private fun <T : Any> searchOneType(
+        type: SearchType,
+        query: String,
+        fetch: (String) -> Flow<Resource<T>>,
+        show: SearchScreenState.(T) -> SearchScreenState,
+    ) {
+        startSearch(type, repeat = { searchOneType(type, query, fetch, show) }) {
+            var round = 0
+            while (true) {
+                val data =
+                    fetchWithRetry(query, fetch) { waiting ->
+                        _searchScreenUIState.value =
+                            if (waiting) SearchScreenUIState.WaitingForNetwork else SearchScreenUIState.Loading
+                    }
+                if (data != null) {
+                    _searchScreenState.update {
+                        it.show(data).copy(searchFailedSections = it.searchFailedSections - type)
+                    }
+                    _searchScreenUIState.value = SearchScreenUIState.Success
+                    break
+                }
+                _searchScreenUIState.value = SearchScreenUIState.Error
+                if (awaitConnectionBack(round)) round++
+            }
+        }
+    }
+
+    fun searchSongs(query: String) =
+        searchOneType(SearchType.SONGS, query, searchRepository::getSearchDataSong) {
+            copy(searchSongsResult = it)
+        }
+
+    fun searchAlbums(query: String) =
+        searchOneType(SearchType.ALBUMS, query, searchRepository::getSearchDataAlbum) {
+            copy(searchAlbumsResult = it)
+        }
+
+    fun searchFeaturedPlaylist(query: String) =
+        searchOneType(SearchType.FEATURED_PLAYLISTS, query, searchRepository::getSearchDataFeaturedPlaylist) {
+            copy(searchFeaturedPlaylistsResult = it)
+        }
+
+    fun searchPodcast(query: String) =
+        searchOneType(SearchType.PODCASTS, query, searchRepository::getSearchDataPodcast) {
+            copy(searchPodcastsResult = it)
+        }
+
+    fun searchArtists(query: String) =
+        searchOneType(SearchType.ARTISTS, query, searchRepository::getSearchDataArtist) {
+            copy(searchArtistsResult = it)
+        }
+
+    fun searchPlaylists(query: String) =
+        searchOneType(SearchType.PLAYLISTS, query, searchRepository::getSearchDataPlaylist) {
+            copy(searchPlaylistsResult = it)
+        }
+
+    fun searchVideos(query: String) =
+        searchOneType(SearchType.VIDEOS, query, searchRepository::getSearchDataVideo) {
+            copy(searchVideosResult = it)
+        }
 
     fun suggestQuery(query: String) {
         viewModelScope.launch {
@@ -360,159 +434,38 @@ class SearchViewModel(
         }
     }
 
-    fun searchAlbums(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            searchRepository.getSearchDataAlbum(query).collect { values ->
-                when (values) {
-                    is Resource.Success -> {
-                        values.data?.let { albumsList ->
-                            _searchScreenState.update { state ->
-                                state.copy(
-                                    searchType = SearchType.ALBUMS,
-                                    searchAlbumsResult = albumsList,
-                                )
-                            }
-                        }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
-                    }
-
-                    is Resource.Error -> {
-                        _searchScreenUIState.value = SearchScreenUIState.Error
-                    }
-                }
-            }
-        }
-    }
-
-    fun searchFeaturedPlaylist(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            searchRepository.getSearchDataFeaturedPlaylist(query).collect { values ->
-                when (values) {
-                    is Resource.Success -> {
-                        values.data?.let { featuredPlaylistList ->
-                            _searchScreenState.update { state ->
-                                state.copy(
-                                    searchType = SearchType.FEATURED_PLAYLISTS,
-                                    searchFeaturedPlaylistsResult = featuredPlaylistList,
-                                )
-                            }
-                        }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
-                    }
-
-                    is Resource.Error -> {
-                        _searchScreenUIState.value = SearchScreenUIState.Error
-                    }
-                }
-            }
-        }
-    }
-
-    fun searchPodcast(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            searchRepository.getSearchDataPodcast(query).collect { values ->
-                when (values) {
-                    is Resource.Success -> {
-                        values.data?.let { podcastList ->
-                            _searchScreenState.update { state ->
-                                state.copy(
-                                    searchType = SearchType.PODCASTS,
-                                    searchPodcastsResult = podcastList,
-                                )
-                            }
-                        }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
-                    }
-
-                    is Resource.Error -> {
-                        _searchScreenUIState.value = SearchScreenUIState.Error
-                    }
-                }
-            }
-        }
-    }
-
-    fun searchArtists(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            searchRepository.getSearchDataArtist(query).collect { values ->
-                when (values) {
-                    is Resource.Success -> {
-                        values.data?.let { artistsList ->
-                            _searchScreenState.update { state ->
-                                state.copy(
-                                    searchType = SearchType.ARTISTS,
-                                    searchArtistsResult = artistsList,
-                                )
-                            }
-                        }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
-                    }
-
-                    is Resource.Error -> {
-                        _searchScreenUIState.value = SearchScreenUIState.Error
-                    }
-                }
-            }
-        }
-    }
-
-    fun searchPlaylists(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            searchRepository.getSearchDataPlaylist(query).collect { values ->
-                when (values) {
-                    is Resource.Success -> {
-                        values.data?.let { playlistsList ->
-                            _searchScreenState.update { state ->
-                                state.copy(
-                                    searchType = SearchType.PLAYLISTS,
-                                    searchPlaylistsResult = playlistsList,
-                                )
-                            }
-                        }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
-                    }
-
-                    is Resource.Error -> {
-                        _searchScreenUIState.value = SearchScreenUIState.Error
-                    }
-                }
-            }
-        }
-    }
-
-    fun searchVideos(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
-            searchRepository.getSearchDataVideo(query).collect { values ->
-                when (values) {
-                    is Resource.Success -> {
-                        values.data?.let { videosList ->
-                            _searchScreenState.update { state ->
-                                state.copy(
-                                    searchType = SearchType.VIDEOS,
-                                    searchVideosResult = videosList,
-                                )
-                            }
-                        }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
-                    }
-
-                    is Resource.Error -> {
-                        _searchScreenUIState.value = SearchScreenUIState.Error
-                    }
-                }
-            }
-        }
-    }
-
     fun setSearchType(searchType: SearchType) {
         _searchScreenState.update { state ->
             state.copy(searchType = searchType)
         }
     }
+
+    /** What an "All" search has gathered so far. Only touched on the main thread, by its own sections. */
+    private class AllSearchProgress {
+        var songs: List<SongsResult> = emptyList()
+        var videos: List<VideosResult> = emptyList()
+        var albums: List<AlbumsResult> = emptyList()
+        var artists: List<ArtistsResult> = emptyList()
+        var playlists: List<PlaylistsResult> = emptyList()
+        var featuredPlaylists: List<PlaylistsResult> = emptyList()
+        var podcasts: List<PlaylistsResult> = emptyList()
+        val failed = mutableSetOf<SearchType>()
+
+        /** The "All" list: the top three artists, then every other section in a fixed order. */
+        fun allResults(): List<SearchResultType> =
+            buildList {
+                addAll(artists.take(3))
+                addAll(songs)
+                addAll(videos)
+                addAll(albums)
+                addAll(playlists)
+                addAll(featuredPlaylists)
+                addAll(podcasts)
+            }
+    }
 }
+
+// How often a search on its error screen tries again while the system reports no change, and for
+// how many rounds: about a minute in all.
+private const val LATE_RETRY_MS = 30_000L
+private const val LATE_TIMER_ROUNDS = 2
