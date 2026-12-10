@@ -132,6 +132,7 @@ import simpmusic.composeapp.generated.resources.shared
 import simpmusic.composeapp.generated.resources.updated
 import simpmusic.composeapp.generated.resources.vote_submitted
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 import kotlin.time.Clock
 import com.maxrave.domain.utils.Telemetry
@@ -379,6 +380,8 @@ class SharedViewModel(
                         "animated_lyrics_bg" to key(ANIMATED_LYRICS_BACKGROUND_KEY),
                         "lyrics_bg_pulse" to key(LYRICS_BACKGROUND_PULSE_KEY),
                         "liquid_glass" to d.enableLiquidGlass.on(),
+                        // Rounded to tenths so a continuous slider still groups into a few values.
+                        "liquid_glass_tint" to ((d.getString(LIQUID_GLASS_TINT_KEY).first().toLiquidGlassTint() * 10).roundToInt() / 10f).toString(),
                         "marquee" to (d.getString(TITLE_MARQUEE_KEY).first() != FALSE).toString(),
                         "system_font" to key(SYSTEM_FONT_KEY),
                         "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
@@ -2381,6 +2384,9 @@ class SharedViewModel(
 
     /** "Scroll long text": on unless the user turned it off, so a fresh install keeps scrolling. */
     fun getTitleMarquee(): Flow<Boolean> = dataStoreManager.getString(TITLE_MARQUEE_KEY).map { it != DataStoreManager.FALSE }
+
+    /** "Liquid glass look": the middle of the slider until the user moves it. */
+    fun getLiquidGlassTint(): Flow<Float> = dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).map { it.toLiquidGlassTint() }
 
     fun getSystemFont(): Flow<Boolean> = dataStoreManager.getString(SYSTEM_FONT_KEY).map { it == DataStoreManager.TRUE }
 

@@ -32,6 +32,7 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
+import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -84,6 +85,12 @@ import kotlin.time.Clock
 
 /** DataStore key of the "Scroll long text" setting, read by [SharedViewModel.getTitleMarquee] too. */
 const val TITLE_MARQUEE_KEY = "title_marquee"
+
+/** DataStore key of the "Liquid glass look" slider (0 Clear … 1 Tinted), read by [SharedViewModel.getLiquidGlassTint] too. */
+const val LIQUID_GLASS_TINT_KEY = "liquid_glass_tint"
+
+/** A stored slider value, or the middle of the slider when unset or unreadable. */
+fun String?.toLiquidGlassTint(): Float = this?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: LiquidGlassLook.DEFAULT
 
 /** Usage statistics (Full builds): on unless the user turned it off. Crash reports do not depend on it. */
 const val USAGE_STATISTICS_KEY = "usage_statistics"
@@ -229,6 +236,9 @@ class SettingsViewModel(
 
     private val _titleMarquee = MutableStateFlow(true)
     val titleMarquee: StateFlow<Boolean> = _titleMarquee
+
+    private val _liquidGlassTint = MutableStateFlow(LiquidGlassLook.DEFAULT)
+    val liquidGlassTint: StateFlow<Float> = _liquidGlassTint
 
     private val _usageStatistics = MutableStateFlow(true)
     val usageStatistics: StateFlow<Boolean> = _usageStatistics
@@ -385,6 +395,9 @@ class SettingsViewModel(
         getEnableLiquidGlass()
         viewModelScope.launch {
             dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).collect { _liquidGlassTint.value = it.toLiquidGlassTint() }
         }
         viewModelScope.launch {
             dataStoreManager.getString(USAGE_STATISTICS_KEY).collect { _usageStatistics.value = it != DataStoreManager.FALSE }
@@ -803,6 +816,12 @@ class SettingsViewModel(
     fun setTitleMarquee(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(TITLE_MARQUEE_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setLiquidGlassTint(tint: Float) {
+        viewModelScope.launch {
+            dataStoreManager.putString(LIQUID_GLASS_TINT_KEY, tint.coerceIn(0f, 1f).toString())
         }
     }
 

@@ -665,6 +665,10 @@
     <string name="update_channel">Update channel</string>
     <string name="enable_liquid_glass_effect">Enable liquid glass (BETA)</string>
     <string name="enable_liquid_glass_effect_description">Enable iOS's liquid glass effect in some position (Android 13+)</string>
+    <string name="liquid_glass_look">Liquid glass look</string>
+    <string name="liquid_glass_look_description">Make the glass clearer or more tinted</string>
+    <string name="liquid_glass_clear">Clear</string>
+    <string name="liquid_glass_tinted">Tinted</string>
     <string name="scroll_long_text">Scroll long text</string>
     <string name="scroll_long_text_description">Titles and names too long for their row scroll across it. Turn off to keep them still</string>
     <string name="use_system_font">Use system font</string>
