@@ -18,6 +18,7 @@ import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.handleIosUrl
+import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.extension.isNewRelease
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.viewModel.MoreAlbumsViewModel
@@ -105,6 +106,9 @@ object IosBackgroundWork {
             job.invokeOnCompletion { refresh.setTaskCompletedWithSuccess(it == null) }
         }
         UNUserNotificationCenter.currentNotificationCenter().delegate = notificationDelegate
+        // Starts the path monitor now: its first answer arrives later on the main queue, so a monitor
+        // started by the first foreground's Smart downloads check would still read "not on Wi-Fi".
+        isOnUnmeteredNetwork()
     }
 
     /** Every return to the foreground: Smart downloads (as MainActivity.onStart) and whatever is due. */

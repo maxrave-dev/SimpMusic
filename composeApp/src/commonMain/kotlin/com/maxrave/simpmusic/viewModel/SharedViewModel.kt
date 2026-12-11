@@ -1451,10 +1451,10 @@ class SharedViewModel(
      * the only moment Android lets it start the download service. Not from init: the Glance widgets
      * create this ViewModel with the app in the background. Opening the app many times a day stays
      * cheap: three settings are read, the pass itself runs at most once a day (the run is stamped
-     * before it starts), and never twice at once.
+     * before it starts), and never twice at once. iOS asks from IosBackgroundWork.onForeground.
      */
     fun runSmartDownloadsIfDue() {
-        if (getPlatform() != Platform.Android) return
+        if (getPlatform() != Platform.Android && getPlatform() != Platform.iOS) return
         if (smartDownloadsJob?.isActive == true) return
         smartDownloadsJob =
             viewModelScope.launch {
