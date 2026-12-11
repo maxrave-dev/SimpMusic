@@ -74,6 +74,7 @@ import multiplatform.network.cmptoast.ToastHost
 import multiplatform.network.cmptoast.showToast
 import okhttp3.OkHttpClient
 import okio.FileSystem
+import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -113,6 +114,8 @@ private val DEEP_LINK_ARG = Regex("^[A-Za-z][A-Za-z0-9+.\\-]*://.+")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalCoilApi::class)
 fun runDesktopApp(args: Array<String> = emptyArray()) {
+    DesktopTempEnvironment.configure()
+
     // Install crash dialog handler first — catches all uncaught exceptions
     CrashDialog.install()
 
@@ -535,7 +538,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .diskCache(
                                 DiskCache
                                     .Builder()
-                                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "image_cache")
+                                    .directory(
+                                        DesktopTempEnvironment.coilImageCachePath()?.toOkioPath()
+                                            ?: (FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "image_cache"),
+                                    )
                                     .maxSizeBytes(512L * 1024 * 1024)
                                     .build(),
                             ).crossfade(true)
