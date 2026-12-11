@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -156,56 +158,67 @@ internal fun AppleMusicOutputSheet(
                         color = colors.content,
                         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp),
                     )
-                    outputs.forEach { output ->
-                        val playingHere = output.isActive && !castState.isRemote
-                        OutputRow(
-                            icon = output.icon(),
-                            name = output.displayName(),
-                            status = if (playingHere) stringResource(Res.string.audio_output_playing_here) else output.kindLabel(),
-                            selected = playingHere,
-                            colors = colors,
-                            onClick = {
-                                // Coming back from a receiver: end the Cast session first, or the pick
-                                // would route a local player that is not the one playing.
-                                if (castState.isRemote) cast.disconnect()
-                                onSelectOutput(output)
-                                closeSheet()
-                            },
-                        )
-                    }
-                    // iOS only: AirPlay and Bluetooth devices are chosen in the system's own picker.
-                    systemRoutePicker?.let { openPicker ->
-                        OutputRow(
-                            icon = SimpIcons.Speaker,
-                            name = stringResource(Res.string.audio_output_other_devices),
-                            status = stringResource(Res.string.audio_output_airplay_bluetooth),
-                            selected = false,
-                            colors = colors,
-                            trailing = SimpIcons.ArrowForwardIos,
-                            onClick = openPicker,
-                        )
-                    }
-                    if (cast.receivers.isNotEmpty()) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                            thickness = 1.dp,
-                            color = Color.White.copy(alpha = 0.10f),
-                        )
-                        Text(
-                            text = stringResource(Res.string.audio_output_cast),
-                            style = typo().bodySmall,
-                            color = colors.subtitle,
-                            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 20.dp, top = 4.dp),
-                        )
-                        cast.receivers.forEach { receiver ->
+                    // The devices scroll between the fixed title and volume row (#3043): a network with a
+                    // dozen Cast receivers is taller than the screen, and without this the rows past the
+                    // bottom, and the navigation-bar spacer under them, were cut off and out of reach.
+                    // fill = false keeps a short list wrapping its rows, so the sheet stays its usual height.
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                    ) {
+                        outputs.forEach { output ->
+                            val playingHere = output.isActive && !castState.isRemote
                             OutputRow(
-                                icon = SimpIcons.MusicCast,
-                                name = receiver.name,
-                                status = if (receiver.isConnected) stringResource(Res.string.audio_output_playing_here) else null,
-                                selected = receiver.isConnected,
+                                icon = output.icon(),
+                                name = output.displayName(),
+                                status = if (playingHere) stringResource(Res.string.audio_output_playing_here) else output.kindLabel(),
+                                selected = playingHere,
                                 colors = colors,
-                                onClick = { if (!receiver.isConnected) cast.connect(receiver.id) },
+                                onClick = {
+                                    // Coming back from a receiver: end the Cast session first, or the pick
+                                    // would route a local player that is not the one playing.
+                                    if (castState.isRemote) cast.disconnect()
+                                    onSelectOutput(output)
+                                    closeSheet()
+                                },
                             )
+                        }
+                        // iOS only: AirPlay and Bluetooth devices are chosen in the system's own picker.
+                        systemRoutePicker?.let { openPicker ->
+                            OutputRow(
+                                icon = SimpIcons.Speaker,
+                                name = stringResource(Res.string.audio_output_other_devices),
+                                status = stringResource(Res.string.audio_output_airplay_bluetooth),
+                                selected = false,
+                                colors = colors,
+                                trailing = SimpIcons.ArrowForwardIos,
+                                onClick = openPicker,
+                            )
+                        }
+                        if (cast.receivers.isNotEmpty()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                                thickness = 1.dp,
+                                color = Color.White.copy(alpha = 0.10f),
+                            )
+                            Text(
+                                text = stringResource(Res.string.audio_output_cast),
+                                style = typo().bodySmall,
+                                color = colors.subtitle,
+                                modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 20.dp, top = 4.dp),
+                            )
+                            cast.receivers.forEach { receiver ->
+                                OutputRow(
+                                    icon = SimpIcons.MusicCast,
+                                    name = receiver.name,
+                                    status = if (receiver.isConnected) stringResource(Res.string.audio_output_playing_here) else null,
+                                    selected = receiver.isConnected,
+                                    colors = colors,
+                                    onClick = { if (!receiver.isConnected) cast.connect(receiver.id) },
+                                )
+                            }
                         }
                     }
                     deviceVolumeController?.let { controller ->
