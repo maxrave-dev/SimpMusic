@@ -62,6 +62,8 @@ private const val REDRAW_FRAME_RATE = 60f
 
 private fun initializeIosApp() {
     if (initialized) return
+    // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
+    com.maxrave.data.io.migrateIosStorage()
     com.maxrave.simpmusic.viewModel.applyPendingIosRestore()
     Logger.enableFileLogging(fileDir() + "/logs")
     // Crash reporting with iOS's own DSN, empty (off) when local.properties has none.

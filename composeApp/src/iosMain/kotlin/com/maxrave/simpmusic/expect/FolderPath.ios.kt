@@ -1,20 +1,14 @@
 package com.maxrave.simpmusic.expect
 
+import com.maxrave.data.io.documentsDirectory
 import kotlinx.cinterop.ExperimentalForeignApi
-import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSSearchPathForDirectoriesInDomains
-import platform.Foundation.NSUserDomainMask
 
+// Files › SimpMusic › Downloads: what the song info sheet saves (the song and its artwork). iOS has no
+// Downloads folder other apps may write to; an app's own visible folder is its Documents, as LocalSend's is.
 @OptIn(ExperimentalForeignApi::class)
 actual fun getDownloadFolderPath(): String {
-    // iOS has no writable public Downloads directory. Keep music inside the app sandbox.
-    val documents = NSSearchPathForDirectoriesInDomains(
-        NSDocumentDirectory,
-        NSUserDomainMask,
-        true,
-    ).firstOrNull() as? String ?: error("The app's Documents directory is unavailable")
-    val downloads = "$documents/Downloads"
+    val downloads = documentsDirectory() + "/Downloads"
     check(NSFileManager.defaultManager.createDirectoryAtPath(downloads, true, null, null)) {
         "Cannot create the app's Downloads directory"
     }

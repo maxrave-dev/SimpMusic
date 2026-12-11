@@ -7,7 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.PlatformContext
 import com.maxrave.common.DB_NAME
 import com.maxrave.common.SETTINGS_FILENAME
-import com.maxrave.data.db.documentDirectory
+import com.maxrave.data.io.appDataDirectory
 import com.maxrave.data.io.fileDir
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
@@ -92,7 +92,7 @@ internal fun applyPendingIosRestore() {
     for (name in listOf(DB_NAME, settingsName)) {
         val source = root / name
         if (fs.exists(source)) {
-            val target = documentDirectory().toPath() / name
+            val target = appDataDirectory().toPath() / name
             if (name == DB_NAME) {
                 fs.delete((target.toString() + "-wal").toPath(), mustExist = false)
                 fs.delete((target.toString() + "-shm").toPath(), mustExist = false)
@@ -154,9 +154,20 @@ private fun crc32(path: Path): Int {
     return crc.inv()
 }
 
+// The Backup button: write the archive to the temporary file fileSaverResult handed out, then let the
+// user pick where it goes with the system export sheet.
 actual suspend fun backupNative(commonRepository: CommonRepository, uri: Uri, backupDownloaded: Boolean) {
+    writeBackupZip(commonRepository, uri, backupDownloaded)
+    withContext(Dispatchers.Main) {
+        val picker = UIDocumentPickerViewController(uRLs = listOf(NSURL.fileURLWithPath(path(uri).toString())), inMode = UIDocumentPickerMode.UIDocumentPickerModeExportToService)
+        topViewController()?.presentViewController(picker, true, null)
+    }
+}
+
+/** The archive alone, with no sheet: what the automatic backup writes into SimpMusic › backup. */
+internal suspend fun writeBackupZip(commonRepository: CommonRepository, uri: Uri, backupDownloaded: Boolean) {
     commonRepository.databaseDaoCheckpoint()
-    val entries = mutableListOf(DB_NAME to requireNotNull(commonRepository.getDatabasePath()).toPath(), settingsName to (documentDirectory().toPath() / settingsName))
+    val entries = mutableListOf(DB_NAME to requireNotNull(commonRepository.getDatabasePath()).toPath(), settingsName to (appDataDirectory().toPath() / settingsName))
     val downloadRoot = (fileDir() + "/downloads").toPath()
     if (backupDownloaded) fs.listOrNull(downloadRoot).orEmpty().filter { it.name.endsWith(".m4a") }.forEach { entries += "downloads/${it.name}" to it }
     // Stored ZIP entries keep exports compatible with desktop/Android without a Native ZIP dependency.
@@ -188,9 +199,5 @@ actual suspend fun backupNative(commonRepository: CommonRepository, uri: Uri, ba
         }
         out.writeIntLe(0x06054b50).writeShortLe(0).writeShortLe(0).writeShortLe(index.size).writeShortLe(index.size)
             .writeIntLe((written - centralStart).toInt()).writeIntLe(centralStart.toInt()).writeShortLe(0)
-    }
-    withContext(Dispatchers.Main) {
-        val picker = UIDocumentPickerViewController(uRLs = listOf(NSURL.fileURLWithPath(path(uri).toString())), inMode = UIDocumentPickerMode.UIDocumentPickerModeExportToService)
-        topViewController()?.presentViewController(picker, true, null)
     }
 }

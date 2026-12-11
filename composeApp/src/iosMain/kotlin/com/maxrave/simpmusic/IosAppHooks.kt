@@ -4,14 +4,22 @@ import com.maxrave.data.player.handleBackgroundDownloadEvents
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.utils.TelemetrySink
+import com.maxrave.data.io.migrateIosStorage
 import com.maxrave.simpmusic.background.IosBackgroundWork
 import org.koin.mp.KoinPlatform
 import platform.WebKit.WKNavigationDelegateProtocol
 import kotlin.experimental.ExperimentalObjCName
 import kotlin.native.ObjCName
 
-/** From SimpMusicApp.init(): background tasks must be registered before launch finishes. */
-fun iosAppDidLaunch() = IosBackgroundWork.register()
+/**
+ * From SimpMusicApp.init(): background tasks must be registered before launch finishes. The storage
+ * move runs first, since this is the earliest Kotlin code of a launch and a background refresh or a
+ * download session can touch the app's files before the UI exists.
+ */
+fun iosAppDidLaunch() {
+    migrateIosStorage()
+    IosBackgroundWork.register()
+}
 
 /** Every time the scene becomes active, as Android's MainActivity.onStart. */
 fun iosAppDidBecomeActive() {
