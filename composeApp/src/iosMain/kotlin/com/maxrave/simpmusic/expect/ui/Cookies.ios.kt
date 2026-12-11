@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
+import com.maxrave.simpmusic.webViewLinkBridge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import platform.Foundation.*
@@ -49,10 +50,13 @@ actual fun PlatformWebView(state: MutableState<WebViewState>, initUrl: String,
             }
         }
     } }
+    // Keeps youtube.com and other universal links inside the WebView (WebViewLinkBridge, IosAppHooks.kt).
+    // Held here: WKWebView only keeps a weak reference to its navigation delegate.
+    val linkSafeDelegate = remember(delegate) { webViewLinkBridge?.wrap(delegate) ?: delegate }
     Box(Modifier.fillMaxSize()) {
         UIKitView(factory = {
             WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration()).apply {
-                navigationDelegate = delegate
+                navigationDelegate = linkSafeDelegate
                 customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1"
                 val request = NSURLRequest(NSURL.URLWithString(initUrl)!!)
                 if (clearCookies) {
@@ -75,6 +79,8 @@ actual fun DiscordWebView(state: MutableState<WebViewState>, aboveContent: @Comp
             state.value = WebViewState.Finished
         }
     } }
+    // Keeps discord.com inside the WebView instead of opening the Discord app (WebViewLinkBridge, IosAppHooks.kt).
+    val linkSafeDelegate = remember(delegate) { webViewLinkBridge?.wrap(delegate) ?: delegate }
     // Discord navigates inside a single page after sign-in, without a navigation callback.
     LaunchedEffect(webView) {
         val view = webView ?: return@LaunchedEffect
@@ -102,7 +108,7 @@ actual fun DiscordWebView(state: MutableState<WebViewState>, aboveContent: @Comp
     Box(Modifier.fillMaxSize()) {
         UIKitView(factory = {
             WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration()).apply {
-                navigationDelegate = delegate
+                navigationDelegate = linkSafeDelegate
                 webView = this
                 loadRequest(NSURLRequest(NSURL.URLWithString("https://discord.com/login")!!))
             }

@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ios
 
 import com.maxrave.simpmusic.MetricsBridge
+import com.maxrave.simpmusic.WebViewLinkBridge
 import com.maxrave.simpmusic.cast.CastBridge
 
 fun iosAppDidLaunch() = com.maxrave.simpmusic.iosAppDidLaunch()
@@ -17,6 +18,8 @@ fun iosHandleBackgroundSessionEvents(
 fun iosSetCastBridge(bridge: CastBridge) = com.maxrave.simpmusic.iosSetCastBridge(bridge)
 
 fun iosSetMetricsBridge(bridge: MetricsBridge) = com.maxrave.simpmusic.iosSetMetricsBridge(bridge)
+
+fun iosSetWebViewLinkBridge(bridge: WebViewLinkBridge) = com.maxrave.simpmusic.iosSetWebViewLinkBridge(bridge)
 
 /** What Swift's GoogleCast listeners report (CastBridge.swift); composeApp's own object is not exported. */
 object CastEvents {

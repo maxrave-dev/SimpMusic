@@ -6,6 +6,7 @@ import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.utils.TelemetrySink
 import com.maxrave.simpmusic.background.IosBackgroundWork
 import org.koin.mp.KoinPlatform
+import platform.WebKit.WKNavigationDelegateProtocol
 import kotlin.experimental.ExperimentalObjCName
 import kotlin.native.ObjCName
 
@@ -79,4 +80,26 @@ fun iosSetMetricsBridge(bridge: MetricsBridge) {
 
             override fun flush() = bridge.flush()
         }
+}
+
+/**
+ * Keeps the in-app login WebViews (Cookies.ios.kt) from handing universal links to installed apps: after
+ * Google's sign-in, `www.youtube.com/signin` opened the YouTube app and left the WebView blank. Implemented
+ * in Swift (SimpMusicApp.swift) because the fix is WebKit's `_WKNavigationActionPolicyAllowWithoutTryingAppLink`
+ * (`WKNavigationActionPolicyAllow + 2`, WKNavigationDelegatePrivate.h), and Kotlin/Native imports
+ * WKNavigationActionPolicy as a strict enum that cannot carry that value. [wrap] returns a delegate that answers
+ * every navigation with it and forwards every other callback to [delegate] unchanged.
+ */
+@OptIn(ExperimentalObjCName::class)
+@ObjCName("WebViewLinkBridge", exact = true)
+interface WebViewLinkBridge {
+    fun wrap(delegate: WKNavigationDelegateProtocol): WKNavigationDelegateProtocol
+}
+
+/** Set by the app delegate before any screen exists; without it the WebViews use their own delegate. */
+internal var webViewLinkBridge: WebViewLinkBridge? = null
+
+/** From the app delegate. */
+fun iosSetWebViewLinkBridge(bridge: WebViewLinkBridge) {
+    webViewLinkBridge = bridge
 }
