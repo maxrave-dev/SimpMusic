@@ -12,6 +12,7 @@
 <br>  
 <a href="https://apps.apple.com/app/id6813831686"><img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/kaout-banner.png?raw=true" alt="kaout: karaoke out of anything playing, from the maker of SimpMusic" width="800"></a>  
 </div>   
+
 > [kotlin-footguns](https://github.com/maxrave-dev/kotlin-footguns) — the Kotlin, Compose Multiplatform and desktop JVM traps this project ran into the hard way. Star it if it saves you a night.  
   
 ## Features ✨️      
@@ -49,9 +50,11 @@
 - Import Spotify and Apple Music playlists from a link, or playlists converted from other apps (NEW)  
 - Customize your playlist, synced with YouTube Music  
 - Notifications from followed artists      
-- Caching and offline playback support, plus Smart downloads of the songs you play most (Android and iOS) - Crossfade with DJ-style like Apple Music  
+- Caching and offline playback support, plus Smart downloads of the songs you play most (Android and iOS)
+- Crossfade with DJ-style like Apple Music  
 - Customizing THEME (Light, Dark, AMOLED, Color, presets from popular music apps, system font, liquid glass look, etc)  
-- Synced lyrics from SimpMusic Lyrics, LRCLIB, BetterLyrics, Spotify (require login) and YouTube Transcript - AI lyrics translation (BETA) (\*) - Personalize data (\**) and multi-YouTube-account support      
+- Synced lyrics from SimpMusic Lyrics, LRCLIB, BetterLyrics, Spotify (require login) and YouTube Transcript - AI lyrics translation (BETA) (\*)
+- Personalize data (\**) and multi-YouTube-account support      
 - Dislike songs on YouTube Music so it recommends them less  
 - Last.fm scrobbling (Full version)  
 - Supports SponsorBlock and Return YouTube Dislike  
@@ -92,14 +95,17 @@
  <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/19.png?raw=true" width="800" /> </p>  
   
   #### More [screenshots](https://photos.app.goo.gl/AbieoXG5ctDrpwzp7) here.  
- ## Data - This app uses hidden API from YouTube Music with some tricks to get data from YouTube Music.      
+
+## Data
+- This app uses hidden API from YouTube Music with some tricks to get data from YouTube Music.      
 - Use Spotify Web API and some tricks to get Spotify Canvas and Lyrics      
 - Thanks to [InnerTune](https://github.com/z-huang/InnerTune/) for the idea to get data from YouTube Music. This repo is my inspiration to create this app.      
 - Special thanks to [SmartTube](https://github.com/yuliskov/SmartTube). This repo help me to extract the streaming URL of YouTube Music.      
 - My app is using [SponsorBlock](https://sponsor.ajay.app/) to skip sponsor in YouTube videos.      
 - ReturnYouTubeDislike for getting information on votes   
 - Main lyrics data from SimpMusic Lyrics  
-- Alternative lyrics data from LRCLIB, BetterLyrics, etc - Song recognition by Shazam.
+- Alternative lyrics data from LRCLIB, BetterLyrics, etc
+- Song recognition by Shazam.
 
 ## Privacy      
 SimpMusic doesn't have any tracker or third-party server for collecting user data in FOSS version. If YouTube logged-in users enable "Send back to Google" feature, SimpMusic only uses YouTube Music Tracking API to send listening history and listening record of video to Google for better recommendations and supporting artist or YouTube Creator (For API reference, see [this](https://github.com/maxrave-dev/core/blob/master/service/kotlinYtmusicScraper/src/commonMain/kotlin/com/maxrave/kotlinytmusicscraper/Ytmusic.kt)).  
@@ -140,8 +146,8 @@ Please report issues on our Discord server if you find any bugs.
 - The IPA is not signed: sign and install it with an IPA signer such as Feather or ESign, using your own certificate.  
   
 ## Translation      
-[![Crowdin](https://badges.crowdin.net/simpmusic/localized.svg)](https://crowdin.com/project/simpmusic)  
-<br/>  
+[![Crowdin](https://badges.crowdin.net/simpmusic/localized.svg)](https://crowdin.com/project/simpmusic)
+<br/>
 You can help me translate this app into your language by using Crowdin [SimpMusic on Crowdin](https://crowdin.com/project/simpmusic)      
  #### Special thanks to all translators on Crowdin ❤️      
  ## FAQ      
@@ -195,7 +201,7 @@ This project is following clean architecture and MVVM pattern (in UI, app module
   
  ### Dependencies graph  
   <p float="left">          
- <img src="https://github.com/maxrave-dev/SimpMusic/blob/main/asset/dependencies_graph.svg?raw=true" width="800">   
+ <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/dependencies_graph.svg?raw=true" width="800">   
  </p>  
   
   ## Support & Donations   
