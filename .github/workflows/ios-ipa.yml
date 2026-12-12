@@ -1,6 +1,6 @@
 name: Build iOS IPA (unsigned)
 
-# Runs on every push to dev, as the desktop packages do; ios-release.yml builds main.
+# Runs on every push to dev, as the desktop packages do; the build-ios-release job in android-release.yml builds main.
 # Full build only, there is no FOSS IPA.
 #
 # Runs on GitHub's free xcode-27 image (macOS 27, 3-core M1, 7 GB RAM), the Xcode 27 the app is built with. The Release framework is linked with
