@@ -32,6 +32,7 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
+import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -51,6 +52,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.isLastfmAvailable
+import org.simpmusic.listenbrainz.ListenBrainzTokenCheck
+import org.simpmusic.listenbrainz.validateToken as validateListenBrainzToken
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString as formatString
 import simpmusic.composeapp.generated.resources.Res
@@ -66,7 +69,10 @@ import simpmusic.composeapp.generated.resources.clear_player_cache
 import simpmusic.composeapp.generated.resources.clear_thumbnail_cache
 import simpmusic.composeapp.generated.resources.downloading_liked_songs
 import simpmusic.composeapp.generated.resources.error
+import simpmusic.composeapp.generated.resources.listenbrainz_token_check_failed
+import simpmusic.composeapp.generated.resources.listenbrainz_token_invalid
 import simpmusic.composeapp.generated.resources.log_out_confirm_message
+import simpmusic.composeapp.generated.resources.logged_in_as
 import simpmusic.composeapp.generated.resources.restore_failed
 import simpmusic.composeapp.generated.resources.restore_in_progress
 import simpmusic.composeapp.generated.resources.romanization_japanese_dict_failed
@@ -79,6 +85,18 @@ import kotlin.time.Clock
 
 /** DataStore key of the "Scroll long text" setting, read by [SharedViewModel.getTitleMarquee] too. */
 const val TITLE_MARQUEE_KEY = "title_marquee"
+
+/** DataStore key of the "Liquid glass look" slider (0 Clear … 1 Tinted), read by [SharedViewModel.getLiquidGlassTint] too. */
+const val LIQUID_GLASS_TINT_KEY = "liquid_glass_tint"
+
+/** A stored slider value, or the middle of the slider when unset or unreadable. */
+fun String?.toLiquidGlassTint(): Float = this?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: LiquidGlassLook.DEFAULT
+
+/** Usage statistics (Full builds): on unless the user turned it off. Crash reports do not depend on it. */
+const val USAGE_STATISTICS_KEY = "usage_statistics"
+
+/** DataStore key of the "Use system font" setting, read by [SharedViewModel.getSystemFont] too. */
+const val SYSTEM_FONT_KEY = "system_font"
 
 /** DataStore keys of the two lyrics background settings, read by the lyrics pages' LyricsFlowBackground too. */
 const val ANIMATED_LYRICS_BACKGROUND_KEY = "animated_lyrics_background"
@@ -144,6 +162,8 @@ class SettingsViewModel(
 
     private var _radioAudioOnly: MutableStateFlow<String?> = MutableStateFlow(null)
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
+    private var _skipAiArtists: MutableStateFlow<String?> = MutableStateFlow(null)
+    val skipAiArtists: StateFlow<String?> = _skipAiArtists
     private var _videoQuality: MutableStateFlow<String?> = MutableStateFlow(null)
     val videoQuality: StateFlow<String?> = _videoQuality
     private var _thumbCacheSize = MutableStateFlow<Long?>(null)
@@ -217,6 +237,15 @@ class SettingsViewModel(
     private val _titleMarquee = MutableStateFlow(true)
     val titleMarquee: StateFlow<Boolean> = _titleMarquee
 
+    private val _liquidGlassTint = MutableStateFlow(LiquidGlassLook.DEFAULT)
+    val liquidGlassTint: StateFlow<Float> = _liquidGlassTint
+
+    private val _usageStatistics = MutableStateFlow(true)
+    val usageStatistics: StateFlow<Boolean> = _usageStatistics
+
+    private val _systemFont = MutableStateFlow(false)
+    val systemFont: StateFlow<Boolean> = _systemFont
+
     private val _animatedLyricsBackground = MutableStateFlow(false)
     val animatedLyricsBackground: StateFlow<Boolean> = _animatedLyricsBackground
 
@@ -247,6 +276,15 @@ class SettingsViewModel(
 
     private val _lastfmScrobbleEnabled = MutableStateFlow(false)
     val lastfmScrobbleEnabled: StateFlow<Boolean> = _lastfmScrobbleEnabled
+
+    private val _listenBrainzUsername = MutableStateFlow("")
+    val listenBrainzUsername: StateFlow<String> = _listenBrainzUsername
+
+    private val _listenBrainzLoggedIn = MutableStateFlow(false)
+    val listenBrainzLoggedIn: StateFlow<Boolean> = _listenBrainzLoggedIn
+
+    private val _listenBrainzScrobbleEnabled = MutableStateFlow(false)
+    val listenBrainzScrobbleEnabled: StateFlow<Boolean> = _listenBrainzScrobbleEnabled
 
     private val _keepYouTubePlaylistOffline = MutableStateFlow<Boolean>(false)
     val keepYouTubePlaylistOffline: StateFlow<Boolean> = _keepYouTubePlaylistOffline
@@ -326,6 +364,7 @@ class SettingsViewModel(
         getUseTranslation()
         getPlayVideoInsteadOfAudio()
         getRadioAudioOnly()
+        getSkipAiArtists()
         getVideoQuality()
         getSpotifyLogIn()
         getSpotifyLyrics()
@@ -358,6 +397,15 @@ class SettingsViewModel(
             dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
         }
         viewModelScope.launch {
+            dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).collect { _liquidGlassTint.value = it.toLiquidGlassTint() }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(USAGE_STATISTICS_KEY).collect { _usageStatistics.value = it != DataStoreManager.FALSE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(SYSTEM_FONT_KEY).collect { _systemFont.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
             dataStoreManager.getString(ANIMATED_LYRICS_BACKGROUND_KEY).collect { _animatedLyricsBackground.value = it == DataStoreManager.TRUE }
         }
         viewModelScope.launch {
@@ -368,6 +416,7 @@ class SettingsViewModel(
         getDiscordRichPresenceEnabled()
         getLastfmSession()
         getLastfmScrobbleEnabled()
+        getListenBrainzSession()
         getKeepYouTubePlaylistOffline()
         getCombineLocalAndYouTubeLiked()
         getDownloadQuality()
@@ -655,6 +704,57 @@ class SettingsViewModel(
         }
     }
 
+    private fun getListenBrainzSession() {
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzToken.collect { token ->
+                _listenBrainzLoggedIn.value = token.isNotEmpty()
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzUsername.collect { username ->
+                _listenBrainzUsername.value = username
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzScrobbleEnabled.collect { enabled ->
+                _listenBrainzScrobbleEnabled.value = enabled == DataStoreManager.TRUE
+            }
+        }
+    }
+
+    /** Saves a pasted token only after ListenBrainz confirms it, so settings never shows a dead login. */
+    fun saveListenBrainzToken(token: String) {
+        viewModelScope.launch {
+            val trimmed = token.trim()
+            when (val check = validateListenBrainzToken(trimmed)) {
+                is ListenBrainzTokenCheck.Valid -> {
+                    dataStoreManager.setListenBrainzSession(token = trimmed, username = check.username)
+                    dataStoreManager.setListenBrainzScrobbleEnabled(true)
+                    makeToast(formatString(Res.string.logged_in_as, check.username))
+                }
+                ListenBrainzTokenCheck.Invalid -> makeToast(getString(Res.string.listenbrainz_token_invalid))
+                is ListenBrainzTokenCheck.Failed -> {
+                    Logger.w("Auth", "ListenBrainz: token check failed: ${check.message}")
+                    makeToast(getString(Res.string.listenbrainz_token_check_failed))
+                }
+            }
+        }
+    }
+
+    fun logOutListenBrainz() {
+        viewModelScope.launch {
+            dataStoreManager.setListenBrainzSession(token = "", username = "")
+            // Same teardown as logOutLastfm: scrobbling is gated on the token.
+            dataStoreManager.setListenBrainzScrobbleEnabled(false)
+        }
+    }
+
+    fun setListenBrainzScrobbleEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setListenBrainzScrobbleEnabled(enabled)
+        }
+    }
+
     fun logOutDiscord() {
         viewModelScope.launch {
             discordRepository.logout()
@@ -706,10 +806,28 @@ class SettingsViewModel(
         }
     }
 
+    fun setUsageStatistics(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(USAGE_STATISTICS_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
     // The collector started in init picks the new value up; re-collecting here would leak one per write.
     fun setTitleMarquee(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(TITLE_MARQUEE_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setLiquidGlassTint(tint: Float) {
+        viewModelScope.launch {
+            dataStoreManager.putString(LIQUID_GLASS_TINT_KEY, tint.coerceIn(0f, 1f).toString())
+        }
+    }
+
+    fun setSystemFont(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(SYSTEM_FONT_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
     }
 
@@ -906,6 +1024,18 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.aiProvider.collect { aiProvider ->
                 _aiProvider.value = aiProvider
+                // Kilo is keyless with its own model, and one key and model ID are shared by every
+                // provider: whatever is stored while Kilo is the provider gets overwritten, whether
+                // it was just picked or already was (its Settings rows are greyed out). Writing only
+                // what differs keeps the re-emission these writes cause from writing again.
+                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
+                    if (dataStoreManager.aiApiKey.first().isNotEmpty()) {
+                        dataStoreManager.setAIApiKey("")
+                    }
+                    if (dataStoreManager.customModelId.first() != DataStoreManager.AI_KILO_MODEL) {
+                        dataStoreManager.setCustomModelId(DataStoreManager.AI_KILO_MODEL)
+                    }
+                }
             }
         }
     }
@@ -948,8 +1078,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setAIApiKey(apiKey)
             // An empty key IS the sign-out here — isHasApiKey is derived from aiApiKey.isNotEmpty()
-            // — so AI translation, which is gated on it, has to come off with it.
-            if (apiKey.isEmpty()) {
+            // — so AI translation, which is gated on it, has to come off with it. Kilo translates
+            // without a key, so it keeps the switch.
+            if (apiKey.isEmpty() && dataStoreManager.aiProvider.first() != DataStoreManager.AI_PROVIDER_KILO) {
                 dataStoreManager.setUseAITranslation(false)
             }
             getAIApiKey()
@@ -1290,6 +1421,18 @@ class SettingsViewModel(
     fun setRadioAudioOnly(audioOnly: Boolean) {
         viewModelScope.launch {
             dataStoreManager.setRadioAudioOnly(audioOnly)
+        }
+    }
+
+    private fun getSkipAiArtists() {
+        viewModelScope.launch {
+            dataStoreManager.skipAiArtists.collect { _skipAiArtists.emit(it) }
+        }
+    }
+
+    fun setSkipAiArtists(skip: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setSkipAiArtists(skip)
         }
     }
 

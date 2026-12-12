@@ -112,8 +112,6 @@ import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.TIMESTAMP_REGEX
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.AddCircleOutline
-import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -405,7 +403,7 @@ private fun NowPlayingSoundCloudLayout(
                     .background(colors.surfaceContainer)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = togglePlayPause),
         ) {
-            if (getPlatform() == Platform.Android) {
+            if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                 LeftToRight {
                     HorizontalPager(
                         state = state.artworkPagerState,
@@ -521,12 +519,18 @@ private fun NowPlayingSoundCloudLayout(
                     // The other styles' add-to-YouTube-Liked (signed in only, a tick once liked) and
                     // add-to-playlist, with the same actions.
                     if (state.isUserLoggedIn) {
-                        CornerIconButton(
+                        RoundButtonSurface(
                             backdrop = backdrop,
-                            icon = if (state.likeStatus) SimpIcons.CheckCircle else SimpIcons.AddCircleOutline,
-                            tint = colors.onSurface,
+                            size = 40.dp,
                             onClick = actions.onAddToYouTubeLiked,
-                        )
+                        ) {
+                            YouTubeLikedGlyph(
+                                liked = state.likeStatus,
+                                pending = state.youTubeLikePending,
+                                videoId = state.videoId,
+                                tint = colors.onSurface,
+                            )
+                        }
                     }
                     CornerIconButton(
                         backdrop = backdrop,
@@ -1015,17 +1019,32 @@ private fun RoundButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
+    RoundButtonSurface(backdrop = backdrop, size = size, enabled = enabled, onClick = onClick) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (enabled) tint else tint.copy(alpha = 0.38f),
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * [RoundButton]'s glass circle around any content, for a glyph that animates on its own (the
+ * add-to-YouTube-Liked button).
+ */
+@Composable
+private fun RoundButtonSurface(
+    backdrop: PlatformBackdrop,
+    size: Dp,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     // A 1dp highlight, as on the other small round glass buttons: a circle this size catches only a
     // short arc of the default directional rim and reads as rimless.
     LiquidGlassContainer(backdrop = backdrop, modifier = Modifier.size(size), highlight = Highlight(width = 1.dp)) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxSize()) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) tint else tint.copy(alpha = 0.38f),
-                modifier = Modifier.size(iconSize),
-            )
-        }
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxSize(), content = content)
     }
 }
 

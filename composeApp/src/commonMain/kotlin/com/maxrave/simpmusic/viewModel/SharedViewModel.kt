@@ -54,6 +54,8 @@ import com.maxrave.domain.mediaservice.handler.addToQueueBlock
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
+import com.maxrave.domain.repository.LibrarySyncRepository
+import com.maxrave.domain.repository.UsageStatisticsRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.PlaylistRepository
@@ -72,6 +74,7 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.currentAppIcon
 import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
@@ -85,6 +88,7 @@ import com.maxrave.simpmusic.utils.withShownPromo
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,6 +113,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.completeLogin
@@ -126,11 +131,13 @@ import simpmusic.composeapp.generated.resources.removed_from_youtube_liked
 import simpmusic.composeapp.generated.resources.shared
 import simpmusic.composeapp.generated.resources.updated
 import simpmusic.composeapp.generated.resources.vote_submitted
-import java.io.FileOutputStream
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 import kotlin.time.Clock
+import com.maxrave.domain.utils.Telemetry
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 
 // DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
 // so the ask comes back after an update - same policy as OPEN_APP_TIME.
@@ -148,6 +155,8 @@ class SharedViewModel(
     private val lyricsCanvasRepository: LyricsCanvasRepository,
     private val cacheRepository: CacheRepository,
     private val discordRepository: DiscordRepository,
+    private val librarySyncRepository: LibrarySyncRepository,
+    private val usageStatisticsRepository: UsageStatisticsRepository,
 ) : BaseViewModel() {
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
@@ -218,6 +227,11 @@ class SharedViewModel(
     private var _nowPlayingState = MutableStateFlow<NowPlayingTrackState?>(null)
     val nowPlayingState: StateFlow<NowPlayingTrackState?> = _nowPlayingState
 
+    // "videoId:seconds" the timeline job already asked lyrics and canvas for on the current track.
+    // The timeline re-emits for every length the player reports and a fetch takes a second or two to
+    // land, so without this every report in between started another fetch and AI translation.
+    private val metadataRequested = mutableSetOf<String>()
+
     fun getQueueDataState() = mediaPlayerHandler.queueData
 
     val castState: StateFlow<GenericCastState> get() = mediaPlayerHandler.castState
@@ -268,6 +282,15 @@ class SharedViewModel(
             pending != null && pending == now?.mediaId
         }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    // The tracks whose add-to/remove-from YouTube Liked request is still out. A set, not one id:
+    // skipping away and tapping + on the next track must not forget the first request, or coming
+    // back to that track would show no ring and let a second request go out for it.
+    private val _youTubeLikingVideoIds = MutableStateFlow<Set<String>>(emptySet())
+    val isYouTubeLikePending: StateFlow<Boolean> =
+        combine(_youTubeLikingVideoIds, mediaPlayerHandler.nowPlaying) { pending, now ->
+            now?.mediaId in pending
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /**
      * Which body of the Apple Music player was open last — held by ENUM NAME so this class stays
      * ignorant of the UI enum, which is internal to the player package.
@@ -289,7 +312,174 @@ class SharedViewModel(
     private val _shareSavedLyrics: MutableStateFlow<Boolean> = MutableStateFlow(true)
     val shareSavedLyrics: StateFlow<Boolean> get() = _shareSavedLyrics
 
+    // ---- Usage statistics (Full builds only: FOSS installs no sink). Every event is a log line; see Telemetry. ----
+
+    private fun startUsageStatistics() {
+        if (!Telemetry.isAvailable) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val persona =
+                combine(dataStoreManager.location, dataStoreManager.language, dataStoreManager.loggedIn) {
+                    region,
+                    language,
+                    loggedIn,
+                    ->
+                    mapOf(
+                        "channel" to if (appIdentity.isDevBuild) "dev" else "release",
+                        // Ours, unlike the SDK's release: it rides the settings ledger, so an update mid-day takes the old version's row back.
+                        "app_version" to VersionManager.getVersionName(),
+                        "yt_region" to region,
+                        "app_language" to language,
+                        "signed_in" to (loggedIn == TRUE).toString(),
+                    )
+                }
+            // Set before the switch opens, so no event leaves without it.
+            Telemetry.appPersona = persona.first()
+            launch { persona.collect { Telemetry.appPersona = it } }
+            dataStoreManager
+                .getString(USAGE_STATISTICS_KEY)
+                .map { it != FALSE }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    Telemetry.enabled = enabled
+                    if (enabled) {
+                        reportSettings()
+                        Telemetry.flush()
+                    }
+                }
+        }
+    }
+
+    /** Every setting on the Settings screen, one group each, checked once per launch (and when the switch is turned on). */
+    private suspend fun reportSettings() {
+        val d = dataStoreManager
+
+        suspend fun Flow<String>.on() = (first() == TRUE).toString()
+
+        // Typed or secret values: only whether one is set, never the value.
+        suspend fun Flow<String>.isSet() = first().isNotEmpty().toString()
+
+        suspend fun key(name: String) = (d.getString(name).first() == TRUE).toString()
+
+        // shortcut: pairing loads from its own file and may not be read yet at launch, so wait up to 2 s for it.
+        val syncPaired = withTimeoutOrNull(2.seconds) { librarySyncRepository.state.first { it.isPaired } } != null
+        val crossfadeMs = d.crossfadeDuration.first()
+        val crossfade =
+            when {
+                d.crossfadeEnabled.first() != TRUE -> "off"
+                crossfadeMs == DataStoreManager.CROSSFADE_DURATION_AUTO -> "auto"
+                else -> "manual"
+            }
+        val groups =
+            listOf(
+                "settings_ui" to
+                    Telemetry.attributes(
+                        "theme" to d.themeMode.first(),
+                        "theme_color" to d.themeColorSource.first(),
+                        "now_playing_style" to d.nowPlayingStyle.first(),
+                        "lyrics_style" to d.lyricsStyle.first(),
+                        "animated_lyrics_bg" to key(ANIMATED_LYRICS_BACKGROUND_KEY),
+                        "lyrics_bg_pulse" to key(LYRICS_BACKGROUND_PULSE_KEY),
+                        "liquid_glass" to d.enableLiquidGlass.on(),
+                        // Rounded to tenths so a continuous slider still groups into a few values.
+                        "liquid_glass_tint" to ((d.getString(LIQUID_GLASS_TINT_KEY).first().toLiquidGlassTint() * 10).roundToInt() / 10f).toString(),
+                        "marquee" to (d.getString(TITLE_MARQUEE_KEY).first() != FALSE).toString(),
+                        "system_font" to key(SYSTEM_FONT_KEY),
+                        "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
+                        *listOfNotNull(currentAppIcon()?.let { "app_icon" to it.name.lowercase() }).toTypedArray(),
+                    ),
+                "settings_content" to
+                    Telemetry.attributes(
+                        "audio_quality" to d.quality.first(),
+                        "download_quality" to d.downloadQuality.first(),
+                        "video_quality" to d.videoQuality.first(),
+                        "video_download_quality" to d.videoDownloadQuality.first(),
+                        "audio_language" to d.preferredAudioLanguage.first().ifEmpty { "original" },
+                        "smart_downloads" to if (d.smartDownloadsEnabled.first() == TRUE) d.smartDownloadsCount.first().toString() else "off",
+                        "auto_download_liked" to d.autoDownloadLikedSongs.on(),
+                        "watch_video" to d.watchVideoInsteadOfPlayingAudio.on(),
+                        "radio_audio_only" to d.radioAudioOnly.on(),
+                        "skip_ai_artists" to d.skipAiArtists.on(),
+                        "sync_follow_youtube" to d.syncFollowToYouTube.on(),
+                        "send_back_google" to d.sendBackToGoogle.on(),
+                        "explicit" to d.explicitContentEnabled.on(),
+                        "keep_yt_playlist_offline" to d.keepYouTubePlaylistOffline.on(),
+                        "combine_liked" to d.combineLocalAndYouTubeLiked.on(),
+                        "proxy" to if (d.usingProxy.first() == TRUE) d.proxyType.first().name.removePrefix("PROXY_TYPE_").lowercase() else "off",
+                    ),
+                "settings_playback" to
+                    Telemetry.attributes(
+                        "normalize_volume" to d.normalizeVolume.on(),
+                        "skip_silent" to d.skipSilent.on(),
+                        "save_playback_state" to d.saveStateOfPlayback.on(),
+                        "kill_service_on_exit" to d.killServiceOnExit.on(),
+                        "equalizer_type" to d.equalizerType.first(),
+                        "equalizer" to d.equalizerEnabled.on(),
+                        "autoeq_profile" to d.equalizerAutoEqProfile.isSet(),
+                        "delay" to d.delayEnabled.on(),
+                        "reverb" to d.reverbEnabled.on(),
+                        "reverb_preset" to d.reverbPreset.first(),
+                        "eight_d" to d.eightDEnabled.on(),
+                        "eight_d_direction" to d.eightDDirection.first(),
+                        "eight_d_period" to d.eightDPeriodSeconds.first().toString(),
+                        "crossfade" to crossfade,
+                        *listOfNotNull(("crossfade_seconds" to (crossfadeMs / 1000).toString()).takeIf { crossfade == "manual" }).toTypedArray(),
+                        "dj_mode" to d.crossfadeDjMode.on(),
+                        "crossfade_skip_album" to d.crossfadeSkipAlbum.on(),
+                        "endless_queue" to d.endlessQueue.on(),
+                        "speed" to d.playbackSpeed.first().toString(),
+                        "pitch" to d.pitch.first().toString(),
+                    ),
+                "settings_lyrics" to
+                    Telemetry.attributes(
+                        "lyrics_provider" to d.lyricsProvider.first(),
+                        "lyrics_offset_ms" to d.lyricsOffsetMs.first().toString(),
+                        "translation_language" to d.translationLanguage.first(),
+                        "subtitle_language" to d.youtubeSubtitleLanguage.first(),
+                        "help_build_lyrics_db" to d.helpBuildLyricsDatabase.on(),
+                    ),
+                "settings_ai" to
+                    Telemetry.attributes(
+                        "ai_provider" to d.aiProvider.first(),
+                        // A model name, not personal data; capped because it is typed by hand.
+                        "ai_model" to d.customModelId.first().take(64).ifEmpty { "default" },
+                        "ai_key_set" to d.aiApiKey.isSet(),
+                        "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
+                        "ai_headers_set" to d.customOpenAIHeaders.isSet(),
+                        "ai_translation" to d.useAITranslation.on(),
+                    ),
+                "settings_services" to
+                    Telemetry.attributes(
+                        "spotify_signed_in" to d.spdc.isSet(),
+                        "spotify_lyrics" to d.spotifyLyrics.on(),
+                        "canvas" to d.spotifyCanvas.on(),
+                        "animated_artwork" to d.amAnimatedArtwork.on(),
+                        "discord_signed_in" to discordRepository.loggedIn.first().toString(),
+                        "rich_presence" to d.richPresenceEnabled.on(),
+                        "lastfm_signed_in" to d.lastfmSessionKey.isSet(),
+                        "lastfm_scrobble" to d.lastfmScrobbleEnabled.on(),
+                        "listenbrainz_signed_in" to d.listenBrainzToken.isSet(),
+                        "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
+                        "sponsorblock" to d.sponsorBlockEnabled.on(),
+                        "sponsorblock_categories" to d.getSponsorBlockCategories().sorted().joinToString(","),
+                        "local_tracking" to d.localTrackingEnabled.on(),
+                    ),
+                "settings_other" to
+                    Telemetry.attributes(
+                        *listOfNotNull(("cache_limit" to d.maxSongCacheSize.first().toString()).takeIf { getPlatform() == Platform.Android }).toTypedArray(),
+                        "auto_backup" to if (d.autoBackupEnabled.first() == TRUE) d.autoBackupFrequency.first() else "off",
+                        "keep_backups" to d.autoBackupMaxFiles.first().toString(),
+                        "backup_downloaded" to d.backupDownloaded.on(),
+                        "auto_check_update" to d.autoCheckForUpdates.on(),
+                        "update_channel" to d.updateChannel.first(),
+                        "blog_notification" to d.blogNotificationEnabled.on(),
+                        "library_sync_paired" to syncPaired.toString(),
+                    ),
+            )
+        usageStatisticsRepository.reportSettings(groups)
+    }
+
     init {
+        startUsageStatistics()
         viewModelScope.launch {
             log("SharedViewModel init")
             if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {
@@ -322,17 +512,23 @@ class SharedViewModel(
                             // Lyrics and canvas both key off the track's length, which a live stream has none of.
                             if (timeline.isLive) return@collectLatest
                             log("Timeline job ${(it.first.total.toString() + it.second.songEntity?.videoId).hashCode()}")
-                            if (timeline.total > 0 && nowPlaying.songEntity != null) {
+                            // In a crossfade the timeline turns to the incoming track while this state
+                            // still holds the outgoing one until its row loads; that length is not its own.
+                            if (nowPlaying.mediaItem.mediaId != mediaPlayerHandler.nowPlayingState.value.mediaItem.mediaId) return@collectLatest
+                            val song = nowPlaying.songEntity
+                            if (timeline.total > 0 && song != null) {
+                                // The row's own length first: it holds through the track, while the
+                                // timeline reports a placeholder, then the player's exact length.
+                                val durationSeconds = song.durationSeconds.takeIf { it > 0 } ?: (timeline.total / 1000).toInt()
+                                if (!metadataRequested.add("${song.videoId}:$durationSeconds")) return@collectLatest
                                 if (nowPlaying.mediaItem.isSong() && nowPlayingScreenData.value.canvasData == null) {
                                     Logger.w(tag, "Duration is ${timeline.total}")
                                     Logger.w(tag, "MediaId is ${nowPlaying.mediaItem.mediaId}")
-                                    getCanvas(nowPlaying.mediaItem.mediaId, (timeline.total / 1000).toInt())
+                                    getCanvas(nowPlaying.mediaItem.mediaId, durationSeconds)
                                 }
-                                nowPlaying.songEntity?.let { song ->
-                                    if (nowPlayingScreenData.value.lyricsData == null) {
-                                        Logger.w(tag, "Get lyrics from format")
-                                        getLyricsFromFormat(nowPlaying.mediaItem.isVideo(), song, (timeline.total / 1000).toInt())
-                                    }
+                                if (nowPlayingScreenData.value.lyricsData == null) {
+                                    Logger.w(tag, "Get lyrics from format")
+                                    getLyricsFromFormat(nowPlaying.mediaItem.isVideo(), song, durationSeconds)
                                 }
                             }
                         }
@@ -389,6 +585,7 @@ class SharedViewModel(
                     it.songEntity?.videoId
                 }.collectLatest { state ->
                     canvasJob?.cancel()
+                    metadataRequested.clear()
                     _nowPlayingState.value = state
 
                     // Seed the timeline from METADATA as soon as the track is known, instead of
@@ -799,6 +996,15 @@ class SharedViewModel(
 
     fun requestSongRecognition(requested: Boolean) {
         _songRecognitionRequest.value = requested
+    }
+
+    // A room code from a Listen Together link; that screen puts it in its form the next time it
+    // composes and clears the request.
+    private val _listenTogetherRoomRequest = MutableStateFlow<String?>(null)
+    val listenTogetherRoomRequest: StateFlow<String?> = _listenTogetherRoomRequest.asStateFlow()
+
+    fun requestListenTogetherRoom(roomCode: String?) {
+        _listenTogetherRoomRequest.value = roomCode
     }
 
     fun putString(
@@ -1245,10 +1451,10 @@ class SharedViewModel(
      * the only moment Android lets it start the download service. Not from init: the Glance widgets
      * create this ViewModel with the app in the background. Opening the app many times a day stays
      * cheap: three settings are read, the pass itself runs at most once a day (the run is stamped
-     * before it starts), and never twice at once.
+     * before it starts), and never twice at once. iOS asks from IosBackgroundWork.onForeground.
      */
     fun runSmartDownloadsIfDue() {
-        if (getPlatform() != Platform.Android) return
+        if (getPlatform() != Platform.Android && getPlatform() != Platform.iOS) return
         if (smartDownloadsJob?.isActive == true) return
         smartDownloadsJob =
             viewModelScope.launch {
@@ -1317,7 +1523,7 @@ class SharedViewModel(
             val updateChannel = dataStoreManager.updateChannel.first()
             dataStoreManager.putString(
                 "CheckForUpdateAt",
-                System.currentTimeMillis().toString(),
+                com.maxrave.simpmusic.extension.currentTimeMillisNow().toString(),
             )
             if (updateChannel == DataStoreManager.GITHUB) {
                 updateRepository.checkForGithubReleaseUpdate().collectLatest { response ->
@@ -1954,7 +2160,11 @@ class SharedViewModel(
     ) {
         Logger.d(tag, "Get AI Translation Lyrics for $videoId")
         if (dataStoreManager.useAITranslation.first() == TRUE &&
-            dataStoreManager.aiApiKey.first().isNotEmpty() &&
+            // Kilo is the one provider that translates without a key.
+            (
+                dataStoreManager.aiApiKey.first().isNotEmpty() ||
+                    dataStoreManager.aiProvider.first() == DataStoreManager.AI_PROVIDER_KILO
+            ) &&
             dataStoreManager.enableTranslateLyric.first() == FALSE
         ) {
             val savedTranslatedLyrics =
@@ -2101,36 +2311,45 @@ class SharedViewModel(
     }
 
     fun addToYouTubeLiked() {
+        val videoId = mediaPlayerHandler.nowPlaying.value?.mediaId
+        if (videoId.isNullOrEmpty() || videoId in _youTubeLikingVideoIds.value) return
+        _youTubeLikingVideoIds.update { it + videoId }
         viewModelScope.launch {
-            val videoId = mediaPlayerHandler.nowPlaying.first()?.mediaId
-            if (videoId != null) {
+            try {
                 val like = likeStatus.value == YouTubeLikeStatus.LIKE
-                if (!like) {
-                    songRepository
-                        .addToYouTubeLiked(
-                            mediaPlayerHandler.nowPlaying.first()?.mediaId,
-                        ).collect { response ->
-                            if (response == 200) {
-                                makeToast(getString(Res.string.added_to_youtube_liked))
-                                getLikeStatus(videoId)
-                            } else {
-                                makeToast(getString(Res.string.error))
-                            }
-                        }
-                } else {
-                    songRepository
-                        .removeFromYouTubeLiked(
-                            mediaPlayerHandler.nowPlaying.first()?.mediaId,
-                        ).collect {
-                            if (it == 200) {
-                                makeToast(getString(Res.string.removed_from_youtube_liked))
-                                getLikeStatus(videoId)
-                            } else {
-                                makeToast(getString(Res.string.error))
-                            }
-                        }
+                val request =
+                    if (!like) {
+                        songRepository.addToYouTubeLiked(videoId)
+                    } else {
+                        songRepository.removeFromYouTubeLiked(videoId)
+                    }
+                request.collect { response ->
+                    if (response == 200) {
+                        setYouTubeLikeStatusFor(videoId, if (!like) YouTubeLikeStatus.LIKE else YouTubeLikeStatus.INDIFFERENT)
+                        makeToast(getString(if (!like) Res.string.added_to_youtube_liked else Res.string.removed_from_youtube_liked))
+                    } else {
+                        makeToast(getString(Res.string.error))
+                    }
                 }
+            } finally {
+                _youTubeLikingVideoIds.update { it - videoId }
             }
+        }
+    }
+
+    /**
+     * Sets the like status from YouTube's answer, as [addToYouTubeDisliked] does, rather than reading
+     * it back: the read-back can still return the old state for a moment, which left the + showing
+     * after "Added to YouTube Liked". Only while [videoId] is still playing, and a status load still
+     * running for it is cancelled so it cannot overwrite the answer.
+     */
+    private fun setYouTubeLikeStatusFor(
+        videoId: String,
+        status: YouTubeLikeStatus,
+    ) {
+        if (mediaPlayerHandler.nowPlaying.value?.mediaId == videoId) {
+            likeStatusJob?.cancel()
+            _likeStatus.value = status
         }
     }
 
@@ -2165,6 +2384,11 @@ class SharedViewModel(
 
     /** "Scroll long text": on unless the user turned it off, so a fresh install keeps scrolling. */
     fun getTitleMarquee(): Flow<Boolean> = dataStoreManager.getString(TITLE_MARQUEE_KEY).map { it != DataStoreManager.FALSE }
+
+    /** "Liquid glass look": the middle of the slider until the user moves it. */
+    fun getLiquidGlassTint(): Flow<Float> = dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).map { it.toLiquidGlassTint() }
+
+    fun getSystemFont(): Flow<Boolean> = dataStoreManager.getString(SYSTEM_FONT_KEY).map { it == DataStoreManager.TRUE }
 
     fun getLocalTrackingEnabled() = dataStoreManager.localTrackingEnabled
 
@@ -2257,9 +2481,7 @@ class SharedViewModel(
             nowPlayingState.value?.track?.let { track ->
                 val bytesArray = bitmap.toByteArray()
                 try {
-                    val fileOutputStream = FileOutputStream("$path.jpg")
-                    fileOutputStream.write(bytesArray)
-                    fileOutputStream.close()
+                    com.maxrave.simpmusic.extension.writeBytesToFile("$path.jpg", bytesArray)
                     Logger.d(tag, "Thumbnail saved to $path.jpg")
                 } catch (e: Exception) {
                     throw RuntimeException(e)
@@ -2279,6 +2501,11 @@ class SharedViewModel(
 
     fun downloadFileDone() {
         _downloadFileProgress.value = DownloadProgress.INIT
+    }
+
+    /** An app open for an activity created after the first in this process; init counts the first. */
+    fun countAppOpen() {
+        viewModelScope.launch { dataStoreManager.openApp() }
     }
 
     fun onDoneReview(isDismissOnly: Boolean = true) {

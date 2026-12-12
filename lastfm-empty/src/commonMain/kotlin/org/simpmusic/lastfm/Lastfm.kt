@@ -11,6 +11,11 @@ data class LastfmSession(
     val sessionKey: String,
 )
 
+data class LastfmScrobble(
+    val track: LastfmTrack,
+    val startedAtEpochSeconds: Long,
+)
+
 data class LastfmTrack(
     val artist: String,
     val track: String,
@@ -71,6 +76,13 @@ suspend fun scrobble(
     track: LastfmTrack,
     startedAtEpochSeconds: Long,
 ): LastfmOutcome = LastfmOutcome.Error(0, UNAVAILABLE)
+
+suspend fun scrobbleBatch(
+    sessionKey: String,
+    scrobbles: List<LastfmScrobble>,
+): LastfmOutcome = LastfmOutcome.Error(0, UNAVAILABLE)
+
+const val MAX_SCROBBLE_BATCH = 50
 
 suspend fun setLoved(
     sessionKey: String,

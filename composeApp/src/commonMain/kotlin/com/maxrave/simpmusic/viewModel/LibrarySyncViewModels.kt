@@ -7,6 +7,7 @@ import com.maxrave.domain.data.model.librarysync.LibrarySyncPairingState
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.data.model.librarysync.PendingSettings
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.loginsync.DesktopInfo
 import com.maxrave.domain.data.model.loginsync.NetAddress
 import com.maxrave.domain.repository.LibrarySyncHostRepository
@@ -154,6 +155,7 @@ class LibrarySyncPhoneViewModel(
         viewModelScope.launch {
             try {
                 repository.pair()
+                Telemetry.event("feature", "name" to "library_sync_pair")
                 // The paired status takes over the screen from here.
                 _step.value = Step.Scanning
             } catch (e: LibrarySyncException) {

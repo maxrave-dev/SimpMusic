@@ -46,10 +46,12 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.DeviceVolumeController
 import com.maxrave.simpmusic.expect.ui.rememberCastReceivers
 import com.maxrave.simpmusic.expect.ui.rememberDeviceVolumeController
+import com.maxrave.simpmusic.expect.ui.rememberSystemRoutePicker
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.SheetSurface
 import com.maxrave.simpmusic.ui.component.SurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
+import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Headphones
 import com.maxrave.simpmusic.ui.icon.MusicCast
@@ -63,9 +65,11 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.audio_output
+import simpmusic.composeapp.generated.resources.audio_output_airplay_bluetooth
 import simpmusic.composeapp.generated.resources.audio_output_bluetooth
 import simpmusic.composeapp.generated.resources.audio_output_cast
 import simpmusic.composeapp.generated.resources.audio_output_hdmi
+import simpmusic.composeapp.generated.resources.audio_output_other_devices
 import simpmusic.composeapp.generated.resources.audio_output_playing_here
 import simpmusic.composeapp.generated.resources.audio_output_system_default
 import simpmusic.composeapp.generated.resources.audio_output_usb
@@ -121,6 +125,7 @@ internal fun AppleMusicOutputSheet(
         val localDensity = LocalDensity.current
         // Scanning for receivers only while this is open: discovery keeps the radio busy.
         val cast = rememberCastReceivers(discover = true)
+        val systemRoutePicker = rememberSystemRoutePicker()
         // Devices coming and going update the list on their own; the system's own route changing does not.
         LaunchedEffect(Unit) { onRefresh() }
 
@@ -166,6 +171,18 @@ internal fun AppleMusicOutputSheet(
                                 onSelectOutput(output)
                                 closeSheet()
                             },
+                        )
+                    }
+                    // iOS only: AirPlay and Bluetooth devices are chosen in the system's own picker.
+                    systemRoutePicker?.let { openPicker ->
+                        OutputRow(
+                            icon = SimpIcons.Speaker,
+                            name = stringResource(Res.string.audio_output_other_devices),
+                            status = stringResource(Res.string.audio_output_airplay_bluetooth),
+                            selected = false,
+                            colors = colors,
+                            trailing = SimpIcons.ArrowForwardIos,
+                            onClick = openPicker,
                         )
                     }
                     if (cast.receivers.isNotEmpty()) {
@@ -220,6 +237,7 @@ private fun OutputRow(
     status: String?,
     selected: Boolean,
     colors: SurfaceDarkColors,
+    trailing: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -242,6 +260,9 @@ private fun OutputRow(
         }
         AnimatedVisibility(visible = selected, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             Icon(imageVector = SimpIcons.Check, contentDescription = null, tint = colors.content, modifier = Modifier.size(24.dp))
+        }
+        trailing?.let {
+            Icon(imageVector = it, contentDescription = null, tint = colors.subtitle, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -277,7 +298,7 @@ private fun AudioOutput.kindLabel(): String? =
 private fun AudioOutput.icon(): ImageVector =
     when (kind) {
         // The phone's own speaker on Android; the system default on desktop, which is a computer.
-        AudioOutputKind.DEVICE_SPEAKER -> if (getPlatform() == Platform.Android) SimpIcons.Smartphone else SimpIcons.Speaker
+        AudioOutputKind.DEVICE_SPEAKER -> if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) SimpIcons.Smartphone else SimpIcons.Speaker
         AudioOutputKind.WIRED, AudioOutputKind.BLUETOOTH, AudioOutputKind.USB -> SimpIcons.Headphones
         AudioOutputKind.HDMI, AudioOutputKind.OTHER -> SimpIcons.Speaker
     }

@@ -415,7 +415,7 @@ private fun formatKiloHertz(hz: Int): String {
  * sliders and the button read as unrelated rows in the settings list.
  */
 @Composable
-private fun EffectCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun EffectCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(12.dp),

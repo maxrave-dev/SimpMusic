@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -241,6 +243,62 @@ fun rememberGlassInteraction(): GlassInteraction {
 }
 
 /**
+ * The Settings "Liquid glass look" slider, after iOS 27's Appearance › Liquid Glass: 0 is the
+ * clearest glass, 1 the most tinted, and [DEFAULT] (the middle, as on iOS) the look glass had before
+ * the slider existed. Like Apple's, one end does not only blur: Clear thins both the blur and the
+ * scrim, Tinted thickens both. A global rather than a parameter because every glass surface,
+ * sheets and the Desktop mini player window included, draws through [drawInteractiveGlass], and the
+ * tab bar's selected pill, which draws its own, reads it too; it is read while drawing, so dragging
+ * the slider redraws the glass without recomposing. App writes the stored value, the slider writes it
+ * live while dragged.
+ */
+object LiquidGlassLook {
+    const val DEFAULT = 0.5f
+
+    var tint by mutableFloatStateOf(DEFAULT)
+
+    internal val clearing get() = ((DEFAULT - tint) / DEFAULT).coerceIn(0f, 1f)
+    internal val frosting get() = ((tint - DEFAULT) / (1f - DEFAULT)).coerceIn(0f, 1f)
+
+    /** Multiplies a surface's own blur: ×0.25 at Clear, ×1 at the default, ×4 at Tinted. */
+    val blurFactor: Float get() = lerp(1f, 0.25f, clearing) * lerp(1f, 4f, frosting)
+}
+
+/**
+ * Paints a glass surface's veil at the [LiquidGlassLook]. [base] is the surface's own veil at the
+ * default, in [color]: the theme's (black when dark, white when light) unless the surface keeps its
+ * own, as the tab bar's selected pill keeps a faint black in the light theme. Clear thins it to a
+ * third. Tinted gives way to the frost every glass surface shares, matched against iOS 27's own
+ * screenshots (anderegg.ca 2026-09-20 for dark, 9to5Mac 2026-06-15 for light):
+ * - light: white at 0.85, nearly solid, as iOS's tab bar at the Tinted end;
+ * - dark: the black veil fades out and a mid grey at 0.3 takes its place. iOS's dark Tinted glass
+ *   is a milky grey as bright as what is behind it, still showing about two thirds of its contrast;
+ *   a black 0.85 here turned the glass into a dark slab instead.
+ */
+internal fun DrawScope.drawGlassVeil(
+    isDark: Boolean,
+    base: Float,
+    color: Color = if (isDark) Color.Black else Color.White,
+) {
+    val clear = base * lerp(1f, 0.3f, LiquidGlassLook.clearing)
+    val frost = LiquidGlassLook.frosting
+    if (!isDark && color == Color.White) {
+        drawRect(color.copy(alpha = lerp(clear, maxOf(base, TINTED_LIGHT_ALPHA), frost)))
+        return
+    }
+    drawRect(color.copy(alpha = clear * (1f - frost)))
+    if (frost > 0f) {
+        drawRect(
+            if (isDark) TintedDarkVeil.copy(alpha = TINTED_DARK_ALPHA * frost) else Color.White.copy(alpha = TINTED_LIGHT_ALPHA * frost),
+        )
+    }
+}
+
+private const val TINTED_LIGHT_ALPHA = 0.85f
+private const val TINTED_DARK_ALPHA = 0.3f
+private val TintedDarkVeil = Color(0xFF666666)
+
+/**
  * Draws the liquid-glass effect with the same look as the legacy
  * `drawBackdropCustomShape`, plus an optional press response driven by
  * [interaction]: the surface scales up a touch, the refraction/blur deepen and a
@@ -305,7 +363,7 @@ fun Modifier.drawInteractiveGlass(
                         } else {
                             lerp(8f.dp.toPx(), 2f.dp.toPx(), -l)
                         }
-                    ) * blurScale + 2f.dp.toPx() * press,
+                    ) * blurScale * LiquidGlassLook.blurFactor + 2f.dp.toPx() * press,
                 )
                 // refractionHeight stays below the stadium inradius (minDimension / 2) so the
                 // top and bottom refraction never meet at the medial axis — that meeting point on
@@ -324,8 +382,7 @@ fun Modifier.drawInteractiveGlass(
             onDrawSurface = {
                 // Stay "đục đen": darken more as the background brightens so the glass never washes
                 // out to white (shared by the bottom bar capsule, search FAB and detail-screen pills).
-                val darken = lerp(minScrim, maxScrim, ((luminance() - 0.3f) / 0.5f).coerceIn(0f, 1f))
-                drawRect((if (isDark) Color.Black else Color.White).copy(alpha = darken))
+                drawGlassVeil(isDark, lerp(minScrim, maxScrim, ((luminance() - 0.3f) / 0.5f).coerceIn(0f, 1f)))
                 val press = interaction?.pressProgress ?: 0f
                 if (press > 0f) {
                     drawRect(

@@ -157,47 +157,52 @@ internal object LastfmClient {
     }
 
     /**
-     * Sends one play.
-     *
-     * The parameters are indexed (`artist[0]`) even though a single scrobble may be sent with plain
-     * names. Indexing one entry is the same shape a batch uses, so growing this into an offline
-     * queue later — Last.fm takes up to 50 per request — costs no rewrite.
+     * Sends one play, or a batch of up to 50 (Last.fm's limit), indexed `artist[0]`, `artist[1]`…
      *
      * `duration` is always sent: the method page lists it as optional but the scrobbling guide lists
      * it as required, and sending it satisfies both.
+     *
+     * With one play the answer is that play's ignored message, if any. With several, each is
+     * filtered on its own and the ignored ones are only logged: the caller cannot fix them.
      */
     suspend fun scrobble(
         apiKey: String,
         secret: String,
         sessionKey: String,
-        track: LastfmTrack,
-        startedAtEpochSeconds: Long,
+        plays: List<LastfmScrobble>,
     ): LastfmOutcome {
+        require(plays.size in 1..MAX_SCROBBLE_BATCH) { "Last.fm takes 1 to $MAX_SCROBBLE_BATCH scrobbles per request" }
         val params =
             buildMap {
                 put("method", "track.scrobble")
                 put("api_key", apiKey)
                 put("sk", sessionKey)
-                put("artist[0]", track.artist)
-                put("track[0]", track.track)
-                put("timestamp[0]", startedAtEpochSeconds.toString())
-                track.album?.takeIf { it.isNotBlank() }?.let { put("album[0]", it) }
-                track.albumArtist?.takeIf { it.isNotBlank() }?.let { put("albumArtist[0]", it) }
-                track.durationSeconds?.takeIf { it > 0 }?.let { put("duration[0]", it.toString()) }
-                put("chosenByUser[0]", "1")
+                plays.forEachIndexed { i, play ->
+                    val track = play.track
+                    put("artist[$i]", track.artist)
+                    put("track[$i]", track.track)
+                    put("timestamp[$i]", play.startedAtEpochSeconds.toString())
+                    track.album?.takeIf { it.isNotBlank() }?.let { put("album[$i]", it) }
+                    track.albumArtist?.takeIf { it.isNotBlank() }?.let { put("albumArtist[$i]", it) }
+                    track.durationSeconds?.takeIf { it > 0 }?.let { put("duration[$i]", it.toString()) }
+                    put("chosenByUser[$i]", "1")
+                }
             }
         val response = call(params, secret) ?: return LastfmOutcome.Error(-1, "Network error")
         response.asErrorOrNull()?.let { return it }
 
         val scrobbles = response["scrobbles"]?.jsonObject ?: return LastfmOutcome.Ok
         // One scrobble comes back as an object, several as an array — read whichever arrived.
-        val first =
+        val entries =
             when (val entry = scrobbles["scrobble"]) {
-                is JsonArray -> entry.firstOrNull()?.jsonObject
-                is JsonObject -> entry
-                else -> null
+                is JsonArray -> entry.mapNotNull { it as? JsonObject }
+                is JsonObject -> listOf(entry)
+                else -> emptyList()
             }
-        return first?.ignoredOrNull() ?: LastfmOutcome.Ok
+        val ignored = entries.mapNotNull { it.ignoredOrNull() }
+        if (plays.size == 1) return ignored.firstOrNull() ?: LastfmOutcome.Ok
+        ignored.forEach { Logger.w(TAG, "Batch scrobble ignored (${it.code}): ${it.message}") }
+        return LastfmOutcome.Ok
     }
 
     suspend fun setLoved(

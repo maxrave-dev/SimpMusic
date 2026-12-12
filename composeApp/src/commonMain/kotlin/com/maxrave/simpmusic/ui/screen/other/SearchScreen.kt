@@ -1183,8 +1183,8 @@ fun SearchScreen(
                                     contentDescription = "Clear search",
                                 )
                             }
-                        } else if (getPlatform() == Platform.Android) {
-                            // An empty field offers song recognition instead (Android only).
+                        } else if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
+                            // An empty field offers song recognition instead (Android and iOS).
                             IconButton(
                                 modifier = Modifier.clip(CircleShape),
                                 onClick = { showRecognition = true },

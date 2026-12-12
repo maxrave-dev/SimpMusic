@@ -63,7 +63,11 @@ include(
     ":discord",
     ":listenTogether",
     ":loginSync",
+    ":listenbrainz",
 )
+
+// The iOS app's framework (see iosFramework/build.gradle.kts), opt-in like composeApp's iOS targets.
+if (providers.gradleProperty("enableIos").orNull?.toBoolean() == true) include(":iosFramework")
 
 // core modules
 project(":common").projectDir = File(coreDir, "common")
@@ -81,6 +85,7 @@ project(":kizzy").projectDir = File(serviceDir, "kizzy")
 project(":discord").projectDir = File(serviceDir, "discord")
 project(":listenTogether").projectDir = File(serviceDir, "listenTogether")
 project(":loginSync").projectDir = File(serviceDir, "loginSync")
+project(":listenbrainz").projectDir = File(serviceDir, "listenbrainz")
 
 // media modules
 project(":media-jvm").projectDir = File(mediaDir, "media-jvm")

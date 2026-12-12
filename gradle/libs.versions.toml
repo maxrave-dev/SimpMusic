@@ -1,14 +1,14 @@
 [versions]
 # App version
-version-name = "2.7.0"
-version-code = "64"
+version-name = "2.8.0"
+version-code = "65"
 
 android = "9.5.3"
-kotlin = "2.4.21"
-serialization = "2.4.21"
-ksp = "2.3.9"
-compose-bom = "2026.09.00" # Android-only modules. Kept below what composeMultiplatform maps to (ui 1.12.0 here vs 1.13.0-rc01 there) so the Compose Multiplatform versions win; 2026.11.01 would pull material3 1.5.0 over material3-expressive below
-material3-expressive = "1.5.0-rc01" # MUST equal the androidx material3 that material3-multiplatform maps to (1.13.0-rc01 -> 1.5.0-rc01, read off its .module). commonMain is compiled against that one and the higher of the two wins in the APK: at alpha29 the Slider(thumb, track) overloads were gone and Now Playing died with NoSuchMethodError. Bump the two together
+kotlin = "2.5.0"
+serialization = "2.5.0"
+ksp = "2.3.15"
+compose-bom = "2026.11.01" # Android-only modules. Must not map above what composeMultiplatform maps to (ui 1.13.0 + material3 1.5.0 here, exactly what Compose Multiplatform 1.13.0 maps to) so the Compose Multiplatform versions win; 2026.12.00 would pull ui 1.13.1 over 1.13.0, so wait for Compose Multiplatform 1.13.1
+material3-expressive = "1.5.0" # MUST equal the androidx material3 that material3-multiplatform maps to (1.13.0 -> 1.5.0, read off its .module). commonMain is compiled against that one and the higher of the two wins in the APK: at alpha29 the Slider(thumb, track) overloads were gone and Now Playing died with NoSuchMethodError. Bump the two together
 constraintlayout-compose = "1.1.2"
 activity-compose = "1.13.0"
 lifecycle = "2.11.0"
@@ -31,7 +31,7 @@ coroutines-android = "1.11.0"
 coroutines-guava = "1.11.0"
 navigation = "2.10.0"
 gson = "2.15.0"
-coil3 = "3.6.3"
+coil3 = "3.7.0"
 kmpalette = "3.1.0"
 materialkolor = "5.0.1"
 easypermissions = "3.0.0"
@@ -50,39 +50,41 @@ pinyin4j = "2.5.1"
 desugaring = "2.1.5"
 koin-bom = "4.2.2"
 md = "0.46.0"
-haze = "2.1.0"
+haze = "2.2.0"
 onetimepassword = "3.0.0"
 common = "1.23.0"
 json = "1.13.0"
-kotaml = "0.113.0"
+kotaml = "0.114.0"
 gemini-kotlin = "4.2.0"
 slf4j = "1.7.36"
-sentry-android = "8.66.0"
+sentry-android = "8.68.0"
 sentry-gradle-android = "6.27.0"
-sentry-jvm = "8.66.0"
+sentry-jvm = "8.68.0"
+# iOS crash reporting; its sentry-cocoa must match the SPM package in iosApp (9.35.0).
+sentry-kmp = "0.30.0"
 newpipe = "v0.26.1"
-brave-newpipe = "991b158fee"
+brave-newpipe = "405cae1209"
 # org.json ships with the Android SDK but is absent on JVM desktop; PipePipeExtractor references it.
 org-json = "20231013" # pin version
-pipepipe = "bba8d84453"
+pipepipe = "78e6f0d162"
 # QuickJS binding for KMP — runs YouTube's player JS to solve sig/n challenges locally.
-quickjs = "1.0.18"
+quickjs = "1.1.3"
 webkit = "1.18.0"
-kermit = "2.2.0"
+kermit = "2.2.1"
 paging-common = "3.5.3"
 glance = "1.2.0"
-liquid-glass = "2.0.1"
+liquid-glass = "2.0.2"
 liquid-glass-shapes = "1.2.1"
 ffmpeg-kit-audio = "6.0.1"
 composeHotReload = "1.3.0"
-composeMultiplatform = "1.13.0-rc01"
+composeMultiplatform = "1.13.0"
 datetime = "0.8.0"
 sqlite = "2.7.1"
 okio = "3.18.2"
 atomicfu = "0.33.0"
-material3-multiplatform = "1.13.0-rc01" # = Compose 1.13.0-rc01 / skiko 0.156.1 (2026-11-23: haze 2.0.1, backdrop 2.0.1, shapes 1.2.1, composenativetray 2.1.7, coil 3.6.3, kmpalette, materialkolor and aboutlibraries checked by bytecode: every skiko and Compose call they make resolves). Skia interop such as asSkiaPaint moved to the new ui-skiko artifact under the same class names, and ui pulls it in. Before a skiko bump, check every library that draws through skia the same way: skiko 0.148.2 turned Matrix33 into a value class (broke kyant/backdrop 2.0.0) and 0.150 dropped Image.encodeToData$default (broke composenativetray 1.3.3), both only at runtime. Floor: haze 2.0.0, backdrop 2.0.1, composenativetray 2.1.6
+material3-multiplatform = "1.13.0" # = Compose 1.13.0 / skiko 0.156.1, same skiko as 1.13.0-rc01 (2026-11-23: haze 2.0.1, backdrop 2.0.1, shapes 1.2.1, composenativetray 2.1.7, coil 3.6.3, kmpalette, materialkolor and aboutlibraries checked by bytecode: every skiko and Compose call they make resolves). Skia interop such as asSkiaPaint moved to the new ui-skiko artifact under the same class names, and ui pulls it in. Before a skiko bump, check every library that draws through skia the same way: skiko 0.148.2 turned Matrix33 into a value class (broke kyant/backdrop 2.0.0) and 0.150 dropped Image.encodeToData$default (broke composenativetray 1.3.3), both only at runtime. Floor: haze 2.0.0, backdrop 2.0.1, composenativetray 2.1.6
 adaptive = "1.4.0-alpha01"
-componentsResources = "1.13.0-rc01"
+componentsResources = "1.13.0"
 cmptoast = "1.0.71"
 uri = "0.0.21"
 buildkonfig = "0.24.1"
@@ -91,11 +93,11 @@ jnaPlatform = "5.19.1"
 material = "1.14.0"
 osdetector = "1.7.3"
 tray = "2.1.7"
-nucleus-notification = "2.5.18"
+nucleus-notification = "3.0.6"
 commonsIo = "2.5"
 packagedeps = "0.2.5"
 conveyor = "2.0"
-# Login sync: QR encode (Desktop) + decode (Android), and the Android scanner's camera
+# QR codes (Login sync, Listen Together): encode + decode on both platforms, and the Android scanner's camera
 zxing = "3.5.4"
 camerax = "1.7.0"
 
@@ -166,6 +168,7 @@ car-app-projected = { group = "androidx.car.app", name = "app-projected", versio
 androidx-media = { group = "androidx.media", name = "media", version.ref = "androidx-media" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil3" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil3" }
+coil-network-core = { group = "io.coil-kt.coil3", name = "coil-network-core", version.ref = "coil3" }
 kmpalette-core = { module = "com.kmpalette:kmpalette-core", version.ref = "kmpalette" }
 kmpalette-network = { module = "com.kmpalette:extensions-network", version.ref = "kmpalette" }
 materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
@@ -254,6 +257,7 @@ koin-android = { module = "io.insert-koin:koin-android"}
 #Sentry
 sentry-android = { module = "io.sentry:sentry-android", version.ref = "sentry-android"}
 sentry-jvm = { module = "io.sentry:sentry", version.ref = "sentry-jvm"}
+sentry-kmp = { module = "io.sentry:sentry-kotlin-multiplatform", version.ref = "sentry-kmp"}
 
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 

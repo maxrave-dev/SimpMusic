@@ -1,0 +1,12 @@
+New:
+- SimpMusic on iPhone
+- ListenBrainz scrobbling, Android Auto voice requests
+- Import Spotify and Apple Music playlists
+- Free lyrics translation with Kilo, listening calendar
+- Skip AI artists in radio, Listen Together QR codes
+- System font, liquid glass look slider, 16/32 GB cache
+Improved:
+- Offline scrobbles, YouTube Liked button feedback
+Fixed:
+- Crash on the ⋯ menu with liquid glass and on links
+- Playlist track counts, Windows: F11 title bar, 1803 install

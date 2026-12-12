@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.simpmusic.extension.findActivity
 import com.maxrave.simpmusic.recognition.Recognition
 import com.maxrave.simpmusic.recognition.SongRecognizer
@@ -140,6 +141,7 @@ actual fun SongRecognitionSheet(
     LaunchedEffect(micGranted, attempt) {
         if (!micGranted) return@LaunchedEffect
         recognition = Recognition.Listening
+        Telemetry.event("feature", "name" to "song_recognition")
         recognition = SongRecognizer.recognize(onIdentifying = { recognition = Recognition.Identifying })
     }
 

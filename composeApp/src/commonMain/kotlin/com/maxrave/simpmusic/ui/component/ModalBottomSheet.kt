@@ -116,7 +116,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -150,6 +152,7 @@ import com.maxrave.domain.utils.FilterState
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toListName
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.copyToClipboard
 import com.maxrave.simpmusic.expect.shareUrl
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
@@ -161,6 +164,7 @@ import com.maxrave.simpmusic.expect.ui.rememberDisplayCornerRadius
 import com.maxrave.simpmusic.extension.displayNameRes
 import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
@@ -328,6 +332,7 @@ import simpmusic.composeapp.generated.resources.your_youtube_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_playlists
 import simpmusic.composeapp.generated.resources.youtube_transcript
 import simpmusic.composeapp.generated.resources.youtube_url
+import kotlin.math.sqrt
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sentinel value used by SleepTimerBottomSheet to signal "end of current song"
@@ -2057,7 +2062,16 @@ fun SheetSurface(
         }
     }
     // Concentric with the screen: the display's corner minus the inset, so both corners share a centre.
-    val radius = (rememberDisplayCornerRadius() ?: SheetFallbackDisplayCorner) - SheetInset
+    // A display whose corner is under the inset (Galaxy S24 Ultra) gets square sheet corners, never
+    // negative ones, which RoundedCornerShape rejects with an exception (#2990).
+    // iOS uses one corner for all four instead, see iosSheetCorner.
+    val displayCorner = rememberDisplayCornerRadius()
+    val radius =
+        if (getPlatform() == Platform.iOS) {
+            iosSheetCorner(displayCorner)
+        } else {
+            ((displayCorner ?: SheetFallbackDisplayCorner) - SheetInset).coerceAtLeast(0.dp)
+        }
     val inset = lerp(SheetInset, 0.dp, fullHeight)
     val bottomRadius = lerp(radius, 0.dp, fullHeight)
     val shape =
@@ -2106,8 +2120,28 @@ private val SheetInset = 8.dp
 // The dimming every action sheet draws behind itself (their scrimColor).
 private val SheetScrim = Color.Black.copy(alpha = .5f)
 private val SheetFallbackDisplayCorner = 40.dp
+private val SheetIosMinCorner = 28.dp
+private val SheetIosCornerMargin = 4.dp
 private val SheetFullHeightRamp = 56.dp
 private const val SheetLightOverDarkTint = 0.75f
+
+/**
+ * iOS: one radius for all four corners. Concentric corners (display − inset, 54pt on a 62pt iPhone 16
+ * Pro) looked far too round, and the 32pt fallback let the screen's own rounded corner hide the bottom
+ * corners, which a screenshot never shows since it keeps every pixel. This takes the smallest radius
+ * whose corner the screen leaves fully visible at [SheetInset] from the edges, for a screen corner R:
+ * (√2·(R − inset) − R) / (√2 − 1), the point where the sheet's corner arc touches the screen's along the
+ * diagonal (within 0.3pt of iOS's continuous corner curve on every iPhone corner, 39 to 62pt), plus a
+ * margin, and never under [SheetIosMinCorner]. A square screen (iPhone SE) or an unreadable corner
+ * gets the minimum, and the result is never negative (#2990).
+ */
+private fun iosSheetCorner(displayCorner: Dp?): Dp {
+    val screen = displayCorner?.value ?: 0f
+    val inset = SheetInset.value
+    val root2 = sqrt(2f)
+    val unclipped = (root2 * (screen - inset) - screen) / (root2 - 1f)
+    return maxOf(SheetIosMinCorner, (unclipped + SheetIosCornerMargin.value).dp)
+}
 
 /**
  * The top of a sheet that acts on one item — artwork, title and a subtitle line — and the divider
@@ -2391,7 +2425,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         )
                     }
                     Text(
-                        text = "x${String.format("%.1f", playbackSpeed)}",
+                        text = "x${com.maxrave.simpmusic.extension.formatPlaybackSpeed(playbackSpeed)}",
                         style = typo().titleMedium,
                         color = rememberSurfaceDarkColors().subtitle,
                         modifier = Modifier.widthIn(min = 60.dp),

@@ -1,5 +1,235 @@
 package com.maxrave.simpmusic
 
 import androidx.compose.ui.window.ComposeUIViewController
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.kotlinytmusicscraper.YouTube
+import com.maxrave.kotlinytmusicscraper.models.YouTubeLocale
+import kotlinx.coroutines.flow.first
+import org.koin.mp.KoinPlatform.getKoin
+import coil3.ImageLoader
+import coil3.compose.preferEndFirstIntrinsicSize
+import coil3.disk.DiskCache
+import coil3.request.CachePolicy
+import coil3.request.crossfade
+import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
+import okio.Path.Companion.toPath
+import org.simpmusic.discord.configDiscord
+import org.simpmusic.lastfm.configLastfm
+import com.maxrave.common.SELECTED_LANGUAGE
+import com.maxrave.common.SUPPORTED_LANGUAGE
+import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
+import platform.Foundation.NSCachesDirectory
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSUserDomainMask
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import com.maxrave.common.AppIdentity
+import com.maxrave.data.di.loader.loadAllModules
+import com.maxrave.data.io.fileDir
+import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.di.viewModelModule
+import com.maxrave.simpmusic.utils.VersionManager
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.darwin.Darwin
+import io.sentry.kotlin.multiplatform.Scope
+import io.sentry.kotlin.multiplatform.Sentry
+import com.maxrave.domain.data.player.PlayerError
+import com.maxrave.domain.utils.Telemetry
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.maxrave.data.dataStore.closeIosDataStores
+import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
+import org.koin.core.context.loadKoinModules
+import platform.UIKit.UIDevice
 
-fun MainViewController() = ComposeUIViewController { App() }
+private var initialized = false
+
+/** Frame rate for frames that only redraw; see the comment where it is applied. */
+private const val REDRAW_FRAME_RATE = 60f
+
+private fun initializeIosApp() {
+    if (initialized) return
+    // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
+    com.maxrave.data.io.migrateIosStorage()
+    com.maxrave.simpmusic.viewModel.applyPendingIosRestore()
+    Logger.enableFileLogging(fileDir() + "/logs")
+    // Crash reporting with iOS's own DSN, empty (off) when local.properties has none.
+    if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
+        Sentry.init { options ->
+            options.dsn = BuildKonfig.sentryDsnIos
+            options.release = "com.maxrave.simpmusic@${BuildKonfig.versionName}"
+            // As on Android and Desktop, so a Debug run's crashes and metrics stay out of production numbers.
+            options.environment = if (isDebugBinary()) "development" else "production"
+            options.sendDefaultPii = true
+            // sentry-cocoa reports every 5xx NSURLSession response as an error; Android reports none.
+            options.enableCaptureFailedRequests = false
+        }
+        sentryBridge?.appOpen()
+    }
+    // Before startKoin, as on Android (SimpMusicApplication): the repositories read these once.
+    configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
+    configDiscord(BuildKonfig.discordClientId)
+    startIosKoin()
+    initialized = true
+}
+
+private fun startIosKoin() {
+    startKoin {
+        loadAllModules(AppIdentity(
+            applicationId = "com.maxrave.simpmusic",
+            versionName = BuildKonfig.versionName,
+            platform = "iOS " + UIDevice.currentDevice.systemVersion,
+            // A Debug framework reads remote-config-dev.json and the _dev keys, like an Android debug build.
+            isDevBuild = isDebugBinary(),
+        ))
+        loadKoinModules(viewModelModule)
+    }
+    // Here rather than once at launch: restartIosApp builds a new handler each time it starts Koin again.
+    if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
+        getKoin().get<MediaPlayerHandler>().pushPlayerError = ::reportPlayerError
+    }
+    VersionManager.initialize()
+}
+
+// As Android's crashlytics pushPlayerError: the stack trace when the player gave one; otherwise the old
+// message, so those issues keep grouping. Sent with crash reports, whatever the usage-statistics switch says.
+private fun reportPlayerError(error: PlayerError) {
+    val tags: (Scope) -> Unit = { scope -> Telemetry.playerErrorTags(error).forEach { (key, value) -> scope.setTag(key, value) } }
+    val cause = error.cause
+    if (cause != null) {
+        Sentry.captureException(cause, tags)
+    } else {
+        Sentry.captureMessage("Player Error: ${error.message}, code: ${error.errorCode}, code name: ${error.errorCodeName}", tags)
+    }
+}
+
+// Set by restartIosApp; while it holds a value the UI is down and the app is being rebuilt.
+private var pendingRestart by mutableStateOf<(() -> Unit)?>(null)
+private var appGeneration by mutableIntStateOf(0)
+
+/**
+ * Android relaunches the app after a backup restore or applying synced settings; iOS cannot relaunch a
+ * process, so the app is rebuilt inside it: the UI is taken down first so nothing reads Koin while it is
+ * replaced, then the player stops, the preferences files are released, [beforeStart] swaps files, and
+ * Koin and the UI start again.
+ */
+fun restartIosApp(beforeStart: () -> Unit = {}) {
+    if (pendingRestart == null) pendingRestart = beforeStart
+}
+
+private suspend fun rebuildApp(beforeStart: () -> Unit) {
+    val koin = getKoin()
+    runCatching { koin.get<MediaPlayerHandler>().release() }.onFailure { Logger.e("Restart", "handler release", it) }
+    runCatching { koin.get<MediaPlayerInterface>().release() }.onFailure { Logger.e("Restart", "player release", it) }
+    closeIosDataStores()
+    stopKoin()
+    runCatching(beforeStart).onFailure { Logger.e("Restart", "before start", it) }
+    startIosKoin()
+}
+
+private class AppViewModels : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+}
+
+@OptIn(coil3.annotation.ExperimentalCoilApi::class, ExperimentalComposeUiApi::class)
+fun MainViewController(): platform.UIKit.UIViewController {
+    initializeIosApp()
+    // Liquid glass flickers on real iPhones with parallel rendering on: the render thread plays back the
+    // layer the glass samples while the main thread is re-recording it, and draws an empty frame (CMP-11201).
+    return ComposeUIViewController(configure = { parallelRendering = false }) {
+    setSingletonImageLoaderFactory { context ->
+        // Same loader as Desktop (DesktopApp.kt): 24-hour TTL with a stale-cache fallback offline,
+        // and a 512 MB disk cache, kept in Library/Caches so iOS may purge it under storage pressure.
+        lateinit var imageLoader: ImageLoader
+        imageLoader =
+            ImageLoader
+                .Builder(context)
+                .components {
+                    add(NetworkFirstInterceptor { imageLoader })
+                    add(KtorNetworkFetcherFactory(HttpClient(Darwin)))
+                }.diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
+                .diskCache(
+                    DiskCache
+                        .Builder()
+                        .directory(imageCacheDirectory().toPath())
+                        .maxSizeBytes(512L * 1024 * 1024)
+                        .build(),
+                ).crossfade(true)
+                .preferEndFirstIntrinsicSize(true)
+                .build()
+        imageLoader
+    }
+        val restart = pendingRestart
+        if (restart != null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            // Runs after the frame that removed the old UI, so its ViewModels are already cleared.
+            LaunchedEffect(restart) {
+                rebuildApp(restart)
+                appGeneration++
+                pendingRestart = null
+            }
+        } else key(appGeneration) {
+        // Each generation has its own ViewModels, cleared when the app is rebuilt.
+        val viewModels = remember { AppViewModels() }
+        DisposableEffect(viewModels) { onDispose { viewModels.viewModelStore.clear() } }
+        CompositionLocalProvider(LocalViewModelStoreOwner provides viewModels) {
+        var preferencesReady by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            // Music is unavailable in some system regions. Apply the app's supported region
+            // and language before Home launches requests, without blocking the main thread.
+            val settings = getKoin().get<DataStoreManager>()
+            // The UI speaks the language iOS picked for the app; YouTube must answer in the same
+            // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
+            // Android's MainActivity keeps the stored language in step with the UI the same way.
+            iosUiLanguageCode()?.let { code ->
+                if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
+            }
+            getKoin().get<YouTube>().locale = YouTubeLocale(
+                settings.location.first(), settings.language.first().take(2),
+            )
+            preferencesReady = true
+        }
+        if (preferencesReady) {
+            // Compose renders at the screen's maximum (120 Hz on ProMotion) and keeps that rate until a
+            // layer votes otherwise. Playback never stops animating something that only redraws (the
+            // mini player's progress, scrolling titles, the wavy ring), so the whole window was
+            // re-rendered 120 times a second for as long as music played. Every layer inherits 60 from
+            // here; a layer that moves (scrolling, screen transitions) still votes 120 for its frames.
+            Box(Modifier.fillMaxSize().preferredFrameRate(REDRAW_FRAME_RATE), propagateMinConstraints = true) { App() }
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+        }
+        }
+    }
+}
+
+/** The supported language the UI is shown in: iOS's first preferred language for the app, exact match first. */
+private fun iosUiLanguageCode(): String? {
+    val preferred = NSLocale.preferredLanguages.firstOrNull() as? String ?: return null
+    return SUPPORTED_LANGUAGE.codes.firstOrNull { it.equals(preferred, ignoreCase = true) }
+        ?: SUPPORTED_LANGUAGE.codes.firstOrNull {
+            it.substringBefore('-').equals(preferred.substringBefore('-'), ignoreCase = true)
+        }
+}
+
+private fun imageCacheDirectory(): String =
+    (NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).firstOrNull() as? String
+        ?: fileDir()) + "/image_cache"
+
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+private fun isDebugBinary(): Boolean = kotlin.native.Platform.isDebugBinary

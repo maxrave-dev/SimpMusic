@@ -107,6 +107,7 @@ import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.intent.GenericIntent
@@ -649,11 +650,15 @@ fun HomeScreen(
         }
     }
     promoBanner?.takeIf { it == promoClearFor && !promoBlocked }?.let { banner ->
-        LaunchedEffect(banner.id) { Logger.i("Promo", "On screen: ${banner.id}") }
+        LaunchedEffect(banner.id) {
+            Logger.i("Promo", "On screen: ${banner.id}")
+            Telemetry.event("promo", "id" to banner.id, "action" to "shown")
+        }
         PromoBanner(
             banner = banner,
             onOpen = {
                 Logger.i("Promo", "Opened ${banner.id}: ${banner.link}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "opened")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
                 val link = banner.link
@@ -674,6 +679,7 @@ fun HomeScreen(
             },
             onClose = {
                 Logger.i("Promo", "Closed ${banner.id}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "closed")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
             },

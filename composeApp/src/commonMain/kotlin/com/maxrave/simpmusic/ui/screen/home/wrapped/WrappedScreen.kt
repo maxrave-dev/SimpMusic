@@ -54,6 +54,7 @@ import com.kmpalette.rememberDominantColorState
 import com.kyant.backdrop.highlight.Highlight
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.saveImageToDevice
 import com.maxrave.simpmusic.expect.shareImage
@@ -239,6 +240,8 @@ private fun WrappedReel(
 
     val page = pagerState.currentPage
     val isShareCard = cards[page] == WrappedCard.SHARE
+    // Installs per card (count_unique(user.id)) form a funnel of how far into the reel people got.
+    LaunchedEffect(page) { Telemetry.event("wrapped_card", "card" to cards[page].name.lowercase()) }
 
     // How far through the current card's hold we are, 0..1. Held as a float state and read only
     // inside the segment's progress lambda, so sixty writes a second repaint three pixels of bar
@@ -649,12 +652,14 @@ private fun rememberWrappedShare(
     return remember(savePermission, fileName, chooserTitle, shareFailedMessage) {
         WrappedShareActions(
             onSave = {
+                Telemetry.event("feature", "name" to "wrapped_save")
                 onBusy(true)
                 // The save itself lives in the permission callback, which always fires exactly
                 // once, so busy is cleared on every path out of it.
                 savePermission.requestIfNeeded()
             },
             onShare = {
+                Telemetry.event("feature", "name" to "wrapped_share")
                 onBusy(true)
                 scope.launch {
                     val bytes = captureController.captureAsync().await().toPngByteArray()
