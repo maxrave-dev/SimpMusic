@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -18,10 +19,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlin.math.abs
 
@@ -83,7 +85,10 @@ internal val AppleMusicPendingWordColor = Color(0xFF8E8E8E)
  * The app's own headlineLarge is 23sp, sized for list headers rather than for this, so the size is
  * overridden here while the weight and font family still come from the theme.
  */
-internal val AppleMusicLyricFontSize = 28.sp
+internal val AppleMusicLyricFontSize: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(28)
+
 // Taken from AMLL's stylesheet (packages/core/src/styles/lyric-player.module.css) rather than
 // measured off a screenshot. Everything there is expressed in `em`, so it scales with whatever
 // font size the host picks — these are those ratios resolved against AppleMusicLyricFontSize.
@@ -93,7 +98,9 @@ internal val AppleMusicLyricFontSize = 28.sp
 //
 // Note which one is bigger: the leading INSIDE a wrapped line is tighter than the padding between
 // two lines, and that is what makes a wrapped lyric read as one thought instead of two.
-internal val AppleMusicLyricLineHeight = 34.sp
+internal val AppleMusicLyricLineHeight: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(34)
 internal val AppleMusicLyricGap = 20.dp
 
 // Sizing from .lyricSubLine { font-size: max(0.5em, 10px); line-height: 1.5em } plus the flex
@@ -103,8 +110,12 @@ internal val AppleMusicLyricGap = 20.dp
 // a pronunciation aid you glance at — whereas this row is the TRANSLATION, which the user turned
 // on specifically to read. At 0.3 it was unreadable even on the line being sung. It follows the
 // line's own colour instead: white-ish while sung, grey with the rest.
-internal val AppleMusicSubLineFontSize = 14.sp
-internal val AppleMusicSubLineHeight = 21.sp
+internal val AppleMusicSubLineFontSize: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(14)
+internal val AppleMusicSubLineHeight: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(21)
 internal val AppleMusicMainToSubGap = 12.dp
 
 // .lyricLineWrapper { border-radius: 0.25em } plus its :hover / :active background. There is no

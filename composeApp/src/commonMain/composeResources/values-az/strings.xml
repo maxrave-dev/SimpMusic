@@ -278,7 +278,6 @@
     <string name="update_playlist">YouTube Music-dən Pleylisti Yenilə</string>
     <string name="backup_create_success">Nüsxə uğurla yaradıldı</string>
     <string name="backup_create_failed">Nüsxə yaratmaq alınmadı</string>
-    <string name="main_lyrics_provider">Əsas Lirika Təminatçısı</string>
     <string name="use_ai_translation">Süni intellektlə lirika tərcüməsi</string>
     <string name="use_ai_translation_description">Lirikanın süni intellektlə tərcüməsini aktivləşdir</string>
     <string name="translation_language">Tərcümə Dili</string>

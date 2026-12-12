@@ -276,7 +276,6 @@
     <string name="update_playlist">从 YouTube Music 更新歌单</string>
     <string name="backup_create_success">备份创建成功</string>
     <string name="backup_create_failed">备份创建失败</string>
-    <string name="main_lyrics_provider">主歌词提供商</string>
     <string name="use_ai_translation">使用 AI 歌词翻译</string>
     <string name="use_ai_translation_description">启用AI歌词翻译</string>
     <string name="translation_language">翻译语言</string>

@@ -56,7 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -107,11 +106,13 @@ import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
+import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowLight
 import com.maxrave.simpmusic.ui.theme.fontFamily
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.LISTEN_TOGETHER_APP_PATH
 import com.maxrave.simpmusic.utils.VersionManager
@@ -183,6 +184,7 @@ fun App(
     // and an App recomposition meanwhile must not snap it back to what is stored.
     LaunchedEffect(liquidGlassTint) { LiquidGlassLook.tint = liquidGlassTint }
     val systemFont by viewModel.getSystemFont().collectAsStateWithLifecycle(false)
+    val textSize by viewModel.getTextSize().collectAsStateWithLifecycle(TextSize.DEFAULT)
     // Analytics only makes sense with local tracking on, so its tab follows that setting.
     val isLocalTrackingEnabled by viewModel.getLocalTrackingEnabled().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val showAnalyticsTab = isLocalTrackingEnabled == TRUE
@@ -564,6 +566,7 @@ fun App(
         liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
         titleMarquee = titleMarquee,
         systemFont = systemFont,
+        textSize = textSize,
     ) {
         if (!isOfficialBuild) {
             UnofficialBuildScreen()
@@ -1078,7 +1081,7 @@ fun App(
                                             textLink =
                                                 TextLinkStyles(
                                                     SpanStyle(
-                                                        fontSize = 11.sp,
+                                                        fontSize = scaledSp(11),
                                                         fontWeight = FontWeight.Normal,
                                                         fontFamily = fontFamily(),
                                                         textDecoration = TextDecoration.Underline,

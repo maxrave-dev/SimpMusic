@@ -110,6 +110,7 @@ import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherSettingsDestination
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.ROOM_CODE_LENGTH
 import com.maxrave.simpmusic.utils.RoomFormProblem
@@ -589,7 +590,7 @@ private fun TitleBlock(inRoom: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = stringResource(Res.string.listen_together),
-            style = typo().titleLarge.copy(fontSize = 32.sp, lineHeight = 36.sp),
+            style = typo().titleLarge.copy(fontSize = scaledSp(32), lineHeight = scaledSp(36)),
             color = MaterialTheme.colorScheme.onBackground,
         )
         if (!inRoom) {

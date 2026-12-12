@@ -9,6 +9,8 @@ import com.maxrave.simpmusic.viewModel.ArtistViewModel
 import com.maxrave.simpmusic.viewModel.BrowseViewModel
 import com.maxrave.simpmusic.viewModel.BrowserLoginViewModel
 import com.maxrave.simpmusic.viewModel.CommentsViewModel
+import com.maxrave.simpmusic.viewModel.FindLyricsViewModel
+import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
 import com.maxrave.simpmusic.viewModel.RadioBuilderViewModel
 import com.maxrave.simpmusic.viewModel.SoundCloudPlayerViewModel
 import com.maxrave.simpmusic.viewModel.HomeViewModel
@@ -77,6 +79,8 @@ val viewModelModule =
         viewModel { LibrarySyncPhoneViewModel(get()) }
         viewModel { BrowserLoginViewModel(get()) }
         viewModel { CommentsViewModel(get(), get()) }
+        viewModel { LyricsSourcesViewModel(get()) }
+        viewModel { FindLyricsViewModel(get(), get()) }
         viewModel { SoundCloudPlayerViewModel(get()) }
         viewModel {
             NowPlayingBottomSheetViewModel(

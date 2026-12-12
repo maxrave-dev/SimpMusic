@@ -31,13 +31,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.highlight.Highlight
 import com.materialkolor.hct.Hct
 import com.materialkolor.ktx.toColor
 import com.materialkolor.ktx.toHct
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
+import com.maxrave.simpmusic.ui.theme.scaledSp
 
 @Composable
 fun Chip(
@@ -242,7 +242,7 @@ private fun ChipBody(
                 Text(
                     text,
                     maxLines = 1,
-                    style = if (compact) LocalTextStyle.current.copy(fontSize = 12.sp, lineHeight = 16.sp) else LocalTextStyle.current,
+                    style = if (compact) LocalTextStyle.current.copy(fontSize = scaledSp(12), lineHeight = scaledSp(16)) else LocalTextStyle.current,
                 )
             },
             border =

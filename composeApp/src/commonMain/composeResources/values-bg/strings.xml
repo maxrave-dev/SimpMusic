@@ -278,7 +278,6 @@
     <string name="update_playlist">Обновяване на плейлист от YouTube Music</string>
     <string name="backup_create_success">Създаването на резервно копие е успешно</string>
     <string name="backup_create_failed">Създаването на резервно копие е неуспешно</string>
-    <string name="main_lyrics_provider">Основен доставчик на текстове</string>
     <string name="use_ai_translation">Използвай AI (изкуствен интелект) лирически преводач</string>
     <string name="use_ai_translation_description">Включи превеждане на лирики с AI (изкуствен интелект)</string>
     <string name="translation_language">Език на превода</string>

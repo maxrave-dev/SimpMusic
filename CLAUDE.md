@@ -108,7 +108,7 @@ Service modules:
 - **spotify/**: Spotify Web API integration (Canvas, Lyrics)
 - **aiService/**: AI features (OpenAI, Gemini integration)
 - **autoEqService/**: AutoEq headphone correction profiles (index + fixed-band curves)
-- **lyricsService/**: Lyrics fetching (LRCLIB, SimpMusic Lyrics, BetterLyrics)
+- **lyricsService/**: Lyrics fetching (SimpMusic Lyrics, LRCLIB, BetterLyrics, lrc.red, KuGou, NetEase) and romanization
 - **listenTogether/**: shared listening rooms, wire-compatible with Metrolist (`MetrolistGroup/metroproto`)
 - **loginSync/**: the QR-paired transport that moves sign-ins from the Android app to the Desktop app (Ktor client on the phone, one-shot Ktor CIO server on the Desktop, AES-256-GCM). Android + JVM targets only; carries opaque bytes — the data layer decides what they mean. Also carries library sync's long-lived paired channel (`PairedSyncWire`/`PairedSyncClient`/`PairedSyncServer`, fixed port 48517)
 - **listenbrainz/**: ListenBrainz scrobbling (package `org.simpmusic.listenbrainz`), in every build: the user pastes their own token, so the app ships no secret. `validateToken`, `submitPlayingNow`, `submitListen`
@@ -279,9 +279,9 @@ Before implementing code, researching code, or answering technical questions, th
 
 ### 6. Add New Lyrics Provider
 **Location**: `core/service/lyricsService/`
-- Implement lyrics fetcher interface
-- Add fallback logic
-- Handle synced/unsynced lyrics
+- Add the requests to `SimpMusicLyrics.kt`, the matching to `LyricsSourceSearch.kt` (it has to pass `trackMatchScore` and the 3 s length rule), and a `find…Lyrics` function to `SimpMusicLyricsClient.kt`
+- Add the entry to `LyricsSource` (domain) and the matching one to `LyricsProvider` (SharedViewModel): the order list, the sources sheet and Find other lyrics all follow from it. Never rename an `id`, it is what settings store
+- Word-timed text goes through `TimedPiece`/`toRichSyncWords()`, which joins the syllables of one word
 
 ### 7. AI Features
 **Location**: `core/service/aiService/`
@@ -1310,6 +1310,15 @@ if (getPlatform() == Platform.Android) {
 
 - **Liquid glass look slider (2026-12-10)**: Settings › User interface, under the Liquid glass switch and shown only while glass is on, a Clear ↔ Tinted slider after iOS 27's Appearance › Liquid Glass (Apple's support page: right adds tint, left makes the glass clearer; the middle is the default). Like Apple's, it is not a blur-only slider: `LiquidGlassLook` (`LiquidGlassContainer.kt`) turns one value 0..1 into a blur factor (×0.25 at Clear, ×1 in the middle, ×4 at Tinted) and a scrim (a third at Clear, unchanged in the middle; at Tinted, white 0.85 in the light theme, and in the dark theme the black veil fades out for a mid grey `#666666` at 0.3). The Tinted ends were matched against iOS 27's own screenshots of one screen at each end (anderegg.ca 2026-09-20 for dark, 9to5Mac 2026-06-15 for light): iOS's dark Tinted glass is a milky grey as bright as what is behind it and still shows about two thirds of its contrast, and its light Tinted tab bar is nearly solid white. A black 0.85 in the dark theme, tried first, turned the glass into a dark slab, and the first cut's +0.35 black did nothing visible over a near-black page. The Clear end matches iOS's, which keeps nearly no blur and only the refraction at the edges; `lens` is not touched by the slider. The veil is painted by `drawGlassVeil`, called from `drawInteractiveGlass` and from the tab bars' selected pill (Android and iOS), which draws its own glass and also multiplies its blur by the factor; a glass surface added outside `drawInteractiveGlass` must call both. The middle reproduces the look every surface had before, so nobody sees a change until they drag, and the slider snaps to it within ±0.04. Every other glass surface draws through `drawInteractiveGlass` (both platforms' tab bars, chips, sheets, the Desktop capsule and mini player window), so the value is a global snapshot state read while drawing, not a parameter: dragging redraws without recomposing. Stored as the generic DataStore string `liquid_glass_tint`; App writes the stored value into `LiquidGlassLook` keyed on the value alone, and the slider writes it live while dragged and stores it on release. Reported as `liquid_glass_tint` (tenths) in `settings_ui`.
 
+- **Lyrics sources in the user's order, a picked copy per song, text size (2026-12-13, #2957, #2691, #607, #2798)**: batch 1 of the catch-up plan.
+  - **The chain is one loop over a list.** `LyricsSource`/`LyricsSourceOrder` (domain) hold the eight sources and how the list is stored (`lyrics_sources` = `simpmusic:1,lrclib:0,…`). Someone who never touched it gets their old `lyrics_provider` on top, the rest below and YouTube off. Spotify's row is the existing `spotify_lyrics` switch, not a second one, and `lyrics_provider` is still written for a paired device on an older version. `SharedViewModel.getLyrics` asks from the top (12 s per source, no further source after 25 s), then falls back to the saved copy. One fetch at a time (`lyricsJob`); the translation runs on its own job, so a skipped song still gets it saved.
+  - **"Prefer word by word"** (`lyrics_prefer_word_sync`, off) shows the first result at once and swaps it when a source further down has word times. Only the final copy is contributed to SimpMusic Lyrics and translated.
+  - **Find other lyrics** (song ⋯ menu, under Lyrics sources) asks every source that is on for copies (`LyricsCanvasRepository.searchLyrics`, one answer per source as it comes). The copy used is saved in the `lyrics` row with `pickedFrom`/`pickedId` (database v30) and then shown without asking any source, until Back to automatic lyrics, another pick, Delete lyrics, or the history sweep takes the song. `insertLyrics` never overwrites a picked row; only `insertPickedLyrics` does, and it drops the saved translation, which was made for other lyrics. Not carried by library sync.
+  - **The three new sources are unofficial.** KuGou: only `msearch.kugou.com` serves a valid certificate for the song search; lyrics are looked up by the song's hash, come as KRC (Base64, `krc1`, a 16-byte mask, zlib) and can be another recording's, so the file's own `[ti:]` is checked too. NetEase: form POST to `api/cloudsearch/pc`, `yrc` for word times. lrc.red: TTML. KuGou and NetEase open with credits as if they were sung; `withoutCredits()` drops them. Measured on 72 songs: LRCLIB and BetterLyrics alone had lyrics for 67 and word times for 50, all five 69 and 58.
+  - TTML spans with nothing between them are the syllables of one word and are joined, for BetterLyrics as well: the reader puts a gap after every piece, so "beau ti ful" showed as three words.
+  - **Romanization for Bengali, Gujarati, Tamil, Telugu, Kannada, Malayalam, Greek and Georgian**, tables only. Thai and Arabic were left out: a table misreads them.
+  - **Text size** (Settings › Interface: Small 90%, Default, Large 110%, `text_size`) is `LocalTextScale`, applied by `typo()`. A size written without `typo()` goes through `scaledSp(n)`, not `n.sp`; `.sp` stays only where the size must not move: pictures the user shares (lyrics card, taste card, receipt, all of Wrapped), the room code, generated covers and the calendar's axis labels.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:
@@ -1334,6 +1343,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-12-12
+**Last updated**: 2026-12-13
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors

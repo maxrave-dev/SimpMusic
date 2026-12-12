@@ -276,7 +276,6 @@
     <string name="update_playlist">อัปเดตเพลย์ลิสต์จาก YouTube Music</string>
     <string name="backup_create_success">การสำรองข้อมูลสำเร็จ</string>
     <string name="backup_create_failed">การสร้างข้อมูลสำรองล้มเหลว</string>
-    <string name="main_lyrics_provider">ผู้ให้บริการเนื้อเพลงหลัก</string>
     <string name="use_ai_translation">ใช้งานการแปลเนื้อเพลงโดยใช้ AI</string>
     <string name="use_ai_translation_description">เปิดใช้งานฟีเจอร์แปลเนื้อเพลงด้วย AI</string>
     <string name="translation_language">แปลภาษา</string>

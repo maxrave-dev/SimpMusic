@@ -85,7 +85,9 @@ import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopAlbumsCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopArtistsCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopTracksCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTypeCard
+import com.maxrave.simpmusic.ui.theme.LocalTextScale
 import com.maxrave.simpmusic.ui.theme.seed
+import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.WrappedCard
 import com.maxrave.simpmusic.viewModel.WrappedUiState
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
@@ -206,19 +208,23 @@ private fun WrappedTheme(
         animationSpec = tween(durationMillis = 800),
         label = "wrappedSeed",
     )
-    MaterialExpressiveTheme(
-        colorScheme =
-            rememberDynamicColorScheme(
-                seedColor = animatedSeed,
-                isDark = true,
-                isAmoled = false,
-                style = PaletteStyle.Vibrant,
-            ),
-        // Typography is deliberately not passed: MaterialExpressiveTheme inherits the ambient one,
-        // which is the ForceDarkContent typography the nav graph wraps this destination in. That is
-        // what makes titles land white over muted body copy without a card asking for a colour.
-        content = content,
-    )
+    // Its cards are shared as pictures, so the reel ignores the Text size setting.
+    CompositionLocalProvider(LocalTextScale provides 1f) {
+        MaterialExpressiveTheme(
+            colorScheme =
+                rememberDynamicColorScheme(
+                    seedColor = animatedSeed,
+                    isDark = true,
+                    isAmoled = false,
+                    style = PaletteStyle.Vibrant,
+                ),
+            // The ambient typography — the ForceDarkContent one the nav graph wraps this destination in —
+            // at the default size. That is what makes titles land white over muted body copy without a
+            // card asking for a colour.
+            typography = typo(),
+            content = content,
+        )
+    }
 }
 
 /**

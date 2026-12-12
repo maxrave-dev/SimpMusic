@@ -278,7 +278,6 @@
     <string name="update_playlist">Afspeellijst bijwerken vanuit YouTube Music</string>
     <string name="backup_create_success">Back-up gemaakt</string>
     <string name="backup_create_failed">Back-up maken mislukt</string>
-    <string name="main_lyrics_provider">Hoofdbron voor songteksten</string>
     <string name="use_ai_translation">AI-vertaling van songteksten gebruiken</string>
     <string name="use_ai_translation_description">Songteksten vertalen met AI</string>
     <string name="translation_language">Vertaaltaal</string>

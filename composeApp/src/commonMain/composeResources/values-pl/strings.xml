@@ -282,7 +282,6 @@
     <string name="update_playlist">Aktualizuj playlistę z YouTube Music</string>
     <string name="backup_create_success">Kopia zapasowa utworzona pomyślnie</string>
     <string name="backup_create_failed">Tworzenie kopii zapasowej nie powiodło się</string>
-    <string name="main_lyrics_provider">Główny dostawca tekstów</string>
     <string name="use_ai_translation">Użyj tłumaczenia tekstu AI</string>
     <string name="use_ai_translation_description">Włącz tłumaczenie tekstów za pomocą AI</string>
     <string name="translation_language">Język tłumaczenia</string>

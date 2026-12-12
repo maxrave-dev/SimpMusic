@@ -280,7 +280,16 @@
     <string name="update_playlist">Update playlist from YouTube Music</string>
     <string name="backup_create_success">Backup create success</string>
     <string name="backup_create_failed">Backup create failed</string>
-    <string name="main_lyrics_provider">Main Lyrics Provider</string>
+    <string name="lyrics_sources">Lyrics sources</string>
+    <string name="lyrics_sources_off">All sources are off</string>
+    <string name="log_in_to_spotify_first">Log in to Spotify first</string>
+    <string name="prefer_word_by_word">Prefer word by word</string>
+    <string name="prefer_word_by_word_description">Keep looking down the list when a source only has line-synced lyrics</string>
+    <string name="find_other_lyrics">Find other lyrics</string>
+    <string name="use_these_lyrics">Use these lyrics</string>
+    <string name="back_to_automatic_lyrics">Back to automatic lyrics</string>
+    <string name="find_lyrics_nothing">No lyrics found. Try changing the title or the artist.</string>
+    <string name="find_lyrics_no_answer">No answer from %1$s</string>
     <string name="use_ai_translation">Use AI Lyric Translation</string>
     <string name="use_ai_translation_description">Enable lyrics translation using AI</string>
     <string name="translation_language">Translation Language</string>
@@ -484,6 +493,14 @@
     <string name="romanization_belarusian" translatable="false">Belarusian</string>
     <string name="romanization_kyrgyz" translatable="false">Kyrgyz</string>
     <string name="romanization_macedonian" translatable="false">Macedonian</string>
+    <string name="romanization_bengali" translatable="false">Bengali</string>
+    <string name="romanization_gujarati" translatable="false">Gujarati</string>
+    <string name="romanization_tamil" translatable="false">Tamil</string>
+    <string name="romanization_telugu" translatable="false">Telugu</string>
+    <string name="romanization_kannada" translatable="false">Kannada</string>
+    <string name="romanization_malayalam" translatable="false">Malayalam</string>
+    <string name="romanization_greek" translatable="false">Greek</string>
+    <string name="romanization_georgian" translatable="false">Georgian</string>
     <string name="romanization_japanese_dict_downloading">Downloading the Japanese dictionary…</string>
     <string name="romanization_japanese_dict_ready">Japanese dictionary downloaded</string>
     <string name="romanization_japanese_dict_failed">Couldn't download the Japanese dictionary. Check your connection and select Japanese again to retry.</string>
@@ -538,6 +555,10 @@
     <string name="lrclib" translatable="false">LRCLIB</string>
     <string name="better_lyrics" translatable="false">BetterLyrics</string>
     <string name="lyrics_provider_lrc">Lyrics provided by LRCLIB</string>
+    <string name="lrc_red" translatable="false">lrc.red</string>
+    <string name="kugou" translatable="false">KuGou</string>
+    <string name="netease" translatable="false">NetEase</string>
+    <string name="lyrics_provided_by">Lyrics provided by %1$s</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
     <string name="continue_playing">Continue Playing</string>
@@ -673,6 +694,10 @@
     <string name="scroll_long_text_description">Titles and names too long for their row scroll across it. Turn off to keep them still</string>
     <string name="use_system_font">Use system font</string>
     <string name="use_system_font_description">Show text in your device's font instead of Poppins</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_small">Small</string>
+    <string name="text_size_default">Default</string>
+    <string name="text_size_large">Large</string>
     <string name="your_library">Your library</string>
     <string name="play_explicit_content">Play explicit content</string>
     <string name="play_explicit_content_description">Enable to play explicit content</string>

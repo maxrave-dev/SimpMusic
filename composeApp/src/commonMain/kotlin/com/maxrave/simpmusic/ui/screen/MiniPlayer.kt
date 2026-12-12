@@ -98,7 +98,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.navigation.NavController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -138,6 +137,7 @@ import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -503,7 +503,7 @@ fun MiniPlayer(
                                             }
                                             Text(
                                                 text = (songEntity?.artistName?.connectArtists() ?: ""),
-                                                style = if (isFlat) typo().bodySmall.copy(fontSize = 10.sp) else typo().bodySmall,
+                                                style = if (isFlat) typo().bodySmall.copy(fontSize = scaledSp(10)) else typo().bodySmall,
                                                 maxLines = 1,
                                                 color = if (isFlat) MaterialTheme.colorScheme.onSurfaceVariant else textColor,
                                                 modifier =
@@ -737,7 +737,7 @@ fun MiniPlayer(
                     // centred all along, the DIGITS were not. This centres and hugs the glyphs.
                     val scrubberDigits =
                         typo().bodySmall.copy(
-                            lineHeight = 11.sp,
+                            lineHeight = scaledSp(11),
                             lineHeightStyle =
                                 LineHeightStyle(
                                     alignment = LineHeightStyle.Alignment.Center,
@@ -824,7 +824,7 @@ fun MiniPlayer(
                                 text = (songEntity?.title ?: "").toString(),
                                 // labelSmall is 14sp — oversized against a 40dp artwork; keep its
                                 // weight, drop the size a notch.
-                                style = typo().labelSmall.copy(fontSize = 12.sp),
+                                style = typo().labelSmall.copy(fontSize = scaledSp(12)),
                                 color = textColor,
                                 maxLines = 1,
                                 modifier =

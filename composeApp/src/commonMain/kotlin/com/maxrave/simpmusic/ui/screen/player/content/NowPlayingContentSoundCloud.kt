@@ -82,7 +82,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -140,6 +139,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMu
 import com.maxrave.simpmusic.ui.screen.player.content.soundcloud.SoundCloudWaveform
 import com.maxrave.simpmusic.ui.screen.player.content.soundcloud.rememberSteadyPlayhead
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SoundCloudPlayerViewModel
@@ -451,14 +451,14 @@ private fun NowPlayingSoundCloudLayout(
                 Column(horizontalAlignment = Alignment.Start) {
                     SoundCloudLabel(
                         text = state.screenData.nowPlayingTitle,
-                        textStyle = typo().titleMedium.copy(fontSize = 16.sp),
+                        textStyle = typo().titleMedium.copy(fontSize = scaledSp(16)),
                         color = colors.onSurface,
                         maxLines = TITLE_MAX_LINES,
                         stripAlpha = stripAlpha,
                     )
                     SoundCloudLabel(
                         text = state.screenData.artistName,
-                        textStyle = typo().bodyMedium.copy(fontSize = 14.sp),
+                        textStyle = typo().bodyMedium.copy(fontSize = scaledSp(14)),
                         color = colors.onSurfaceVariant,
                         maxLines = ARTIST_MAX_LINES,
                         stripAlpha = stripAlpha,
@@ -612,7 +612,7 @@ private fun NowPlayingSoundCloudLayout(
             ) {
                 Text(
                     text = formatDuration(scrubMs) + "   |   " + formatDuration(durationMs),
-                    style = typo().titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Normal),
+                    style = typo().titleLarge.copy(fontSize = scaledSp(24), fontWeight = FontWeight.Normal),
                     color = colors.onSurface,
                 )
             }
@@ -781,7 +781,7 @@ private fun SoundCloudPlaybackStatus(state: NowPlayingContentState) = LeftToRigh
                         modifier = Modifier.size(13.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = quality, style = typo().labelSmall.copy(fontSize = 13.sp), color = colors.onSurfaceVariant, maxLines = 1)
+                    Text(text = quality, style = typo().labelSmall.copy(fontSize = scaledSp(13)), color = colors.onSurfaceVariant, maxLines = 1)
                 }
             }
         }
@@ -999,7 +999,7 @@ private fun PlayCountChip(
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = stringResource(Res.string.soundcloud_play_count_info, count),
-            style = typo().bodyMedium.copy(fontSize = 12.sp),
+            style = typo().bodyMedium.copy(fontSize = scaledSp(12)),
             color = colors.onSurface,
             maxLines = 1,
         )
@@ -1103,7 +1103,7 @@ private fun CommentBox(
         QUICK_REACTIONS.forEach { emoji ->
             Text(
                 text = emoji,
-                style = typo().bodyMedium.copy(fontSize = 18.sp),
+                style = typo().bodyMedium.copy(fontSize = scaledSp(18)),
                 modifier =
                     Modifier
                         .clip(CircleShape)
@@ -1143,7 +1143,7 @@ private fun TimedCommentBubble(comment: TimedComment) {
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = comment.text,
-            style = typo().bodyMedium.copy(fontSize = 13.sp),
+            style = typo().bodyMedium.copy(fontSize = scaledSp(13)),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

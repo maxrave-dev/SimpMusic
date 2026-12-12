@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.saveImageToDevice
 import com.maxrave.simpmusic.expect.shareImage
@@ -59,6 +58,7 @@ import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.appleMusicVerticalFadeEdges
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import kotlinx.coroutines.launch
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
@@ -273,9 +273,9 @@ internal fun ShareLyricsSheetHeader(
             modifier = Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = title, color = content, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(text = title, color = content, fontSize = scaledSp(15), fontWeight = FontWeight.Medium)
             if (subtitle != null) {
-                Text(text = subtitle, color = content.copy(alpha = 0.62f), fontSize = 12.sp)
+                Text(text = subtitle, color = content.copy(alpha = 0.62f), fontSize = scaledSp(12))
             }
         }
         // Balances the chevron so the title sits on the true centre.
@@ -366,8 +366,8 @@ private fun ShareLyricsLineRow(
             // A filled row prints in the artwork's hue pushed away from the fill, so the pair
             // contrasts by construction however light or dark the artwork turned out.
             color = if (selected) onFilled else content.copy(alpha = 0.5f),
-            fontSize = 18.sp,
-            lineHeight = 25.sp,
+            fontSize = scaledSp(18),
+            lineHeight = scaledSp(25),
             fontWeight = FontWeight.Medium,
         )
     }
@@ -487,7 +487,7 @@ internal fun ShareLyricsPill(
         Text(
             text = text,
             color = if (enabled) label else label.copy(alpha = 0.5f),
-            fontSize = 15.sp,
+            fontSize = scaledSp(15),
             fontWeight = FontWeight.Medium,
         )
     }
@@ -522,7 +522,7 @@ internal fun ShareLyricsPalette(
         Text(
             text = stringResource(Res.string.share_lyrics_background),
             color = content.copy(alpha = 0.6f),
-            fontSize = 12.sp,
+            fontSize = scaledSp(12),
         )
         Spacer(modifier = Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

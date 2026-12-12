@@ -276,7 +276,6 @@
     <string name="update_playlist">YouTube Music에서 재생목록 업데이트</string>
     <string name="backup_create_success">백업 생성 성공</string>
     <string name="backup_create_failed">백업 생성 실패</string>
-    <string name="main_lyrics_provider">주 가사 제공자</string>
     <string name="use_ai_translation">AI 가사 번역 사용</string>
     <string name="use_ai_translation_description">AI를 사용하여 가사 번역</string>
     <string name="translation_language">번역 언어</string>

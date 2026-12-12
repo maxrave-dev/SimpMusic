@@ -276,7 +276,6 @@
     <string name="update_playlist">YouTubeミュージックから再生リストを更新</string>
     <string name="backup_create_success">バックアップの作成に成功しました</string>
     <string name="backup_create_failed">バックアップの作成に失敗しました</string>
-    <string name="main_lyrics_provider">メインにする歌詞の提供元</string>
     <string name="use_ai_translation">AIによる歌詞翻訳を使用</string>
     <string name="use_ai_translation_description">AIを使用した歌詞の翻訳を有効にします</string>
     <string name="translation_language">翻訳言語</string>

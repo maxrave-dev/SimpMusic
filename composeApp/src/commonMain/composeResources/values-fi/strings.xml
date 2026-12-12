@@ -278,7 +278,6 @@
     <string name="update_playlist">Päivitä soittolista YouTube Musicista</string>
     <string name="backup_create_success">Varmuuskopioinnin luonti onnistui</string>
     <string name="backup_create_failed">Varmuuskopioinnin luonti epäonnistui</string>
-    <string name="main_lyrics_provider">Ensisijainen sanoituspalvelu</string>
     <string name="use_ai_translation">Käännä sanoitukset tekoälyllä</string>
     <string name="use_ai_translation_description">Ota käyttöön sanoitusten käännös tekoälyllä</string>
     <string name="translation_language">Käännöksen kieli</string>

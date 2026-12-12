@@ -33,6 +33,9 @@ import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
+import com.maxrave.simpmusic.ui.theme.TEXT_SIZE_KEY
+import com.maxrave.simpmusic.ui.theme.TextSize
+import com.maxrave.simpmusic.ui.theme.toTextSize
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -148,8 +151,6 @@ class SettingsViewModel(
     val sponsorBlockCategories: StateFlow<ArrayList<String>?> = _sponsorBlockCategories
     private var _sendBackToGoogle: MutableStateFlow<String?> = MutableStateFlow(null)
     val sendBackToGoogle: StateFlow<String?> = _sendBackToGoogle
-    private var _mainLyricsProvider: MutableStateFlow<String?> = MutableStateFlow(null)
-    val mainLyricsProvider: StateFlow<String?> = _mainLyricsProvider
 
     private var _translationLanguage: MutableStateFlow<String?> = MutableStateFlow(null)
     val translationLanguage: StateFlow<String?> = _translationLanguage
@@ -245,6 +246,9 @@ class SettingsViewModel(
 
     private val _systemFont = MutableStateFlow(false)
     val systemFont: StateFlow<Boolean> = _systemFont
+
+    private val _textSize = MutableStateFlow(TextSize.DEFAULT)
+    val textSize: StateFlow<TextSize> = _textSize
 
     private val _animatedLyricsBackground = MutableStateFlow(false)
     val animatedLyricsBackground: StateFlow<Boolean> = _animatedLyricsBackground
@@ -359,7 +363,6 @@ class SettingsViewModel(
         getSponsorBlockCategories()
         getTranslationLanguage()
         getYoutubeSubtitleLanguage()
-        getLyricsProvider()
         getLyricsOffsetMs()
         getUseTranslation()
         getPlayVideoInsteadOfAudio()
@@ -404,6 +407,9 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             dataStoreManager.getString(SYSTEM_FONT_KEY).collect { _systemFont.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(TEXT_SIZE_KEY).collect { _textSize.value = it.toTextSize() }
         }
         viewModelScope.launch {
             dataStoreManager.getString(ANIMATED_LYRICS_BACKGROUND_KEY).collect { _animatedLyricsBackground.value = it == DataStoreManager.TRUE }
@@ -828,6 +834,12 @@ class SettingsViewModel(
     fun setSystemFont(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(SYSTEM_FONT_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setTextSize(size: TextSize) {
+        viewModelScope.launch {
+            dataStoreManager.putString(TEXT_SIZE_KEY, size.name)
         }
     }
 
@@ -1290,21 +1302,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setEnableTranslateLyric(useTranslation)
             getUseTranslation()
-        }
-    }
-
-    fun getLyricsProvider() {
-        viewModelScope.launch {
-            dataStoreManager.lyricsProvider.collect { mainLyricsProvider ->
-                _mainLyricsProvider.emit(mainLyricsProvider)
-            }
-        }
-    }
-
-    fun setLyricsProvider(provider: String) {
-        viewModelScope.launch {
-            dataStoreManager.setLyricsProvider(provider)
-            getLyricsProvider()
         }
     }
 

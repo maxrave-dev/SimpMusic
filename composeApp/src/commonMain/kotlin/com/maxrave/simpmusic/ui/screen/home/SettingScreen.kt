@@ -142,6 +142,7 @@ import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.LocalSettingSearch
+import com.maxrave.simpmusic.ui.component.LyricsSourcesSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SearchTextField
 import com.maxrave.simpmusic.ui.component.SettingGroup
@@ -150,6 +151,9 @@ import com.maxrave.simpmusic.ui.component.settingGroupBackground
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
+import com.maxrave.simpmusic.ui.component.summary
+import com.maxrave.simpmusic.ui.theme.TextSize
+import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
 import kotlin.math.abs
 import com.maxrave.simpmusic.ui.component.settingShown
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
@@ -228,6 +232,7 @@ import simpmusic.composeapp.generated.resources.listenbrainz_token_message
 import simpmusic.composeapp.generated.resources.listenbrainz_user_token
 import simpmusic.composeapp.generated.resources.log_in_to_listenbrainz
 import simpmusic.composeapp.generated.resources.log_out_from_listenbrainz
+import simpmusic.composeapp.generated.resources.lyrics_sources
 import simpmusic.composeapp.generated.resources.not_set
 import simpmusic.composeapp.generated.resources.about_us
 import simpmusic.composeapp.generated.resources.add_an_account
@@ -235,6 +240,14 @@ import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.back_to_list
 import simpmusic.composeapp.generated.resources.other_ai_model
+import simpmusic.composeapp.generated.resources.romanization_bengali
+import simpmusic.composeapp.generated.resources.romanization_georgian
+import simpmusic.composeapp.generated.resources.romanization_greek
+import simpmusic.composeapp.generated.resources.romanization_gujarati
+import simpmusic.composeapp.generated.resources.romanization_kannada
+import simpmusic.composeapp.generated.resources.romanization_malayalam
+import simpmusic.composeapp.generated.resources.romanization_tamil
+import simpmusic.composeapp.generated.resources.romanization_telugu
 import simpmusic.composeapp.generated.resources.search_ai_models
 import simpmusic.composeapp.generated.resources.search_settings
 import simpmusic.composeapp.generated.resources.ai_model_list_unavailable
@@ -262,6 +275,10 @@ import simpmusic.composeapp.generated.resources.auto_backup
 import simpmusic.composeapp.generated.resources.auto_backup_description
 import simpmusic.composeapp.generated.resources.auto_check_for_update
 import simpmusic.composeapp.generated.resources.auto_check_for_update_description
+import simpmusic.composeapp.generated.resources.text_size
+import simpmusic.composeapp.generated.resources.text_size_default
+import simpmusic.composeapp.generated.resources.text_size_large
+import simpmusic.composeapp.generated.resources.text_size_small
 import simpmusic.composeapp.generated.resources.usage_statistics
 import simpmusic.composeapp.generated.resources.usage_statistics_description
 import com.maxrave.domain.utils.Telemetry
@@ -272,7 +289,6 @@ import simpmusic.composeapp.generated.resources.backup_downloaded
 import simpmusic.composeapp.generated.resources.backup_downloaded_description
 import simpmusic.composeapp.generated.resources.backup_frequency
 import simpmusic.composeapp.generated.resources.balance_media_loudness
-import simpmusic.composeapp.generated.resources.better_lyrics
 import simpmusic.composeapp.generated.resources.blog_notification_description
 import simpmusic.composeapp.generated.resources.blog_notification_title
 import simpmusic.composeapp.generated.resources.buy_me_a_coffee
@@ -398,7 +414,6 @@ import simpmusic.composeapp.generated.resources.login_sync_android_title
 import simpmusic.composeapp.generated.resources.login_sync_desktop_description
 import simpmusic.composeapp.generated.resources.login_sync_desktop_title
 import simpmusic.composeapp.generated.resources.login_sync_section
-import simpmusic.composeapp.generated.resources.lrclib
 import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.animated_lyrics_background
 import simpmusic.composeapp.generated.resources.animated_lyrics_background_description
@@ -428,7 +443,6 @@ import simpmusic.composeapp.generated.resources.romanization_serbian
 import simpmusic.composeapp.generated.resources.romanization_ukrainian
 import simpmusic.composeapp.generated.resources.lyrics_style_apple_music
 import simpmusic.composeapp.generated.resources.lyrics_style_classic
-import simpmusic.composeapp.generated.resources.main_lyrics_provider
 import simpmusic.composeapp.generated.resources.manage_your_youtube_accounts
 import simpmusic.composeapp.generated.resources.maxrave_dev
 import simpmusic.composeapp.generated.resources.monthly
@@ -483,7 +497,6 @@ import simpmusic.composeapp.generated.resources.send_back_listening_data_to_goog
 import simpmusic.composeapp.generated.resources.set
 import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.signed_in
-import simpmusic.composeapp.generated.resources.simpmusic_lyrics
 import simpmusic.composeapp.generated.resources.skip_no_music_part
 import simpmusic.composeapp.generated.resources.skip_silent
 import simpmusic.composeapp.generated.resources.skip_sponsor_part_of_video
@@ -535,7 +548,6 @@ import simpmusic.composeapp.generated.resources.what_segments_will_be_skipped
 import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
-import simpmusic.composeapp.generated.resources.youtube_transcript
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -548,6 +560,7 @@ fun SettingScreen(
     navController: NavController,
     viewModel: SettingsViewModel = koinViewModel(),
     sharedViewModel: SharedViewModel = koinInject(),
+    lyricsSourcesViewModel: LyricsSourcesViewModel = koinViewModel(),
 ) {
     val platformContext = LocalPlatformContext.current
     val localDensity = LocalDensity.current
@@ -621,7 +634,8 @@ fun SettingScreen(
     val skipSilent by remember { viewModel.skipSilent.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val savePlaybackState by remember { viewModel.savedPlaybackState.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val killServiceOnExit by remember { viewModel.killServiceOnExit.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = true)
-    val mainLyricsProvider by viewModel.mainLyricsProvider.collectAsStateWithLifecycle()
+    val lyricsSources by lyricsSourcesViewModel.sources.collectAsStateWithLifecycle()
+    var showLyricsSources by rememberSaveable { mutableStateOf(false) }
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
@@ -676,6 +690,7 @@ fun SettingScreen(
     val liquidGlassTint by viewModel.liquidGlassTint.collectAsStateWithLifecycle()
     val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
     val useSystemFont by viewModel.systemFont.collectAsStateWithLifecycle()
+    val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
     val lyricsBackgroundPulse by viewModel.lyricsBackgroundPulse.collectAsStateWithLifecycle()
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
@@ -1064,13 +1079,21 @@ fun SettingScreen(
                                 RomanizationLanguage.BELARUSIAN to stringResource(Res.string.romanization_belarusian),
                                 RomanizationLanguage.KYRGYZ to stringResource(Res.string.romanization_kyrgyz),
                                 RomanizationLanguage.MACEDONIAN to stringResource(Res.string.romanization_macedonian),
+                                RomanizationLanguage.BENGALI to stringResource(Res.string.romanization_bengali),
+                                RomanizationLanguage.GUJARATI to stringResource(Res.string.romanization_gujarati),
+                                RomanizationLanguage.TAMIL to stringResource(Res.string.romanization_tamil),
+                                RomanizationLanguage.TELUGU to stringResource(Res.string.romanization_telugu),
+                                RomanizationLanguage.KANNADA to stringResource(Res.string.romanization_kannada),
+                                RomanizationLanguage.MALAYALAM to stringResource(Res.string.romanization_malayalam),
+                                RomanizationLanguage.GREEK to stringResource(Res.string.romanization_greek),
+                                RomanizationLanguage.GEORGIAN to stringResource(Res.string.romanization_georgian),
                             )
                         val romanizationSelected = RomanizationLanguage.parse(romanizationStored)
                         SettingItem(
                             title = stringResource(Res.string.lyrics_romanization),
                             // Two different jobs for one line. Off, the row has to explain what the
                             // feature IS — nobody guesses "romanization" from the title alone. On, the only
-                            // question worth answering at a glance is which of the twelve are picked, and
+                            // question worth answering at a glance is which of them are picked, and
                             // the explanation has served its purpose.
                             subtitle =
                                 if (romanizationSelected.isEmpty()) {
@@ -1197,6 +1220,34 @@ fun SettingScreen(
                             subtitle = stringResource(Res.string.use_system_font_description),
                             smallSubtitle = true,
                             switch = (useSystemFont to { viewModel.setSystemFont(it) }),
+                        )
+                        val textSizeLabels =
+                            listOf(
+                                TextSize.SMALL to stringResource(Res.string.text_size_small),
+                                TextSize.DEFAULT to stringResource(Res.string.text_size_default),
+                                TextSize.LARGE to stringResource(Res.string.text_size_large),
+                            )
+                        SettingItem(
+                            title = stringResource(Res.string.text_size),
+                            subtitle = textSizeLabels.first { it.first == textSize }.second,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.text_size) },
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = textSizeLabels.map { (size, label) -> (size == textSize) to label },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                textSizeLabels
+                                                    .firstOrNull { it.second == state.selectOne?.getSelected() }
+                                                    ?.let { (size, _) -> viewModel.setTextSize(size) }
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
                         )
                     }
                 }
@@ -1979,48 +2030,9 @@ fun SettingScreen(
             item(key = "lyrics") {
                 SettingGroup(title = stringResource(Res.string.lyrics)) {
                     SettingItem(
-                        title = stringResource(Res.string.main_lyrics_provider),
-                        subtitle =
-                            when (mainLyricsProvider) {
-                                DataStoreManager.SIMPMUSIC -> stringResource(Res.string.simpmusic_lyrics)
-                                DataStoreManager.YOUTUBE -> stringResource(Res.string.youtube_transcript)
-                                DataStoreManager.LRCLIB -> stringResource(Res.string.lrclib)
-                                DataStoreManager.BETTER_LYRICS -> stringResource(Res.string.better_lyrics)
-                                else -> stringResource(Res.string.unknown)
-                            },
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.main_lyrics_provider) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                listOf(
-                                                    (mainLyricsProvider == DataStoreManager.SIMPMUSIC) to
-                                                        runBlocking { getString(Res.string.simpmusic_lyrics) },
-                                                    (mainLyricsProvider == DataStoreManager.YOUTUBE) to
-                                                        runBlocking { getString(Res.string.youtube_transcript) },
-                                                    (mainLyricsProvider == DataStoreManager.LRCLIB) to runBlocking { getString(Res.string.lrclib) },
-                                                    (mainLyricsProvider == DataStoreManager.BETTER_LYRICS) to
-                                                        runBlocking { getString(Res.string.better_lyrics) },
-                                                ),
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.setLyricsProvider(
-                                                when (state.selectOne?.getSelected()) {
-                                                    runBlocking { getString(Res.string.simpmusic_lyrics) } -> DataStoreManager.SIMPMUSIC
-                                                    runBlocking { getString(Res.string.youtube_transcript) } -> DataStoreManager.YOUTUBE
-                                                    runBlocking { getString(Res.string.lrclib) } -> DataStoreManager.LRCLIB
-                                                    runBlocking { getString(Res.string.better_lyrics) } -> DataStoreManager.BETTER_LYRICS
-                                                    else -> DataStoreManager.SIMPMUSIC
-                                                },
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
+                        title = stringResource(Res.string.lyrics_sources),
+                        subtitle = lyricsSources.summary(spotifyLoggedIn),
+                        onClick = { showLyricsSources = true },
                     )
 
                     SettingItem(
@@ -3177,6 +3189,9 @@ fun SettingScreen(
         scrollState = settingListState,
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding(), bottom = DesktopMiniPlayerClearance),
     )
+    if (showLyricsSources) {
+        LyricsSourcesSheet(onDismiss = { showLyricsSources = false }, viewModel = lyricsSourcesViewModel)
+    }
     importState?.let { progress ->
         ImportProgressDialog(
             progress = progress,

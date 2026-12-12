@@ -116,14 +116,18 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.description
+import simpmusic.composeapp.generated.resources.kugou
 import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.line_synced
+import simpmusic.composeapp.generated.resources.lrc_red
 import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.lyrics_offset
+import simpmusic.composeapp.generated.resources.lyrics_provided_by
 import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
+import simpmusic.composeapp.generated.resources.netease
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.published_at
 import simpmusic.composeapp.generated.resources.rate_lyrics
@@ -729,6 +733,18 @@ internal fun ExpressiveBelowTheFold(
 
                                     LyricsProvider.BETTER_LYRICS -> {
                                         stringResource(Res.string.lyrics_provider_betterlyrics)
+                                    }
+
+                                    LyricsProvider.LRC_RED -> {
+                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.lrc_red))
+                                    }
+
+                                    LyricsProvider.KUGOU -> {
+                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.kugou))
+                                    }
+
+                                    LyricsProvider.NETEASE -> {
+                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
                                     }
 
                                     else -> {

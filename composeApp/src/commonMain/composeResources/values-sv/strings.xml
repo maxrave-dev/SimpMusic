@@ -278,7 +278,6 @@
     <string name="update_playlist">Uppdatera spellistan från YouTube Music</string>
     <string name="backup_create_success">Säkerhetskopian har skapats</string>
     <string name="backup_create_failed">Det gick inte att skapa säkerhetskopian</string>
-    <string name="main_lyrics_provider">Primär leverantör av låttexter</string>
     <string name="use_ai_translation">Använd AI-översättning av låttexter</string>
     <string name="use_ai_translation_description">Aktivera översättning av låttexter med AI</string>
     <string name="translation_language">Översättningsspråk</string>
