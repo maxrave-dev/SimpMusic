@@ -450,6 +450,20 @@ class SharedViewModel(
                         "speed" to d.playbackSpeed.first().toString(),
                         "pitch" to d.pitch.first().toString(),
                     ),
+                // Apart from the other playback settings so that neither event nears the ~2 KB one may hold.
+                "settings_audio" to
+                    Telemetry.attributes(
+                        "equalizer_per_output" to d.equalizerPerOutput.first().toString(),
+                        "modulation" to d.modulationEnabled.first().toString(),
+                        "modulation_type" to d.modulationType.first().name,
+                        "distortion" to d.distortionEnabled.first().toString(),
+                        "crossfeed" to d.crossfeedEnabled.first().toString(),
+                        "crossfeed_level" to d.crossfeedLevel.first().name,
+                        "night_mode" to d.nightModeEnabled.first().toString(),
+                        "night_mode_level" to d.nightModeLevel.first().name,
+                        "mono_balance" to d.outputMixEnabled.first().toString(),
+                        "mono" to d.outputMono.first().toString(),
+                    ),
                 "settings_lyrics" to
                     Telemetry.attributes(
                         // The sources that are on, in the order they are asked.

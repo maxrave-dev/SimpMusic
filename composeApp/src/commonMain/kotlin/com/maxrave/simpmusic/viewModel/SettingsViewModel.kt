@@ -10,11 +10,18 @@ import com.maxrave.common.QUALITY
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.EqualizerPresetEntity
 import com.maxrave.domain.data.entities.GoogleAccountEntity
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
+import com.maxrave.domain.data.player.CrossfeedLevel
+import com.maxrave.domain.data.player.EqualizerSettings
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.EightDEffect
+import com.maxrave.domain.data.player.ModulationEffect
+import com.maxrave.domain.data.player.ModulationType
+import com.maxrave.domain.data.player.NightLevel
+import com.maxrave.domain.data.player.OutputMix
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.extension.toNetScapeString
 import com.maxrave.domain.manager.DataStoreManager
@@ -23,6 +30,7 @@ import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
+import com.maxrave.domain.repository.EqualizerRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
@@ -51,6 +59,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.singleOrNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -117,6 +126,7 @@ class SettingsViewModel(
     private val discordRepository: DiscordRepository,
     private val librarySyncRepository: LibrarySyncRepository,
     private val playbackPositionRepository: PlaybackPositionRepository,
+    private val equalizerRepository: EqualizerRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
@@ -2026,15 +2036,26 @@ class SettingsViewModel(
         }
     }
 
-    private var _equalizerBands: MutableStateFlow<List<Float>> = MutableStateFlow(List(EQUALIZER_BAND_COUNT) { 0f })
-    val equalizerBands: StateFlow<List<Float>> = _equalizerBands
+    // Locked until the stored curve has loaded: an edit of this placeholder would be saved over it.
+    private val _equalizer =
+        MutableStateFlow(EqualizerSettings(allEqualizerBands(emptyList()), preampDb = 0f, autoEqProfile = "", editable = false))
 
-    private var _equalizerPreamp: MutableStateFlow<Float> = MutableStateFlow(0f)
-    val equalizerPreamp: StateFlow<Float> = _equalizerPreamp
+    /**
+     * The curve for the output in use, with that output. Every write below takes the `target` of the one
+     * the user was looking at when the edit began, so an output that changes meanwhile cannot get it.
+     */
+    val equalizer: StateFlow<EqualizerSettings> = _equalizer
 
-    /** Raw `"<label>\n<gains>"` of the last imported AutoEq profile; the UI decides if it still applies. */
-    private var _equalizerAutoEqProfile: MutableStateFlow<String> = MutableStateFlow("")
-    val equalizerAutoEqProfile: StateFlow<String> = _equalizerAutoEqProfile
+    private val _equalizerPresets = MutableStateFlow<List<EqualizerPresetEntity>>(emptyList())
+
+    /** The presets the user saved, newest first. */
+    val equalizerPresets: StateFlow<List<EqualizerPresetEntity>> = _equalizerPresets
+
+    fun setEqualizerPerOutput(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setEqualizerPerOutput(enabled) }
+    }
+
+    fun refreshAudioOutputs() = mediaPlayerHandler.player.refreshAudioOutputs()
 
     /**
      * Guards the collectors below against being started twice.
@@ -2061,20 +2082,10 @@ class SettingsViewModel(
                 dataStoreManager.equalizerType.collect { _equalizerType.emit(it) }
             }
             launch {
-                dataStoreManager.equalizerBands.collect { stored ->
-                    // Stored blank means flat. Short or malformed input is padded rather than
-                    // rejected, so a curve saved by a future build with more bands still loads.
-                    val parsed = stored.split(",").mapNotNull { it.trim().toFloatOrNull() }
-                    _equalizerBands.emit(
-                        List(EQUALIZER_BAND_COUNT) { parsed.getOrElse(it) { 0f } },
-                    )
-                }
+                equalizerRepository.settings.collect { _equalizer.value = it.copy(bandsDb = allEqualizerBands(it.bandsDb)) }
             }
             launch {
-                dataStoreManager.equalizerPreamp.collect { _equalizerPreamp.emit(it) }
-            }
-            launch {
-                dataStoreManager.equalizerAutoEqProfile.collect { _equalizerAutoEqProfile.emit(it) }
+                equalizerRepository.presets.collect { _equalizerPresets.value = it }
             }
         }
     }
@@ -2083,45 +2094,45 @@ class SettingsViewModel(
      * Store a whole curve at once.
      *
      * The whole list rather than one band at a time because a single drag sweeps across several
-     * bands, and because the per-band version had to read [_equalizerBands] to rebuild the list —
+     * bands, and because the per-band version had to read the stored curve to rebuild the list —
      * a value that only updates once the write has been through storage, so two edits in quick
      * succession could reinstate the first band's old gain.
      */
-    fun setEqualizerBands(bandsDb: List<Float>) {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerBands(bandsDb)
-        }
+    fun setEqualizerBands(
+        target: String?,
+        bandsDb: List<Float>,
+    ) {
+        viewModelScope.launch { equalizerRepository.update(target) { it.copy(bandsDb = bandsDb) } }
     }
 
-    /**
-     * Move the curve and its preamp together.
-     *
-     * These are two separate preference keys, so the player does briefly see one of them applied
-     * against the other's old value. The preamp goes first deliberately: that way the moment in
-     * between is the new headroom under the old curve — quieter — rather than a freshly boosted
-     * curve still running on the previous preset's headroom, which is the direction that clips.
-     */
+    /** Move the curve and its preamp together. */
     fun applyEqualizerPreset(
+        target: String?,
         bandsDb: List<Float>,
         preampDb: Float,
     ) {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerPreamp(preampDb)
-            dataStoreManager.setEqualizerBands(bandsDb)
-        }
+        viewModelScope.launch { equalizerRepository.update(target) { it.copy(bandsDb = bandsDb, preampDb = preampDb) } }
     }
 
-    fun setEqualizerPreamp(preampDb: Float) {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerPreamp(preampDb)
-        }
+    fun setEqualizerPreamp(
+        target: String?,
+        preampDb: Float,
+    ) {
+        viewModelScope.launch { equalizerRepository.update(target) { it.copy(preampDb = preampDb) } }
     }
 
-    fun resetEqualizer() {
-        viewModelScope.launch {
-            dataStoreManager.setEqualizerBands(List(EQUALIZER_BAND_COUNT) { 0f })
-            dataStoreManager.setEqualizerPreamp(0f)
-        }
+    fun resetEqualizer(target: String?) = applyEqualizerPreset(target, allEqualizerBands(emptyList()), 0f)
+
+    fun saveEqualizerPreset(
+        name: String,
+        bandsDb: List<Float>,
+        preampDb: Float,
+    ) {
+        viewModelScope.launch { equalizerRepository.savePreset(name, bandsDb, preampDb) }
+    }
+
+    fun deleteEqualizerPreset(name: String) {
+        viewModelScope.launch { equalizerRepository.deletePreset(name) }
     }
 
     private var _delayEnabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
@@ -2150,6 +2161,9 @@ class SettingsViewModel(
 
     private var _reverbMix: MutableStateFlow<Float> = MutableStateFlow(DEFAULT_REVERB_MIX)
     val reverbMix: StateFlow<Float> = _reverbMix
+
+    private val _toneSettings = MutableStateFlow(ToneSettings())
+    val toneSettings: StateFlow<ToneSettings> = _toneSettings
 
     /**
      * Guards the effect collectors the same way [equalizerCollectorsStarted] guards the curve's.
@@ -2182,7 +2196,77 @@ class SettingsViewModel(
             launch { dataStoreManager.eightDEnabled.collect { _eightDEnabled.value = it == DataStoreManager.TRUE } }
             launch { dataStoreManager.eightDDirection.collect { _eightDDirection.value = EightDDirection.fromStored(it) } }
             launch { dataStoreManager.eightDPeriodSeconds.collect { _eightDPeriodSeconds.value = EightDEffect.normalizePeriod(it) } }
+            launch { dataStoreManager.modulationEnabled.collect { on -> _toneSettings.update { it.copy(modulationOn = on) } } }
+            launch { dataStoreManager.modulationType.collect { type -> _toneSettings.update { it.copy(modulation = it.modulation.copy(type = type)) } } }
+            launch { dataStoreManager.modulationSpeedHz.collect { hz -> _toneSettings.update { it.copy(modulation = it.modulation.copy(speedHz = hz)) } } }
+            launch { dataStoreManager.modulationDepth.collect { depth -> _toneSettings.update { it.copy(modulation = it.modulation.copy(depth = depth)) } } }
+            launch { dataStoreManager.modulationMix.collect { mix -> _toneSettings.update { it.copy(modulation = it.modulation.copy(mix = mix)) } } }
+            launch { dataStoreManager.distortionEnabled.collect { on -> _toneSettings.update { it.copy(distortionOn = on) } } }
+            launch { dataStoreManager.distortionAmount.collect { amount -> _toneSettings.update { it.copy(distortion = amount) } } }
+            launch { dataStoreManager.crossfeedEnabled.collect { on -> _toneSettings.update { it.copy(crossfeedOn = on) } } }
+            launch { dataStoreManager.crossfeedLevel.collect { level -> _toneSettings.update { it.copy(crossfeed = level) } } }
+            launch { dataStoreManager.nightModeEnabled.collect { on -> _toneSettings.update { it.copy(nightOn = on) } } }
+            launch { dataStoreManager.nightModeLevel.collect { level -> _toneSettings.update { it.copy(night = level) } } }
+            launch { dataStoreManager.outputMixEnabled.collect { on -> _toneSettings.update { it.copy(outputMixOn = on) } } }
+            launch { dataStoreManager.outputMono.collect { mono -> _toneSettings.update { it.copy(outputMix = it.outputMix.copy(mono = mono)) } } }
+            launch { dataStoreManager.outputBalance.collect { balance -> _toneSettings.update { it.copy(outputMix = it.outputMix.copy(balance = balance)) } } }
         }
+    }
+
+    fun setModulationEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setModulationEnabled(enabled) }
+    }
+
+    fun setModulationType(type: ModulationType) {
+        viewModelScope.launch { dataStoreManager.setModulationType(type) }
+    }
+
+    fun setModulationSpeedHz(speedHz: Float) {
+        viewModelScope.launch { dataStoreManager.setModulationSpeedHz(speedHz) }
+    }
+
+    fun setModulationDepth(depth: Float) {
+        viewModelScope.launch { dataStoreManager.setModulationDepth(depth) }
+    }
+
+    fun setModulationMix(mix: Float) {
+        viewModelScope.launch { dataStoreManager.setModulationMix(mix) }
+    }
+
+    fun setDistortionEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setDistortionEnabled(enabled) }
+    }
+
+    fun setDistortionAmount(amount: Float) {
+        viewModelScope.launch { dataStoreManager.setDistortionAmount(amount) }
+    }
+
+    fun setCrossfeedEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setCrossfeedEnabled(enabled) }
+    }
+
+    fun setCrossfeedLevel(level: CrossfeedLevel) {
+        viewModelScope.launch { dataStoreManager.setCrossfeedLevel(level) }
+    }
+
+    fun setNightModeEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setNightModeEnabled(enabled) }
+    }
+
+    fun setNightModeLevel(level: NightLevel) {
+        viewModelScope.launch { dataStoreManager.setNightModeLevel(level) }
+    }
+
+    fun setOutputMixEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setOutputMixEnabled(enabled) }
+    }
+
+    fun setOutputMono(mono: Boolean) {
+        viewModelScope.launch { dataStoreManager.setOutputMono(mono) }
+    }
+
+    fun setOutputBalance(balance: Float) {
+        viewModelScope.launch { dataStoreManager.setOutputBalance(balance) }
     }
 
     fun setEightDEnabled(enabled: Boolean) {
@@ -2472,6 +2556,29 @@ expect fun changeLanguageNative(code: String)
 
 /** Number of equalizer bands, matching the ISO centres the desktop backend installs. */
 const val EQUALIZER_BAND_COUNT = 10
+
+/**
+ * A stored curve with every band present. Blank means flat, and a short or malformed one is padded rather
+ * than rejected, so a curve saved by a future build with more bands still loads.
+ */
+fun allEqualizerBands(bandsDb: List<Float>): List<Float> = List(EQUALIZER_BAND_COUNT) { bandsDb.getOrElse(it) { 0f } }
+
+/**
+ * Chorus/flanger, distortion, crossfeed, night mode and mono/balance as Settings shows them: a switch
+ * each, and values that outlive it. These start on the defaults `DataStoreManagerImpl` falls back to.
+ */
+data class ToneSettings(
+    val modulationOn: Boolean = false,
+    val modulation: ModulationEffect = ModulationEffect(ModulationType.CHORUS, speedHz = 0.8f, depth = 0.4f, mix = 0.5f),
+    val distortionOn: Boolean = false,
+    val distortion: Float = 0.3f,
+    val crossfeedOn: Boolean = false,
+    val crossfeed: CrossfeedLevel = CrossfeedLevel.MEDIUM,
+    val nightOn: Boolean = false,
+    val night: NightLevel = NightLevel.MEDIUM,
+    val outputMixOn: Boolean = false,
+    val outputMix: OutputMix = OutputMix(mono = true, balance = 0f),
+)
 
 /** Band centre labels, for display only — the backend owns the actual frequencies. */
 val EQUALIZER_BAND_LABELS = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")

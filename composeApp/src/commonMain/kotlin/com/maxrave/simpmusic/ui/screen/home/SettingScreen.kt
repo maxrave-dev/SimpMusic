@@ -15,6 +15,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -216,6 +217,16 @@ import simpmusic.composeapp.generated.resources.app_icon_option_old_school
 import simpmusic.composeapp.generated.resources.app_icon_option_pixel
 import simpmusic.composeapp.generated.resources.app_icon_pixel
 import simpmusic.composeapp.generated.resources.app_icon_title
+import simpmusic.composeapp.generated.resources.audio_crossfeed
+import simpmusic.composeapp.generated.resources.audio_crossfeed_description
+import simpmusic.composeapp.generated.resources.audio_distortion
+import simpmusic.composeapp.generated.resources.audio_distortion_description
+import simpmusic.composeapp.generated.resources.audio_modulation
+import simpmusic.composeapp.generated.resources.audio_modulation_description
+import simpmusic.composeapp.generated.resources.audio_mono_balance
+import simpmusic.composeapp.generated.resources.audio_mono_balance_description
+import simpmusic.composeapp.generated.resources.audio_night_mode
+import simpmusic.composeapp.generated.resources.audio_night_mode_description
 import simpmusic.composeapp.generated.resources.base_url
 import simpmusic.composeapp.generated.resources.blocked_none
 import simpmusic.composeapp.generated.resources.blocked_songs_and_artists
@@ -729,6 +740,7 @@ fun SettingScreen(
     val reverbEnabled by viewModel.reverbEnabled.collectAsStateWithLifecycle()
     val eightDEnabled by viewModel.eightDEnabled.collectAsStateWithLifecycle()
     val eightDAvailable by viewModel.eightDAvailable.collectAsStateWithLifecycle()
+    val toneSettings by viewModel.toneSettings.collectAsStateWithLifecycle()
     val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
@@ -1907,6 +1919,51 @@ fun SettingScreen(
                                 settingShown(stringResource(Res.string.audio_eight_d), stringResource(Res.string.audio_eight_d_description)),
                     ) {
                         EightDSection()
+                    }
+                    ToneEffectRow(
+                        title = stringResource(Res.string.audio_modulation),
+                        description = stringResource(Res.string.audio_modulation_description),
+                        enabled = toneSettings.modulationOn,
+                        casting = castState.isRemote,
+                        onEnabledChange = viewModel::setModulationEnabled,
+                    ) {
+                        ModulationSection()
+                    }
+                    ToneEffectRow(
+                        title = stringResource(Res.string.audio_distortion),
+                        description = stringResource(Res.string.audio_distortion_description),
+                        enabled = toneSettings.distortionOn,
+                        casting = castState.isRemote,
+                        onEnabledChange = viewModel::setDistortionEnabled,
+                    ) {
+                        DistortionSection()
+                    }
+                    ToneEffectRow(
+                        title = stringResource(Res.string.audio_crossfeed),
+                        description = stringResource(Res.string.audio_crossfeed_description),
+                        enabled = toneSettings.crossfeedOn,
+                        casting = castState.isRemote,
+                        onEnabledChange = viewModel::setCrossfeedEnabled,
+                    ) {
+                        CrossfeedSection()
+                    }
+                    ToneEffectRow(
+                        title = stringResource(Res.string.audio_night_mode),
+                        description = stringResource(Res.string.audio_night_mode_description),
+                        enabled = toneSettings.nightOn,
+                        casting = castState.isRemote,
+                        onEnabledChange = viewModel::setNightModeEnabled,
+                    ) {
+                        NightModeSection()
+                    }
+                    ToneEffectRow(
+                        title = stringResource(Res.string.audio_mono_balance),
+                        description = stringResource(Res.string.audio_mono_balance_description),
+                        enabled = toneSettings.outputMixOn,
+                        casting = castState.isRemote,
+                        onEnabledChange = viewModel::setOutputMixEnabled,
+                    ) {
+                        MonoBalanceSection()
                     }
                     SettingItem(
                         title = stringResource(Res.string.save_playback_state),
@@ -4198,4 +4255,27 @@ private fun LiquidGlassLookSlider(
             Text(stringResource(Res.string.liquid_glass_tinted), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/**
+ * One audio effect in the Playback group: its switch, and its [panel] underneath while it is on. The
+ * receiver decodes the audio while casting, so nothing here reaches it.
+ */
+@Composable
+private fun ColumnScope.ToneEffectRow(
+    title: String,
+    description: String,
+    enabled: Boolean,
+    casting: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    panel: @Composable () -> Unit,
+) {
+    SettingItem(
+        title = title,
+        subtitle = if (casting) stringResource(Res.string.not_available_while_casting) else description,
+        smallSubtitle = true,
+        switch = (enabled to onEnabledChange),
+        isEnable = !casting,
+    )
+    AnimatedVisibility(visible = enabled && !casting && settingShown(title, description)) { panel() }
 }
