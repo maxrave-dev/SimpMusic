@@ -4,15 +4,10 @@ package com.maxrave.simpmusic.ui.screen.player
 
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -70,7 +65,6 @@ import com.maxrave.simpmusic.extension.GradientAngle
 import com.maxrave.simpmusic.extension.GradientOffset
 import com.maxrave.simpmusic.extension.KeepScreenOn
 import com.maxrave.simpmusic.extension.getColorFromPalette
-import com.maxrave.simpmusic.extension.hsvToColor
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
 import com.maxrave.simpmusic.extension.rememberIsInPipMode
 import com.maxrave.simpmusic.getPlatform
@@ -103,6 +97,9 @@ import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSpotify
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.ui.screen.player.content.PlayerBackdropColor
 import com.maxrave.simpmusic.ui.screen.player.content.fullscreenCanvas
+import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeCovers
+import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeLight
+import com.maxrave.simpmusic.ui.screen.player.content.rememberSliderHandover
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
@@ -497,35 +494,30 @@ fun NowPlayingScreenContent(
     var sliderValue by rememberSaveable {
         mutableFloatStateOf(0f)
     }
+    val sliderHandover = rememberSliderHandover()
     LaunchedEffect(key1 = timelineState, key2 = isSliding) {
         if (!isSliding) {
-            sliderValue =
+            val newValue =
                 if (timelineState.total > 0L) {
                     timelineState.current.toFloat() * 100 / timelineState.total.toFloat()
                 } else {
                     0f
                 }
+            sliderHandover.onStep(before = sliderValue / 100f, now = newValue / 100f, crossfading = timelineState.isCrossfading)
+            sliderValue = newValue
         }
     }
 
-    // Crossfade: RGB rainbow color cycling when transitioning between tracks
-    val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
-    val rainbowHue by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(1000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "rainbowHue",
-    )
-    val rainbowColor = hsvToColor(rainbowHue, 1f, 1f)
-    val sliderTrackColor by animateColorAsState(
-        targetValue = if (timelineState.isCrossfading) rainbowColor else Color.White,
-        animationSpec = tween(300),
-        label = "sliderCrossfadeColor",
-    )
+    val crossfadeLight = rememberCrossfadeLight { startColor.value }
+    val (outgoingCover, incomingCover) =
+        rememberCrossfadeCovers(crossfading = timelineState.isCrossfading, videoId = commentsVideoId) { offset ->
+            artworkQueue
+                .getOrNull(currentOrderIndex + offset)
+                ?.thumbnails
+                ?.maxByOrNull { it.width * it.height }
+                ?.url
+                ?: screenDataState.thumbnailURL.takeIf { offset == 0 }
+        }
 
     // Show ControlLayout Or Show Artist Badge
     var showHideControlLayout by rememberSaveable {
@@ -651,8 +643,11 @@ fun NowPlayingScreenContent(
             endColor = endColor,
             spotShadowColor = spotShadowColor,
             gradientOffset = gradientOffset,
-            sliderTrackColor = sliderTrackColor,
+            crossfadeLight = crossfadeLight,
+            outgoingCover = outgoingCover,
+            incomingCover = incomingCover,
             sliderValue = sliderValue,
+            sliderHandover = sliderHandover,
             currentLyricLineIndex = currentLyricLineIndex,
             showControlLayout = showHideControlLayout,
             controlLayoutAlpha = controlLayoutAlpha,
@@ -675,6 +670,7 @@ fun NowPlayingScreenContent(
             },
             onArtworkBitmap = { sharedViewModel.setBitmap(it) },
             onSliderChange = { newValue ->
+                sliderHandover.stop()
                 isSliding = true
                 sliderValue = newValue
             },

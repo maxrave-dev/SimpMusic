@@ -5,11 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -66,10 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -126,7 +120,6 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.audio_output
 import simpmusic.composeapp.generated.resources.comments
-import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.radio_mix_upper
 
@@ -817,6 +810,25 @@ internal fun ExpressiveTrackInfoRow(
     }
 }
 
+/** On its own so that a handover, which moves the bar on every frame, recomposes the bar and nothing beside it. */
+@Composable
+private fun ExpressiveSeekBar(
+    state: NowPlayingContentState,
+    actions: NowPlayingContentActions,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    WavySeekBar(
+        // No light here: round a wave it would smear.
+        progressFraction = state.sliderHandover.shown(state.sliderValue / 100f),
+        isPlaying = state.controllerState.isPlaying,
+        activeColor = colorScheme.primary,
+        trackColor = colorScheme.secondaryContainer,
+        thumbColor = colorScheme.primary,
+        onSliderChange = actions.onSliderChange,
+        onSliderChangeFinished = actions.onSliderChangeFinished,
+    )
+}
+
 /**
  * Wavy seek bar + time row + transport — the playback half of the info block, shared with the
  * fullscreen lyrics landscape layout. Must be composed inside [NowPlayingExpressiveTheme]. Emits
@@ -830,7 +842,6 @@ internal fun ColumnScope.ExpressivePlaybackControls(
     sliderModifier: Modifier = Modifier,
     showShuffleAndRepeat: Boolean = false,
 ) = LeftToRight {
-    val colorScheme = MaterialTheme.colorScheme
     Box(
         Modifier
             .padding(
@@ -838,23 +849,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             ).padding(horizontal = 20.dp)
             .then(sliderModifier),
     ) {
-        WavySeekBar(
-            progressFraction = state.sliderValue / 100f,
-            isPlaying = state.controllerState.isPlaying,
-            // Classic swaps the slider color to the rainbow while
-            // crossfading (state.sliderTrackColor); tonal primary
-            // otherwise.
-            activeColor =
-                if (state.timelineState.isCrossfading) {
-                    state.sliderTrackColor
-                } else {
-                    colorScheme.primary
-                },
-            trackColor = colorScheme.secondaryContainer,
-            thumbColor = colorScheme.primary,
-            onSliderChange = actions.onSliderChange,
-            onSliderChangeFinished = actions.onSliderChangeFinished,
-        )
+        ExpressiveSeekBar(state = state, actions = actions)
     }
     // Time row — same math and negative guard as Classic
     // (formatDuration renders any negative as NA:NA).
@@ -876,51 +871,13 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Left,
         )
-        // Sweep head for the "Crossfading" shimmer, 0..1. Runs
-        // unconditionally: behind the crossfade check it would
-        // restart from zero each time the label appears (same
-        // rationale as the desktop MiniPlayer's crossfadeSweep).
-        val sweepTransition = rememberInfiniteTransition(label = "m3eCrossfadeSweep")
-        val crossfadeSweep by sweepTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(3200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "m3eSweepHead",
+        CrossfadeLabel(
+            crossfading = state.timelineState.isCrossfading,
+            outgoingCover = state.outgoingCover,
+            incomingCover = state.incomingCover,
+            style = typo().bodyMedium,
+            light = state.crossfadeLight,
         )
-        AnimatedVisibility(
-            enter = fadeIn(),
-            exit = fadeOut(),
-            visible = state.timelineState.isCrossfading,
-        ) {
-            // Same effect as the desktop MiniPlayer label: a
-            // highlight sweeping through the glyphs via a text
-            // brush — no overlay, no clipping.
-            val shimmerSpan = 140f
-            val shimmerHead = crossfadeSweep * (shimmerSpan * 3f) - shimmerSpan
-            val labelColor = typo().bodyMedium.color
-            Text(
-                text = stringResource(Res.string.crossfading),
-                style =
-                    typo().bodyMedium.copy(
-                        brush =
-                            Brush.horizontalGradient(
-                                0f to labelColor.copy(alpha = 0.45f),
-                                // The sweep head is PURE white, not the resting label colour — the label
-                                // colour is an adaptive grey, and a grey gleam reads as no gleam at all.
-                                0.5f to Color.White,
-                                1f to labelColor.copy(alpha = 0.45f),
-                                startX = shimmerHead,
-                                endX = shimmerHead + shimmerSpan,
-                                tileMode = TileMode.Clamp,
-                            ),
-                    ),
-                textAlign = TextAlign.Center,
-            )
-        }
         Text(
             text = state.timelineState.lengthLabel(),
             style = typo().bodyMedium,

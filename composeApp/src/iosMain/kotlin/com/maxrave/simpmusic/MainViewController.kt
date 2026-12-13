@@ -8,7 +8,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.preferredFrameRate
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.YouTubeLocale
@@ -56,9 +55,6 @@ import org.koin.core.context.loadKoinModules
 import platform.UIKit.UIDevice
 
 private var initialized = false
-
-/** Frame rate for frames that only redraw; see the comment where it is applied. */
-private const val REDRAW_FRAME_RATE = 60f
 
 private fun initializeIosApp() {
     if (initialized) return
@@ -204,12 +200,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
             preferencesReady = true
         }
         if (preferencesReady) {
-            // Compose renders at the screen's maximum (120 Hz on ProMotion) and keeps that rate until a
-            // layer votes otherwise. Playback never stops animating something that only redraws (the
-            // mini player's progress, scrolling titles, the wavy ring), so the whole window was
-            // re-rendered 120 times a second for as long as music played. Every layer inherits 60 from
-            // here; a layer that moves (scrolling, screen transitions) still votes 120 for its frames.
-            Box(Modifier.fillMaxSize().preferredFrameRate(REDRAW_FRAME_RATE), propagateMinConstraints = true) { App() }
+            App()
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
