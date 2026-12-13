@@ -4,10 +4,12 @@ import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.EpisodeEntity
 import com.maxrave.domain.data.entities.PodcastsEntity
+import com.maxrave.domain.data.model.playback.TrackPosition
 import com.maxrave.domain.data.model.podcast.PodcastBrowse
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.repository.PlaybackPositionRepository
 import com.maxrave.domain.repository.PodcastRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toTrack
@@ -64,7 +66,16 @@ sealed class PodcastUIEvent {
 
 class PodcastViewModel(
     private val podcastRepository: PodcastRepository,
+    private val playbackPositionRepository: PlaybackPositionRepository,
 ) : BaseViewModel() {
+    /** Where each half-heard episode stopped, by video id. */
+    private val _positions = MutableStateFlow<Map<String, TrackPosition>>(emptyMap())
+    val positions: StateFlow<Map<String, TrackPosition>> = _positions.asStateFlow()
+
+    init {
+        viewModelScope.launch { playbackPositionRepository.positions.collect { _positions.value = it } }
+    }
+
     private val _uiState = MutableStateFlow<PodcastUIState>(PodcastUIState.Loading)
     val uiState: StateFlow<PodcastUIState> = _uiState.asStateFlow()
 

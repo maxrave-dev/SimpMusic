@@ -1256,4 +1256,30 @@
     <string name="app_icon_minimalism_dark">Minimalism Dark</string>
     <string name="app_icon_pixel">Pixel</string>
     <string name="app_icon_close_warning">Changing the app icon will close your app. Open it again from the new icon. Are you sure?</string>
+    <string name="block_song_or_artist">Block song or artist</string>
+    <string name="block_description">Blocked songs and artists stay out of radio, Endless queue and Home. Playlists and albums are not affected.</string>
+    <string name="blocked_songs_and_artists">Blocked songs and artists</string>
+    <string name="blocked_none">Nothing blocked</string>
+    <string name="blocked_empty">Block a song or an artist from the menu of any song</string>
+    <string name="unblock">Unblock</string>
+    <string name="skip_disliked_songs">Skip disliked songs</string>
+    <string name="skip_disliked_songs_description">Moves on when a song you disliked on YouTube comes up. A song you tap yourself still plays</string>
+    <string name="pause_when_muted">Pause when muted</string>
+    <string name="pause_when_muted_description">Pauses when the volume reaches zero and plays again when it comes back</string>
+    <string name="resume_long_tracks">Resume podcasts and long tracks</string>
+    <string name="resume_long_tracks_description">Starts podcasts and tracks over 10 minutes where you left off</string>
+    <string name="remove_dislike">Remove dislike</string>
+    <string name="dislike_removed">Dislike removed</string>
+    <string name="sleep_end_of_queue">End of queue</string>
+    <string name="sleep_end_of_album">End of album</string>
+    <string name="sleep_radio_never_ends">Radio never ends</string>
+    <string name="sleep_songs_hint">Counts the song playing now</string>
+    <plurals name="sleep_timer_songs_left">
+        <item quantity="one">Sleep Timer - %1$d song left</item>
+        <item quantity="other">Sleep Timer - %1$d songs left</item>
+    </plurals>
+    <string name="sleep_timer_end_of_queue">Sleep Timer - End of queue</string>
+    <string name="recognize_history">Recognized songs</string>
+    <string name="recognize_history_empty">Songs you recognize are kept here</string>
+    <string name="episode_time_left">%1$s left</string>
 </resources>

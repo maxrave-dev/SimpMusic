@@ -852,7 +852,7 @@ fun NowPlayingScreenContent(
                     isDislikePending -> YouTubeDislikeState.DISLIKING
                     else -> YouTubeDislikeState.DISLIKE
                 },
-            onYouTubeDislike = { videoId -> sharedViewModel.addToYouTubeDisliked(videoId) },
+            onYouTubeDislike = { videoId -> sharedViewModel.toggleYouTubeDislike(videoId) },
         )
     }
 

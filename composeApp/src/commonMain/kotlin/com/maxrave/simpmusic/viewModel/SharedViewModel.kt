@@ -125,6 +125,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_local_playlist
 import simpmusic.composeapp.generated.resources.added_to_queue
 import simpmusic.composeapp.generated.resources.added_to_youtube_liked
+import simpmusic.composeapp.generated.resources.dislike_removed
 import simpmusic.composeapp.generated.resources.disliked
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.discord_login_failed
@@ -245,8 +246,8 @@ class SharedViewModel(
 
     private var lyricsJob: Job? = null
 
-    /** The translation last asked for, with the song it is for. */
-    private var lyricsTranslation: Pair<String, Job>? = null
+    /** The translation running for each song, by video id: one skipped goes on, and is cancelled when its lyrics change. */
+    private val lyricsTranslations = mutableMapOf<String, Job>()
 
     fun getQueueDataState() = mediaPlayerHandler.queueData
 
@@ -428,6 +429,9 @@ class SharedViewModel(
                         "normalize_volume" to d.normalizeVolume.on(),
                         "skip_silent" to d.skipSilent.on(),
                         "save_playback_state" to d.saveStateOfPlayback.on(),
+                        "skip_disliked_songs" to d.skipDislikedSongs.first().toString(),
+                        "pause_when_muted" to d.pauseWhenMuted.first().toString(),
+                        "resume_long_tracks" to d.resumeLongTracks.first().toString(),
                         "kill_service_on_exit" to d.killServiceOnExit.on(),
                         "equalizer_type" to d.equalizerType.first(),
                         "equalizer" to d.equalizerEnabled.on(),
@@ -1179,6 +1183,8 @@ class SharedViewModel(
         viewModelScope.launch {
             stopFetchingLyrics(videoId)
             lyricsCanvasRepository.clearPickedLyrics(videoId)
+            // Off the screen as well: when no source has lyrics, nothing else would take the pick's place.
+            _nowPlayingScreenData.update { data -> data.copy(lyricsData = data.lyricsData?.takeIf { it.videoId != videoId }) }
             if (_nowPlayingState.value?.songEntity?.videoId == videoId) refetchLyrics()
         }
     }
@@ -1300,6 +1306,7 @@ class SharedViewModel(
     ) {
         viewModelScope.launch {
             mediaPlayerHandler.clearMediaItems()
+            mediaPlayerHandler.onSongChosen(track.videoId)
             songRepository.insertSong(track.toSongEntity()).lastOrNull()?.let {
                 println("insertSong: $it")
                 songRepository
@@ -1683,7 +1690,11 @@ class SharedViewModel(
 
         if (isTranslatedLyrics && lyricsProvider != LyricsProvider.AI) {
             // Skip sync validation for AI translations — timestamps are copied programmatically
-            val originalLyrics = _nowPlayingScreenData.value.lyricsData?.lyrics
+            // Only against this song's own lyrics: by now the screen can show another song's.
+            val originalLyrics =
+                _nowPlayingScreenData.value.lyricsData
+                    ?.takeIf { it.videoId == videoId }
+                    ?.lyrics
             val originalLines = originalLyrics?.lines
             val lyricsLines = lyrics.lines
             if (originalLyrics != null && originalLines != null && lyricsLines != null) {
@@ -1746,7 +1757,7 @@ class SharedViewModel(
                         )
                     }
 
-                    viewModelScope.launch {
+                    val fallback = viewModelScope.launch {
                         lyricsCanvasRepository.removeTranslatedLyrics(
                             videoId,
                             dataStoreManager.translationLanguage.first(),
@@ -1772,13 +1783,9 @@ class SharedViewModel(
                                     }
                             }
                         }
-                        nowPlayingScreenData.value.lyricsData?.lyrics?.let {
-                            getAITranslationLyrics(
-                                videoId,
-                                it,
-                            )
-                        }
+                        getAITranslationLyrics(videoId, originalLyrics)
                     }
+                    lyricsTranslations.put(videoId, fallback)?.cancel()
                     return
                 }
             }
@@ -2024,7 +2031,7 @@ class SharedViewModel(
     /** A pick or a return to automatic lyrics settles the lyrics of this song: nothing on its way may replace them. */
     private fun stopFetchingLyrics(videoId: String) {
         if (_nowPlayingState.value?.songEntity?.videoId == videoId) lyricsJob?.cancel()
-        lyricsTranslation?.let { (translating, job) -> if (translating == videoId) job.cancel() }
+        lyricsTranslations.remove(videoId)?.cancel()
     }
 
     /** On a job of its own: a song skipped while its lyrics are being translated still gets them saved. */
@@ -2033,9 +2040,9 @@ class SharedViewModel(
         lyrics: Lyrics,
         provider: LyricsProvider,
     ) {
-        lyricsTranslation?.let { (translating, job) -> if (translating == videoId) job.cancel() }
-        lyricsTranslation =
-            videoId to
+        lyricsTranslations.remove(videoId)?.cancel()
+        lyricsTranslations.values.removeAll { it.isCompleted }
+        lyricsTranslations[videoId] =
             viewModelScope.launch {
                 if (provider == LyricsProvider.SIMPMUSIC) {
                     getSimpMusicTranslatedLyrics(videoId, lyrics)
@@ -2240,7 +2247,7 @@ class SharedViewModel(
     }
 
     /**
-     * Sets the like status from YouTube's answer, as [addToYouTubeDisliked] does, rather than reading
+     * Sets the like status from YouTube's answer, as [toggleYouTubeDislike] does, rather than reading
      * it back: the read-back can still return the old state for a moment, which left the + showing
      * after "Added to YouTube Liked". Only while [videoId] is still playing, and a status load still
      * running for it is cancelled so it cannot overwrite the answer.
@@ -2256,22 +2263,26 @@ class SharedViewModel(
     }
 
     /**
-     * Dislikes [videoId], the track the sheet was opened for. While the request is out the action
-     * reads "Disliking…" and cannot be pressed again; a failure puts it back as it was.
+     * Dislikes [videoId], the track the sheet was opened for, or takes its dislike back. While the
+     * request is out the action reads "Disliking…" and cannot be pressed again; a failure puts it
+     * back as it was.
      */
-    fun addToYouTubeDisliked(videoId: String) {
+    fun toggleYouTubeDislike(videoId: String) {
         if (videoId.isEmpty() || _dislikingVideoId.value == videoId) return
+        val dislike = likeStatus.value != YouTubeLikeStatus.DISLIKE
         _dislikingVideoId.value = videoId
+        // "Skip disliked songs" keeps a song the user picked; one they dislike now may go.
+        if (dislike) mediaPlayerHandler.onSongDisliked(videoId)
         viewModelScope.launch {
             try {
-                songRepository.addToYouTubeDisliked(videoId).collect { response ->
+                val request =
+                    if (dislike) songRepository.addToYouTubeDisliked(videoId) else songRepository.removeFromYouTubeLiked(videoId)
+                request.collect { response ->
                     if (response == 200) {
                         // The reply can arrive after the player moved on; it belongs to the
                         // track it was sent for, so it only shows if that track is still playing.
-                        if (mediaPlayerHandler.nowPlaying.value?.mediaId == videoId) {
-                            _likeStatus.value = YouTubeLikeStatus.DISLIKE
-                        }
-                        makeToast(getString(Res.string.disliked))
+                        setYouTubeLikeStatusFor(videoId, if (dislike) YouTubeLikeStatus.DISLIKE else YouTubeLikeStatus.INDIFFERENT)
+                        makeToast(getString(if (dislike) Res.string.disliked else Res.string.dislike_removed))
                     } else {
                         makeToast(getString(Res.string.error))
                     }

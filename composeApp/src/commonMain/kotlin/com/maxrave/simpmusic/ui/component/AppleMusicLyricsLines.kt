@@ -73,11 +73,13 @@ private const val MIN_LINE_ALPHA = 0.25f
 // the top of the sheet would read as the active line by being the brightest thing on it.
 private const val PRE_ROLL_LINE_ALPHA = 0.6f
 
-// The unsung REMAINDER of the line currently being sung — "ce" in "dan|ce". It has to be clearly
-// grey against the white of what has already been sung, or the wipe carries no contrast and the
-// line never reads as lighting up. Classic's DimRichPendingColor is LightGray at 60%, far too
-// close to white for that.
-internal val AppleMusicPendingWordColor = Color(0xFF8E8E8E)
+// The words of a word-timed sheet still to be sung: every line but the current one, and the unsung
+// REMAINDER of that one, "ce" in "dan|ce". They have to sit clearly below the white of what has
+// already been sung, or the wipe carries no contrast and the line never reads as lighting up.
+//
+// See-through white rather than an opaque grey: on a black page the two look the same, but a page
+// tinted by a light sleeve can be exactly as bright as the grey, and the words vanished into it.
+internal val AppleMusicPendingWordColor = Color.White.copy(alpha = 0.55f)
 
 /**
  * Apple sets lyrics far larger than body copy — a line fills most of the width and wraps after a
@@ -147,10 +149,9 @@ internal val AppleMusicTranslatedColor = Color.White.copy(alpha = 0.78f)
 // reading is the one you stop needing once you know the song, so it recedes first.
 internal val AppleMusicRomanizedColor = Color.White.copy(alpha = 0.62f)
 
-// The line NOT being sung is grey, full stop — white at reduced opacity is still white on a dark
-// page, which is why every line looked equally lit no matter how the alpha was tuned. This is the
-// single biggest signal separating the sung line from the rest; blur and opacity only refine it.
-internal val AppleMusicInactiveLineColor = Color(0xFF9B9B9B)
+// The same for a sheet timed by the line. This is the single biggest signal separating the sung line
+// from the rest, so it stays well under full white; blur and opacity only refine it.
+internal val AppleMusicInactiveLineColor = Color.White.copy(alpha = 0.6f)
 
 // Passing this to a rich-synced line is what ENABLES AMLL's emphasis maths in AnimatedWord; the
 // alpha and radius here are placeholders, because that code computes both from the word's own

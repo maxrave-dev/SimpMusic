@@ -138,6 +138,7 @@ import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.AmbientThemeGlow
+import com.maxrave.simpmusic.ui.component.BlockedContentSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LoadingDialog
@@ -153,6 +154,7 @@ import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.summary
 import com.maxrave.simpmusic.ui.theme.TextSize
+import com.maxrave.simpmusic.viewModel.BlockedContentViewModel
 import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
 import kotlin.math.abs
 import com.maxrave.simpmusic.ui.component.settingShown
@@ -197,6 +199,7 @@ import kotlinx.datetime.format.FormatStringsInDatetimeFormats
 import kotlinx.datetime.format.byUnicodePattern
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -214,6 +217,8 @@ import simpmusic.composeapp.generated.resources.app_icon_option_pixel
 import simpmusic.composeapp.generated.resources.app_icon_pixel
 import simpmusic.composeapp.generated.resources.app_icon_title
 import simpmusic.composeapp.generated.resources.base_url
+import simpmusic.composeapp.generated.resources.blocked_none
+import simpmusic.composeapp.generated.resources.blocked_songs_and_artists
 import simpmusic.composeapp.generated.resources.configured
 import simpmusic.composeapp.generated.resources.custom_base_url
 import simpmusic.composeapp.generated.resources.custom_base_url_message
@@ -225,6 +230,8 @@ import simpmusic.composeapp.generated.resources.headers_json
 import simpmusic.composeapp.generated.resources.intro_login_to_listenbrainz
 import simpmusic.composeapp.generated.resources.invalid_json_format
 import simpmusic.composeapp.generated.resources.invalid_url_format
+import simpmusic.composeapp.generated.resources.library_artist_count
+import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.listenbrainz
 import simpmusic.composeapp.generated.resources.listenbrainz_scrobbling_info
 import simpmusic.composeapp.generated.resources.listenbrainz_token_empty
@@ -240,6 +247,10 @@ import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.back_to_list
 import simpmusic.composeapp.generated.resources.other_ai_model
+import simpmusic.composeapp.generated.resources.pause_when_muted
+import simpmusic.composeapp.generated.resources.pause_when_muted_description
+import simpmusic.composeapp.generated.resources.resume_long_tracks
+import simpmusic.composeapp.generated.resources.resume_long_tracks_description
 import simpmusic.composeapp.generated.resources.romanization_bengali
 import simpmusic.composeapp.generated.resources.romanization_georgian
 import simpmusic.composeapp.generated.resources.romanization_greek
@@ -275,6 +286,8 @@ import simpmusic.composeapp.generated.resources.auto_backup
 import simpmusic.composeapp.generated.resources.auto_backup_description
 import simpmusic.composeapp.generated.resources.auto_check_for_update
 import simpmusic.composeapp.generated.resources.auto_check_for_update_description
+import simpmusic.composeapp.generated.resources.skip_disliked_songs
+import simpmusic.composeapp.generated.resources.skip_disliked_songs_description
 import simpmusic.composeapp.generated.resources.text_size
 import simpmusic.composeapp.generated.resources.text_size_default
 import simpmusic.composeapp.generated.resources.text_size_large
@@ -561,6 +574,7 @@ fun SettingScreen(
     viewModel: SettingsViewModel = koinViewModel(),
     sharedViewModel: SharedViewModel = koinInject(),
     lyricsSourcesViewModel: LyricsSourcesViewModel = koinViewModel(),
+    blockedContentViewModel: BlockedContentViewModel = koinViewModel(),
 ) {
     val platformContext = LocalPlatformContext.current
     val localDensity = LocalDensity.current
@@ -636,6 +650,11 @@ fun SettingScreen(
     val killServiceOnExit by remember { viewModel.killServiceOnExit.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = true)
     val lyricsSources by lyricsSourcesViewModel.sources.collectAsStateWithLifecycle()
     var showLyricsSources by rememberSaveable { mutableStateOf(false) }
+    val blockedContent by blockedContentViewModel.blocked.collectAsStateWithLifecycle()
+    var showBlockedContent by rememberSaveable { mutableStateOf(false) }
+    val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
+    val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
+    val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
@@ -1514,6 +1533,20 @@ fun SettingScreen(
                         switch = (skipAiArtists to { viewModel.setSkipAiArtists(it) }),
                     )
                     SettingItem(
+                        title = stringResource(Res.string.blocked_songs_and_artists),
+                        subtitle =
+                            listOfNotNull(
+                                blockedContent.artists.size
+                                    .takeIf { it > 0 }
+                                    ?.let { pluralStringResource(Res.plurals.library_artist_count, it, it) },
+                                blockedContent.songs.size
+                                    .takeIf { it > 0 }
+                                    ?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
+                            ).joinToString(", ").ifEmpty { stringResource(Res.string.blocked_none) },
+                        smallSubtitle = true,
+                        onClick = { showBlockedContent = true },
+                    )
+                    SettingItem(
                         title = stringResource(Res.string.sync_follow_to_youtube),
                         subtitle = stringResource(Res.string.sync_follow_to_youtube_description),
                         smallSubtitle = true,
@@ -1879,6 +1912,24 @@ fun SettingScreen(
                         title = stringResource(Res.string.save_playback_state),
                         subtitle = stringResource(Res.string.save_shuffle_and_repeat_mode),
                         switch = (savePlaybackState to { viewModel.setSavedPlaybackState(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.skip_disliked_songs),
+                        subtitle = stringResource(Res.string.skip_disliked_songs_description),
+                        smallSubtitle = true,
+                        switch = (skipDislikedSongs to { viewModel.setSkipDislikedSongs(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.pause_when_muted),
+                        subtitle = stringResource(Res.string.pause_when_muted_description),
+                        smallSubtitle = true,
+                        switch = (pauseWhenMuted to { viewModel.setPauseWhenMuted(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.resume_long_tracks),
+                        subtitle = stringResource(Res.string.resume_long_tracks_description),
+                        smallSubtitle = true,
+                        switch = (resumeLongTracks to { viewModel.setResumeLongTracks(it) }),
                     )
                     if (getPlatform() == Platform.Android) {
                         SettingItem(
@@ -3189,6 +3240,9 @@ fun SettingScreen(
         scrollState = settingListState,
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding(), bottom = DesktopMiniPlayerClearance),
     )
+    if (showBlockedContent) {
+        BlockedContentSheet(onDismiss = { showBlockedContent = false }, viewModel = blockedContentViewModel)
+    }
     if (showLyricsSources) {
         LyricsSourcesSheet(onDismiss = { showLyricsSources = false }, viewModel = lyricsSourcesViewModel)
     }

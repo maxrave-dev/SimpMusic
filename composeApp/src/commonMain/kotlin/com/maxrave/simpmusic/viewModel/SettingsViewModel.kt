@@ -27,6 +27,7 @@ import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.LyricsRomanizerRepository
+import com.maxrave.domain.repository.PlaybackPositionRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.LogLevel
@@ -115,6 +116,7 @@ class SettingsViewModel(
     private val lyricsRomanizerRepository: LyricsRomanizerRepository,
     private val discordRepository: DiscordRepository,
     private val librarySyncRepository: LibrarySyncRepository,
+    private val playbackPositionRepository: PlaybackPositionRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
@@ -165,6 +167,12 @@ class SettingsViewModel(
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
     private var _skipAiArtists: MutableStateFlow<String?> = MutableStateFlow(null)
     val skipAiArtists: StateFlow<String?> = _skipAiArtists
+    private val _skipDislikedSongs = MutableStateFlow(false)
+    val skipDislikedSongs: StateFlow<Boolean> = _skipDislikedSongs
+    private val _pauseWhenMuted = MutableStateFlow(false)
+    val pauseWhenMuted: StateFlow<Boolean> = _pauseWhenMuted
+    private val _resumeLongTracks = MutableStateFlow(true)
+    val resumeLongTracks: StateFlow<Boolean> = _resumeLongTracks
     private var _videoQuality: MutableStateFlow<String?> = MutableStateFlow(null)
     val videoQuality: StateFlow<String?> = _videoQuality
     private var _thumbCacheSize = MutableStateFlow<Long?>(null)
@@ -368,6 +376,9 @@ class SettingsViewModel(
         getPlayVideoInsteadOfAudio()
         getRadioAudioOnly()
         getSkipAiArtists()
+        viewModelScope.launch { dataStoreManager.skipDislikedSongs.collect { _skipDislikedSongs.value = it } }
+        viewModelScope.launch { dataStoreManager.pauseWhenMuted.collect { _pauseWhenMuted.value = it } }
+        viewModelScope.launch { dataStoreManager.resumeLongTracks.collect { _resumeLongTracks.value = it } }
         getVideoQuality()
         getSpotifyLogIn()
         getSpotifyLyrics()
@@ -1433,6 +1444,18 @@ class SettingsViewModel(
         }
     }
 
+    fun setSkipDislikedSongs(skip: Boolean) {
+        viewModelScope.launch { dataStoreManager.setSkipDislikedSongs(skip) }
+    }
+
+    fun setPauseWhenMuted(pause: Boolean) {
+        viewModelScope.launch { dataStoreManager.setPauseWhenMuted(pause) }
+    }
+
+    fun setResumeLongTracks(resume: Boolean) {
+        viewModelScope.launch { dataStoreManager.setResumeLongTracks(resume) }
+    }
+
     fun getSponsorBlockCategories() {
         viewModelScope.launch {
             dataStoreManager.getSponsorBlockCategories().let {
@@ -1606,10 +1629,13 @@ class SettingsViewModel(
                     // know about; pairing again starts both from it. A failure here must not stop the restore.
                     runCatching { librarySyncRepository.unpairAll() }
                         .onFailure { Logger.e(tag, "library sync: unpair before restore failed", it) }
+                    playbackPositionRepository.setSavingPaused(true)
                     restoreNative(commonRepository, uri) {
                         getData()
                     }
                 }.onFailure {
+                    // Leaving Settings cancels this job, and saving must come back all the same.
+                    withContext(NonCancellable) { playbackPositionRepository.setSavingPaused(false) }
                     withContext(Dispatchers.Main) {
                         it.printStackTrace()
                         makeToast(getString(Res.string.restore_failed))

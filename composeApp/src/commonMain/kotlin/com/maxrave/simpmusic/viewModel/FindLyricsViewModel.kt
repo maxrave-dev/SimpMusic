@@ -45,16 +45,18 @@ class FindLyricsViewModel(
 
     private var searchJob: Job? = null
 
-    /** The first search of a sheet. The results of the same search are kept, as after a rotation. */
+    /** The first search of a sheet. The results of the same search are kept, as after a rotation, unless the sources changed. */
     fun open(
         videoId: String,
         title: String,
         artist: String,
         durationSeconds: Int?,
     ) {
-        val last = _uiState.value
-        if (last.videoId == videoId && last.title == title && last.artist == artist && last.candidates.isNotEmpty()) return
-        search(videoId, title, artist, durationSeconds)
+        viewModelScope.launch {
+            val last = _uiState.value
+            val sameSearch = last.videoId == videoId && last.title == title && last.artist == artist && last.candidates.isNotEmpty()
+            if (!sameSearch || last.sources != enabledSources()) search(videoId, title, artist, durationSeconds)
+        }
     }
 
     fun search(
@@ -67,11 +69,7 @@ class FindLyricsViewModel(
         _uiState.value = FindLyricsUiState(videoId = videoId, title = title, artist = artist, searching = true)
         searchJob =
             viewModelScope.launch {
-                val sources =
-                    dataStoreManager.lyricsSources
-                        .first()
-                        .filter { it.enabled }
-                        .map { it.source }
+                val sources = enabledSources()
                 _uiState.update { it.copy(sources = sources) }
                 lyricsCanvasRepository
                     .searchLyrics(dataStoreManager, sources, videoId, title, artist, durationSeconds)
@@ -79,4 +77,10 @@ class FindLyricsViewModel(
                 _uiState.update { it.copy(searching = false) }
             }
     }
+
+    private suspend fun enabledSources(): List<LyricsSource> =
+        dataStoreManager.lyricsSources
+            .first()
+            .filter { it.enabled }
+            .map { it.source }
 }
