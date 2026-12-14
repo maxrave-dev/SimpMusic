@@ -75,6 +75,12 @@ import simpmusic.composeapp.generated.resources.audio_output_playing_here
 import simpmusic.composeapp.generated.resources.audio_output_system_default
 import simpmusic.composeapp.generated.resources.audio_output_usb
 import simpmusic.composeapp.generated.resources.audio_output_wired
+import com.maxrave.domain.data.model.connect.ConnectStatus
+import com.maxrave.domain.repository.ConnectRepository
+import com.maxrave.simpmusic.connect.ConnectPlaybackHandler
+import com.maxrave.simpmusic.ui.icon.Computer
+import simpmusic.composeapp.generated.resources.connect_output_playing
+import simpmusic.composeapp.generated.resources.connect_output_section
 
 /**
  * [AppleMusicOutputSheet] wired straight to the player, for the Now Playing styles that only need
@@ -129,6 +135,10 @@ internal fun AppleMusicOutputSheet(
         val systemRoutePicker = rememberSystemRoutePicker()
         // Devices coming and going update the list on their own; the system's own route changing does not.
         LaunchedEffect(Unit) { onRefresh() }
+        // The other devices of the SimpMusic Connect group are outputs too, as in Spotify's picker.
+        val connectPlayback = koinInject<ConnectPlaybackHandler>()
+        val connectState by koinInject<ConnectRepository>().state.collectAsStateWithLifecycle()
+        val remoteDevice by connectPlayback.remoteDevice.collectAsStateWithLifecycle()
 
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -158,7 +168,7 @@ internal fun AppleMusicOutputSheet(
                         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp),
                     )
                     outputs.forEach { output ->
-                        val playingHere = output.isActive && !castState.isRemote
+                        val playingHere = output.isActive && !castState.isRemote && remoteDevice == null
                         OutputRow(
                             icon = output.icon(),
                             name = output.displayName(),
@@ -169,6 +179,8 @@ internal fun AppleMusicOutputSheet(
                                 // Coming back from a receiver: end the Cast session first, or the pick
                                 // would route a local player that is not the one playing.
                                 if (castState.isRemote) cast.disconnect()
+                                // Coming back from another Connect device: its playback moves here.
+                                if (remoteDevice != null) connectPlayback.playOn(null)
                                 onSelectOutput(output)
                                 closeSheet()
                             },
@@ -185,6 +197,39 @@ internal fun AppleMusicOutputSheet(
                             trailing = SimpIcons.ArrowForwardIos,
                             onClick = openPicker,
                         )
+                    }
+                    if (connectState.status == ConnectStatus.ONLINE && connectState.devices.isNotEmpty()) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            thickness = 1.dp,
+                            color = Color.White.copy(alpha = 0.10f),
+                        )
+                        Text(
+                            text = stringResource(Res.string.connect_output_section),
+                            style = typo().bodySmall,
+                            color = colors.subtitle,
+                            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 20.dp, top = 4.dp),
+                        )
+                        connectState.devices.forEach { device ->
+                            val selected = remoteDevice?.id == device.id
+                            OutputRow(
+                                icon = if (device.platform == "android" || device.platform == "ios") SimpIcons.Smartphone else SimpIcons.Computer,
+                                name = device.name,
+                                status =
+                                    when {
+                                        selected -> stringResource(Res.string.connect_output_playing)
+                                        device.track != null -> device.track?.let { "${it.title} · ${it.artist}" }
+                                        else -> null
+                                    },
+                                selected = selected,
+                                colors = colors,
+                                onClick = {
+                                    if (castState.isRemote) cast.disconnect()
+                                    connectPlayback.playOn(device.id)
+                                    closeSheet()
+                                },
+                            )
+                        }
                     }
                     if (cast.receivers.isNotEmpty()) {
                         HorizontalDivider(

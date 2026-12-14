@@ -121,6 +121,10 @@ import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import kotlin.math.pow
+import com.maxrave.simpmusic.connect.ConnectPlaybackHandler
+import org.jetbrains.compose.resources.stringResource
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.connect_playing_on
 
 /**
  * The Apple Music Now Playing style: a style-internal dock (Lyrics · [Output | Listen Together] ·
@@ -205,7 +209,14 @@ fun NowPlayingContentAppleMusic(
     val player = koinInject<MediaPlayerHandler>().player
     val audioOutputs by player.audioOutputs.collectAsStateWithLifecycle()
     val activeOutputName = audioOutputs.firstOrNull { it.isActive }?.displayName()
-    val outputName = if (state.castState.isRemote) state.castState.deviceName else activeOutputName
+    // Another device of the Connect group playing: the caption says which one, as Spotify's does.
+    val connectRemote by koinInject<ConnectPlaybackHandler>().remoteDevice.collectAsStateWithLifecycle()
+    val outputName =
+        when {
+            connectRemote != null -> stringResource(Res.string.connect_playing_on, connectRemote?.name.orEmpty())
+            state.castState.isRemote -> state.castState.deviceName
+            else -> activeOutputName
+        }
     var showOutputSheet by rememberSaveable { mutableStateOf(false) }
     val openOutput = { showOutputSheet = true }
 

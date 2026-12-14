@@ -46,14 +46,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.kyant.backdrop.highlight.Highlight
+import com.maxrave.domain.data.model.connect.ConnectStatus
+import com.maxrave.domain.repository.ConnectRepository
 import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.ui.icon.Add
+import com.maxrave.simpmusic.ui.icon.Devices
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.Sensors
 import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.home.ConnectDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.RadioBuilderDestination
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
@@ -64,6 +68,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.connect_title
 import simpmusic.composeapp.generated.resources.create
 import simpmusic.composeapp.generated.resources.create_playlist_description
 import simpmusic.composeapp.generated.resources.create_radio_description
@@ -93,6 +98,7 @@ fun CreateActions(
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val room by koinInject<ListenTogetherRepository>().room.collectAsStateWithLifecycle()
+    val connect by koinInject<ConnectRepository>().state.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var showPlaylistName by remember { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onBackground
@@ -121,6 +127,15 @@ fun CreateActions(
             if (room.inRoom) LiveRoomDot()
         }
     }
+    // SimpMusic Connect: the Devices page, wearing the dot while another device is playing.
+    val devicesButton: @Composable () -> Unit = {
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            IconButton(onClick = { navController.navigate(ConnectDestination) }) {
+                Icon(SimpIcons.Devices, contentDescription = stringResource(Res.string.connect_title), tint = tint)
+            }
+            if (connect.status == ConnectStatus.ONLINE && connect.devices.any { it.isPlaying }) LiveRoomDot()
+        }
+    }
     val settingsButton: @Composable () -> Unit = {
         if (onSettings != null) {
             IconButton(onClick = onSettings, modifier = Modifier.size(44.dp)) {
@@ -144,11 +159,13 @@ fun CreateActions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             createButton()
+            devicesButton()
             settingsButton()
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
             createButton()
+            devicesButton()
             settingsButton()
         }
     }

@@ -13,6 +13,7 @@ import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioQueueId
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.connect.UI_PLAYER_HANDLER
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.StringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import org.koin.core.qualifier.named
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.loading
@@ -33,7 +35,7 @@ import simpmusic.composeapp.generated.resources.loading
 abstract class BaseViewModel :
     ViewModel(),
     KoinComponent {
-    protected val mediaPlayerHandler: MediaPlayerHandler by inject<MediaPlayerHandler>()
+    protected val mediaPlayerHandler: MediaPlayerHandler by inject<MediaPlayerHandler>(named(UI_PLAYER_HANDLER))
     private val _nowPlayingVideoId: MutableStateFlow<String> = MutableStateFlow("")
 
     /**

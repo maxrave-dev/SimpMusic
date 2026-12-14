@@ -46,6 +46,8 @@ import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.ControlState
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.NowPlayingTrackState
+import com.maxrave.domain.data.model.connect.ConnectDevice
+import com.maxrave.simpmusic.connect.ConnectPlaybackHandler
 import com.maxrave.domain.mediaservice.handler.PlayerEvent
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
@@ -250,6 +252,15 @@ class SharedViewModel(
     private val lyricsTranslations = mutableMapOf<String, Job>()
 
     fun getQueueDataState() = mediaPlayerHandler.queueData
+
+    /** The Connect device the player shows and drives, or null while it is this one. */
+    val remoteDevice: StateFlow<ConnectDevice?> =
+        (mediaPlayerHandler as? ConnectPlaybackHandler)?.remoteDevice ?: MutableStateFlow(null)
+
+    /** Moves playback to [deviceId], or to this device when it is null. */
+    fun playOnConnectDevice(deviceId: String?) {
+        (mediaPlayerHandler as? ConnectPlaybackHandler)?.playOn(deviceId)
+    }
 
     val castState: StateFlow<GenericCastState> get() = mediaPlayerHandler.castState
 
@@ -1443,7 +1454,8 @@ class SharedViewModel(
                     // Apply to the player first: persisting to DataStore is a suspending disk write
                     // and must not sit between the user's gesture and the audible change.
                     mediaPlayerHandler.onPlayerEvent(PlayerEvent.UpdateVolume(newVolume))
-                    dataStoreManager.setPlayerVolume(newVolume)
+                    // Another device's volume is its own to keep: the level saved here is this player's.
+                    if (remoteDevice.value == null) dataStoreManager.setPlayerVolume(newVolume)
                 }
             }
         }

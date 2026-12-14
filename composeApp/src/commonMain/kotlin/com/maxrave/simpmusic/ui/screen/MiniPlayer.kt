@@ -152,6 +152,7 @@ import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.live_badge
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import simpmusic.composeapp.generated.resources.connect_playing_on
 
 private const val TAG = "MiniPlayer"
 
@@ -180,6 +181,9 @@ fun MiniPlayer(
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
+    // Another device of the Connect group is the one playing: say which, where the artist goes.
+    val connectRemote by sharedViewModel.remoteDevice.collectAsStateWithLifecycle()
+    val playingOn = connectRemote?.let { stringResource(Res.string.connect_playing_on, it.name) }
     // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
 
@@ -502,10 +506,15 @@ fun MiniPlayer(
                                                 )
                                             }
                                             Text(
-                                                text = (songEntity?.artistName?.connectArtists() ?: ""),
+                                                text = playingOn ?: (songEntity?.artistName?.connectArtists() ?: ""),
                                                 style = if (isFlat) typo().bodySmall.copy(fontSize = scaledSp(10)) else typo().bodySmall,
                                                 maxLines = 1,
-                                                color = if (isFlat) MaterialTheme.colorScheme.onSurfaceVariant else textColor,
+                                                color =
+                                                    when {
+                                                        playingOn != null -> MaterialTheme.colorScheme.primary
+                                                        isFlat -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                        else -> textColor
+                                                    },
                                                 modifier =
                                                     Modifier
                                                         .weight(1f)
@@ -831,9 +840,9 @@ fun MiniPlayer(
                                     )
                                 }
                                 Text(
-                                    text = (songEntity?.artistName?.connectArtists() ?: ""),
+                                    text = playingOn ?: (songEntity?.artistName?.connectArtists() ?: ""),
                                     style = typo().bodySmall,
-                                    color = textColor.copy(alpha = 0.7f),
+                                    color = if (playingOn != null) MaterialTheme.colorScheme.primary else textColor.copy(alpha = 0.7f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     // fill = false so the artist name gives the label room instead

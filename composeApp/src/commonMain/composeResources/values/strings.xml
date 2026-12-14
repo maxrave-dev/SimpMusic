@@ -1314,4 +1314,32 @@
     <string name="recognize_history">Recognized songs</string>
     <string name="recognize_history_empty">Songs you recognize are kept here</string>
     <string name="episode_time_left">%1$s left</string>
+    <!-- SimpMusic Connect -->
+    <string name="connect_title">Devices</string>
+    <string name="connect_intro">Link your devices with one code to see what each of them is playing, control it from here and move playback from one to another.</string>
+    <string name="connect_create">Set up on this device</string>
+    <string name="connect_have_code">I already have a code</string>
+    <string name="connect_code_hint">Connect code</string>
+    <string name="connect_join">Link</string>
+    <string name="connect_invalid_code">That code is not valid</string>
+    <string name="connect_code_label">Code for your other devices</string>
+    <string name="connect_code_desc">Type it in SimpMusic Connect on each of your other devices.</string>
+    <string name="connect_this_device">This device</string>
+    <string name="connect_rename">Rename</string>
+    <string name="connect_device_name">Device name</string>
+    <string name="connect_status_online">Connected</string>
+    <string name="connect_status_connecting">Connecting…</string>
+    <string name="connect_status_no_server">Relay server not set</string>
+    <string name="connect_server">Relay server</string>
+    <string name="connect_no_devices">No other device is online. Open SimpMusic Connect with the same code on another device.</string>
+    <string name="connect_nothing_playing">Nothing playing</string>
+    <string name="connect_play_here">Play here</string>
+    <string name="connect_transfer_to">Move to %1$s</string>
+    <string name="connect_playing_on">Playing on %1$s</string>
+    <string name="connect_queue">Queue</string>
+    <string name="connect_leave">Unlink this device</string>
+    <string name="connect_save">Save</string>
+    <string name="connect_cancel">Cancel</string>
+    <string name="connect_output_section">Devices on SimpMusic Connect</string>
+    <string name="connect_output_playing">Playing</string>
 </resources>

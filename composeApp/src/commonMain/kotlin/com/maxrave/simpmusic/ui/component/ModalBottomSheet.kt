@@ -347,6 +347,8 @@ import simpmusic.composeapp.generated.resources.your_youtube_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_playlists
 import simpmusic.composeapp.generated.resources.youtube_url
 import kotlin.math.sqrt
+import com.maxrave.simpmusic.connect.UI_PLAYER_HANDLER
+import org.koin.core.qualifier.named
 
 // The options of SleepTimerBottomSheet that are not a number of minutes, beside the minute presets.
 private const val END_OF_SONG_PRESET = Int.MAX_VALUE
@@ -1010,7 +1012,7 @@ fun QueueBottomSheet(
     /** Closes whatever screen hosts this sheet, before a row's sheet opens an artist or album page. */
     onNavigateToOtherScreen: () -> Unit,
     sharedViewModel: SharedViewModel = koinInject(),
-    musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
+    musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(named(UI_PLAYER_HANDLER)),
     dataStoreManager: DataStoreManager = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -1363,7 +1365,7 @@ enum class YouTubeDislikeState {
 private fun QueueItemActions(
     position: QueuePosition,
     onDone: () -> Unit,
-    musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
+    musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(named(UI_PLAYER_HANDLER)),
 ) {
     val coroutineScope = rememberCoroutineScope()
     val index = position.index
@@ -1911,7 +1913,7 @@ fun NowPlayingBottomSheet(
  */
 @Composable
 fun rememberAddToQueueBlock(): AddToQueueBlock? {
-    val handler = koinInject<MediaPlayerHandler>()
+    val handler = koinInject<MediaPlayerHandler>(named(UI_PLAYER_HANDLER))
     val dataStoreManager = koinInject<DataStoreManager>()
     val queueData by handler.queueData.collectAsState()
     val endlessQueueFlow =
@@ -1928,7 +1930,7 @@ fun rememberAddToQueueBlock(): AddToQueueBlock? {
  */
 @Composable
 fun AddToQueueBlock?.addToQueueLabel(): StringResource {
-    val queueData by koinInject<MediaPlayerHandler>().queueData.collectAsState()
+    val queueData by koinInject<MediaPlayerHandler>(named(UI_PLAYER_HANDLER)).queueData.collectAsState()
     return when (this) {
         null -> if (queueData?.data?.listTracks.isNullOrEmpty()) Res.string.create_new_queue_and_play else Res.string.add_to_queue
         AddToQueueBlock.RADIO -> Res.string.add_to_queue_disabled_radio

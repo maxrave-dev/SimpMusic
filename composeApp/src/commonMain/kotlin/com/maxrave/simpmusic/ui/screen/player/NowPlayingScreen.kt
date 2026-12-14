@@ -115,6 +115,8 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
+import com.maxrave.simpmusic.connect.UI_PLAYER_HANDLER
+import org.koin.core.qualifier.named
 
 private const val TAG = "NowPlayingScreen"
 
@@ -174,7 +176,7 @@ fun NowPlayingScreen(
 @Composable
 fun NowPlayingScreenContent(
     sharedViewModel: SharedViewModel = koinInject(),
-    mediaPlayerHandler: MediaPlayerHandler = koinInject(),
+    mediaPlayerHandler: MediaPlayerHandler = koinInject(named(UI_PLAYER_HANDLER)),
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,

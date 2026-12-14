@@ -5,6 +5,7 @@ import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.AnalyticsViewModel
 import com.maxrave.simpmusic.viewModel.BlockedContentViewModel
 import com.maxrave.simpmusic.viewModel.ListenTogetherSettingsViewModel
+import com.maxrave.simpmusic.viewModel.ConnectViewModel
 import com.maxrave.simpmusic.viewModel.ListenTogetherViewModel
 import com.maxrave.simpmusic.viewModel.ArtistViewModel
 import com.maxrave.simpmusic.viewModel.BrowseViewModel
@@ -39,11 +40,18 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.TasteViewModel
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
+import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import com.maxrave.simpmusic.connect.ConnectPlaybackHandler
+import com.maxrave.simpmusic.connect.UI_PLAYER_HANDLER
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val viewModelModule =
     module {
+        // The player as the UI sees it: the local one, or another device of the Connect group.
+        single { ConnectPlaybackHandler(get(), get(), get()) }
+        single<MediaPlayerHandler>(named(UI_PLAYER_HANDLER)) { get<ConnectPlaybackHandler>() }
         single {
             SharedViewModel(
                 get(),
@@ -255,6 +263,12 @@ val viewModelModule =
         }
         viewModel {
             ListenTogetherSettingsViewModel(get())
+        }
+        viewModel {
+            ConnectViewModel(
+                repository = get(),
+                handler = get(),
+            )
         }
         viewModel {
             ListenTogetherViewModel(

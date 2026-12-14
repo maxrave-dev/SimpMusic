@@ -80,6 +80,8 @@ import simpmusic.composeapp.generated.resources.continue_playing
 import simpmusic.composeapp.generated.resources.endless_queue
 import simpmusic.composeapp.generated.resources.now_playing
 import simpmusic.composeapp.generated.resources.radio_mix
+import com.maxrave.simpmusic.connect.UI_PLAYER_HANDLER
+import org.koin.core.qualifier.named
 
 /**
  * The QUEUE body: compact header, [Info][PlaylistAdd][Shuffle][Repeat] pills, a "Continue
@@ -103,7 +105,7 @@ internal fun AppleMusicQueueView(
     onOpenOutput: () -> Unit,
     modifier: Modifier = Modifier,
     dataStoreManager: DataStoreManager = koinInject(),
-    musicServiceHandler: MediaPlayerHandler = koinInject(),
+    musicServiceHandler: MediaPlayerHandler = koinInject(named(UI_PLAYER_HANDLER)),
 ) {
     val localDensity = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
