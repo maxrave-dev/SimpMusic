@@ -1,6 +1,12 @@
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -16,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.maxrave.simpmusic.Platform
@@ -51,6 +58,39 @@ internal inline fun <reified T : Any> NavGraphBuilder.screen(
     }
 }
 
+private const val PREDICTIVE_BACK_MS = 350
+
+// androidx.navigationevent.NavigationEvent.EDGE_RIGHT (same value as BackEventCompat.EDGE_RIGHT).
+private const val SWIPE_EDGE_RIGHT = 1
+
+// Holds the page fully opaque for the first 60% of the gesture, then fades it out, so the page
+// follows the finger like the system's own back preview and is already invisible when the
+// transition ends.
+private val LateFadeEasing = Easing { fraction -> ((fraction - 0.6f) / 0.4f).coerceIn(0f, 1f) }
+
+/**
+ * Android's predictive back between destinations. The library default only scales the page down
+ * to 70% and never fades it, so once the gesture was released the shrunken page vanished in one
+ * frame instead of finishing an animation. Here the page shrinks a little, moves away from the edge
+ * the swipe started at and fades out at the end, while the page below slides in from that
+ * side: the in-app preview Android itself shows. Linear timing so the page tracks the finger.
+ */
+private fun androidPredictivePopExit(swipeEdge: Int): ExitTransition {
+    val towardsRight = swipeEdge != SWIPE_EDGE_RIGHT
+    return scaleOut(tween(PREDICTIVE_BACK_MS, easing = LinearEasing), targetScale = 0.9f) +
+        slideOutHorizontally(tween(PREDICTIVE_BACK_MS, easing = LinearEasing)) { width ->
+            if (towardsRight) width / 8 else -width / 8
+        } +
+        fadeOut(tween(PREDICTIVE_BACK_MS, easing = LateFadeEasing))
+}
+
+private fun androidPredictivePopEnter(swipeEdge: Int): EnterTransition {
+    val fromLeft = swipeEdge != SWIPE_EDGE_RIGHT
+    return slideInHorizontally(tween(PREDICTIVE_BACK_MS, easing = LinearEasing)) { width ->
+        if (fromLeft) -width / 10 else width / 10
+    } + fadeIn(tween(PREDICTIVE_BACK_MS, easing = LinearEasing), initialAlpha = 0.6f)
+}
+
 @Composable
 @ExperimentalMaterial3Api
 @ExperimentalFoundationApi
@@ -77,6 +117,20 @@ fun AppNavigationGraph(
         },
         popExitTransition = {
             fadeOut() + slideOutHorizontally { it }
+        },
+        predictivePopEnterTransition = { edge ->
+            if (getPlatform() == Platform.Android) {
+                androidPredictivePopEnter(edge)
+            } else {
+                DefaultNavTransitions.predictivePopEnterTransition(this, edge)
+            }
+        },
+        predictivePopExitTransition = { edge ->
+            if (getPlatform() == Platform.Android) {
+                androidPredictivePopExit(edge)
+            } else {
+                DefaultNavTransitions.predictivePopExitTransition(this, edge)
+            }
         },
     ) {
         // Bottom bar destinations
