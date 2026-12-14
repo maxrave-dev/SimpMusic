@@ -9,15 +9,20 @@ import com.maxrave.domain.data.entities.NotificationEntity
 import com.maxrave.domain.extension.epochMillisToLocalDateTime
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.repository.CommonRepository
+import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import com.maxrave.simpmusic.service.test.notification.NotificationHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.xmlpull.v1.XmlPullParser
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -84,20 +89,18 @@ class RssFeedNotifyWork(
             }
         }
 
-    private fun fetchFeed(urlStr: String): String {
-        val connection =
-            (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 15_000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "SimpMusic")
+    // Through the app's engine, so the proxy, Secure DNS and "Downloaded music only" apply here too.
+    // A non-2xx answer throws, as HttpURLConnection's input stream did, and doWork retries.
+    private suspend fun fetchFeed(urlStr: String): String =
+        HttpClient(getEngine()) {
+            expectSuccess = true
+            install(HttpTimeout) {
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 15_000
             }
-        return try {
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
+        }.use { client ->
+            client.get(urlStr) { header(HttpHeaders.UserAgent, "SimpMusic") }.bodyAsText()
         }
-    }
 
     private fun parseRss(xml: String): List<RssItem> {
         val parser = Xml.newPullParser()

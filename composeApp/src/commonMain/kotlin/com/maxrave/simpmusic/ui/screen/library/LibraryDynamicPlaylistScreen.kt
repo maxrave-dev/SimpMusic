@@ -119,6 +119,7 @@ import simpmusic.composeapp.generated.resources.wrapped_recap_subtitle
 import simpmusic.composeapp.generated.resources.your_top_albums
 import simpmusic.composeapp.generated.resources.your_top_artists
 import simpmusic.composeapp.generated.resources.your_top_tracks
+import com.maxrave.simpmusic.ui.component.DownloadStatusCard
 
 @Composable
 @ExperimentalMaterial3Api
@@ -149,6 +150,7 @@ fun LibraryDynamicPlaylistScreen(
     val mostPlayed by viewModel.listMostPlayedSong.collectAsStateWithLifecycle()
     var tempMostPlayed by remember { mutableStateOf(emptyList<SongEntity>()) }
     val downloaded by viewModel.listDownloadedSong.collectAsStateWithLifecycle()
+    val downloadStatus by viewModel.downloadStatus.collectAsStateWithLifecycle()
     var tempDownloaded by remember { mutableStateOf(emptyList<SongEntity>()) }
     val cached by viewModel.listCachedSong.collectAsStateWithLifecycle()
     var tempCached by remember { mutableStateOf(emptyList<SongEntity>()) }
@@ -394,7 +396,9 @@ fun LibraryDynamicPlaylistScreen(
                 else -> {}
             }
         } else {
-            items(
+            // Read before the status card below: this `when` relies on the `if` chain around it having
+            // ruled out the other types, which a statement in between can hide from the compiler.
+            val songs =
                 when (type) {
                     LibraryDynamicPlaylistType.Downloaded -> {
                         if (query.isNotEmpty() && showSearchBar) {
@@ -455,7 +459,21 @@ fun LibraryDynamicPlaylistScreen(
                             artistLiked
                         }
                     }
-                },
+                }
+            if (type == LibraryDynamicPlaylistType.Downloaded) {
+                item(key = "download_status") {
+                    DownloadStatusCard(
+                        active = downloadStatus.active,
+                        paused = downloadStatus.paused,
+                        failed = downloadStatus.failed,
+                        onPauseAll = viewModel::pauseAllDownloads,
+                        onResume = viewModel::resumeAllDownloads,
+                        onRetry = viewModel::retryFailedDownloads,
+                    )
+                }
+            }
+            items(
+                songs,
                 key = { it.hashCode() },
             ) { song ->
                 SongFullWidthItems(

@@ -2,9 +2,9 @@
 
 package com.maxrave.simpmusic.recognition
 
+import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -174,7 +174,7 @@ internal object SongRecognizer {
         signature: String,
         sampleMs: Long,
     ): Recognition {
-        val client = HttpClient(Darwin) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
+        val client = HttpClient(getEngine()) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
         try {
             repeat(MAX_ATTEMPTS) { attempt ->
                 val response =

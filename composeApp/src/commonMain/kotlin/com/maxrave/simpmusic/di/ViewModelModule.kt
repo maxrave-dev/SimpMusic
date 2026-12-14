@@ -41,6 +41,7 @@ import com.maxrave.simpmusic.viewModel.TasteViewModel
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import com.maxrave.simpmusic.viewModel.MediaQualityViewModel
 
 val viewModelModule =
     module {
@@ -255,6 +256,9 @@ val viewModelModule =
         }
         viewModel {
             ListenTogetherSettingsViewModel(get())
+        }
+        viewModel {
+            MediaQualityViewModel(get())
         }
         viewModel {
             ListenTogetherViewModel(

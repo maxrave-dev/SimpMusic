@@ -99,12 +99,12 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.eygraber.uri.toKmpUri
+import com.maxrave.common.ITAG
 import com.maxrave.common.LIMIT_CACHE_SIZE
 import com.maxrave.common.QUALITY
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
-import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -356,7 +356,6 @@ import simpmusic.composeapp.generated.resources.developer_blog
 import simpmusic.composeapp.generated.resources.developer_blog_tagline
 import simpmusic.composeapp.generated.resources.discord_integration
 import simpmusic.composeapp.generated.resources.donation
-import simpmusic.composeapp.generated.resources.download_quality
 import simpmusic.composeapp.generated.resources.downloaded_cache
 import simpmusic.composeapp.generated.resources.enable_animated_artwork
 import simpmusic.composeapp.generated.resources.enable_canvas
@@ -503,7 +502,6 @@ import simpmusic.composeapp.generated.resources.proxy_port_message
 import simpmusic.composeapp.generated.resources.proxy_type
 import simpmusic.composeapp.generated.resources.proxy_username
 import simpmusic.composeapp.generated.resources.proxy_username_message
-import simpmusic.composeapp.generated.resources.quality
 import simpmusic.composeapp.generated.resources.radio_audio_only
 import simpmusic.composeapp.generated.resources.radio_audio_only_description
 import simpmusic.composeapp.generated.resources.skip_ai_artists
@@ -564,14 +562,47 @@ import simpmusic.composeapp.generated.resources.user_interface
 import simpmusic.composeapp.generated.resources.user_token
 import simpmusic.composeapp.generated.resources.version
 import simpmusic.composeapp.generated.resources.version_format
-import simpmusic.composeapp.generated.resources.video_download_quality
-import simpmusic.composeapp.generated.resources.video_quality
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.weekly
 import simpmusic.composeapp.generated.resources.what_segments_will_be_skipped
 import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
+import simpmusic.composeapp.generated.resources.youtube_auto_captions
+import simpmusic.composeapp.generated.resources.youtube_auto_captions_description
+import simpmusic.composeapp.generated.resources.youtube_transcript_for_videos
+import simpmusic.composeapp.generated.resources.youtube_transcript_for_videos_description
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import com.maxrave.ktorext.network.DohProbeFailure
+import com.maxrave.ktorext.network.DohProbeResult
+import com.maxrave.ktorext.network.DohProvider
+import androidx.compose.material3.LocalContentColor
+import org.jetbrains.compose.resources.StringResource
+import simpmusic.composeapp.generated.resources.secure_dns
+import simpmusic.composeapp.generated.resources.secure_dns_description
+import simpmusic.composeapp.generated.resources.secure_dns_off
+import simpmusic.composeapp.generated.resources.secure_dns_custom
+import simpmusic.composeapp.generated.resources.secure_dns_custom_url
+import simpmusic.composeapp.generated.resources.secure_dns_test_again
+import simpmusic.composeapp.generated.resources.secure_dns_testing
+import simpmusic.composeapp.generated.resources.secure_dns_millis
+import simpmusic.composeapp.generated.resources.secure_dns_works
+import simpmusic.composeapp.generated.resources.secure_dns_not_reachable
+import simpmusic.composeapp.generated.resources.secure_dns_unreachable
+import simpmusic.composeapp.generated.resources.secure_dns_not_doh
+import simpmusic.composeapp.generated.resources.secure_dns_no_answer
+import simpmusic.composeapp.generated.resources.secure_dns_timeout
+import simpmusic.composeapp.generated.resources.offline_only
+import simpmusic.composeapp.generated.resources.offline_only_description
+import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
+import simpmusic.composeapp.generated.resources.media_quality
+import simpmusic.composeapp.generated.resources.media_quality_summary
+import simpmusic.composeapp.generated.resources.media_quality_summary_desktop
+import simpmusic.composeapp.generated.resources.media_quality_kbps
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -645,7 +676,6 @@ fun SettingScreen(
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
     val smartDownloadsEnabled by viewModel.smartDownloadsEnabled.collectAsStateWithLifecycle()
     val smartDownloadsCount by viewModel.smartDownloadsCount.collectAsStateWithLifecycle()
-    val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
     val blogNotificationEnabled by viewModel.blogNotificationEnabled.collectAsStateWithLifecycle()
@@ -653,7 +683,6 @@ fun SettingScreen(
     val playVideo by remember { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val radioAudioOnly by remember { viewModel.radioAudioOnly.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val skipAiArtists by remember { viewModel.skipAiArtists.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
     val sendData by remember { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val normalizeVolume by remember { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val skipSilent by remember { viewModel.skipSilent.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
@@ -668,6 +697,8 @@ fun SettingScreen(
     val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
+    val youtubeTranscriptForVideos by viewModel.youtubeTranscriptForVideos.collectAsStateWithLifecycle()
+    val youtubeAutoCaptions by viewModel.youtubeAutoCaptions.collectAsStateWithLifecycle()
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
     val spotifyLyrics by viewModel.spotifyLyrics.collectAsStateWithLifecycle()
@@ -689,6 +720,10 @@ fun SettingScreen(
     val proxyPort by viewModel.proxyPort.collectAsStateWithLifecycle()
     val proxyUsername by viewModel.proxyUsername.collectAsStateWithLifecycle()
     val proxyPassword by viewModel.proxyPassword.collectAsStateWithLifecycle()
+    val secureDnsProvider by viewModel.secureDnsProvider.collectAsStateWithLifecycle()
+    val secureDnsCustomUrl by viewModel.secureDnsCustomUrl.collectAsStateWithLifecycle()
+    val offlineOnly by viewModel.offlineOnly.collectAsStateWithLifecycle()
+    val mobileQuality by viewModel.mobileQuality.collectAsStateWithLifecycle()
     val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
     val usageStatistics by viewModel.usageStatistics.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
@@ -776,6 +811,7 @@ fun SettingScreen(
         }
     }
     var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
+    var showSecureDnsDialog by rememberSaveable { mutableStateOf(false) }
     var showYouTubeAccountDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -1382,98 +1418,20 @@ fun SettingScreen(
                         },
                     )
                     SettingItem(
-                        title = stringResource(Res.string.quality),
-                        subtitle = quality ?: "",
+                        title = stringResource(Res.string.media_quality),
+                        subtitle =
+                            if (getPlatform() == Platform.Desktop) {
+                                stringResource(Res.string.media_quality_summary_desktop, kbpsLabel(quality), kbpsLabel(downloadQuality))
+                            } else {
+                                stringResource(
+                                    Res.string.media_quality_summary,
+                                    kbpsLabel(quality),
+                                    kbpsLabel(mobileQuality.ifEmpty { quality }),
+                                    kbpsLabel(downloadQuality),
+                                )
+                            },
                         smallSubtitle = true,
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                QUALITY.items.map { item ->
-                                                    (item.toString() == quality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.changeQuality(state.selectOne?.getSelected())
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.download_quality),
-                        subtitle = downloadQuality ?: "",
-                        smallSubtitle = true,
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.download_quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                QUALITY.items.map { item ->
-                                                    (item.toString() == downloadQuality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            state.selectOne?.getSelected()?.let { viewModel.setDownloadQuality(it) }
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.video_quality),
-                        subtitle = videoQuality ?: "",
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.video_quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                VIDEO_QUALITY.items.map { item ->
-                                                    (item.toString() == videoQuality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.changeVideoQuality(state.selectOne?.getSelected() ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.video_download_quality),
-                        subtitle = videoDownloadQuality ?: "",
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.video_download_quality) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                VIDEO_QUALITY.items.map { item ->
-                                                    (item.toString() == videoDownloadQuality) to item.toString()
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.setVideoDownloadQuality(state.selectOne?.getSelected() ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
+                        onClick = { navController.navigate(MediaQualityDestination) },
                     )
                     SettingItem(
                         title = stringResource(Res.string.auto_download_liked_songs),
@@ -1596,6 +1554,21 @@ fun SettingScreen(
                         switch = (combineLocalAndYouTubeLiked to { viewModel.setCombineLocalAndYouTubeLiked(it) })
                     )
                      */
+                    SettingItem(
+                        title = stringResource(Res.string.offline_only),
+                        subtitle = stringResource(Res.string.offline_only_description),
+                        switch = (offlineOnly to { viewModel.setOfflineOnly(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.secure_dns),
+                        subtitle =
+                            when (val provider = DohProvider.fromId(secureDnsProvider)) {
+                                null -> stringResource(Res.string.secure_dns_off)
+                                DohProvider.CUSTOM -> secureDnsCustomUrl
+                                else -> provider.label
+                            },
+                        onClick = { showSecureDnsDialog = true },
+                    )
                     SettingItem(
                         title = stringResource(Res.string.proxy),
                         subtitle = stringResource(Res.string.proxy_description),
@@ -2235,6 +2208,16 @@ fun SettingScreen(
                                 ),
                             )
                         },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.youtube_transcript_for_videos),
+                        subtitle = stringResource(Res.string.youtube_transcript_for_videos_description),
+                        switch = (youtubeTranscriptForVideos to { viewModel.setYoutubeTranscriptForVideos(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.youtube_auto_captions),
+                        subtitle = stringResource(Res.string.youtube_auto_captions_description),
+                        switch = (youtubeAutoCaptions to { viewModel.setYoutubeAutoCaptions(it) }),
                     )
                     SettingItem(
                         title = stringResource(Res.string.help_build_lyrics_database),
@@ -3621,6 +3604,18 @@ fun SettingScreen(
             }
         }
     }
+    if (showSecureDnsDialog) {
+        SecureDnsDialog(
+            currentProviderId = secureDnsProvider,
+            currentCustomUrl = secureDnsCustomUrl,
+            probe = viewModel::probeSecureDns,
+            onSet = { provider, url ->
+                viewModel.setSecureDns(provider, url)
+                showSecureDnsDialog = false
+            },
+            onDismiss = { showSecureDnsDialog = false },
+        )
+    }
     if (showAiModelPicker) {
         val aiModels by viewModel.aiModels.collectAsStateWithLifecycle()
         AiModelPickerDialog(
@@ -3949,15 +3944,16 @@ fun SettingScreen(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingTopBar(
+internal fun SettingTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    title: String = stringResource(Res.string.settings),
 ) {
     TopAppBar(
         title = {
             Text(
-                text = stringResource(Res.string.settings),
+                text = title,
                 style = typo().titleMedium,
             )
         },
@@ -4200,6 +4196,182 @@ private fun AiModelPickerDialog(
     )
 }
 
+/**
+ * Picks the Secure DNS provider. Opening it asks every preset one real DNS question (DohProbe) and
+ * shows the round trip beside each; a typed custom URL is asked as soon as typing stops, and only one
+ * that answered can be saved.
+ */
+@Composable
+private fun SecureDnsDialog(
+    currentProviderId: String,
+    currentCustomUrl: String,
+    probe: suspend (String) -> DohProbeResult,
+    onSet: (providerId: String, customUrl: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selected by rememberSaveable { mutableStateOf(DohProvider.fromId(currentProviderId)?.id.orEmpty()) }
+    var customUrl by rememberSaveable { mutableStateOf(currentCustomUrl) }
+    var round by remember { mutableIntStateOf(0) }
+    val presets = remember { DohProvider.entries.filter { it != DohProvider.CUSTOM } }
+    // No entry yet = still testing.
+    val presetResults = remember { mutableStateMapOf<DohProvider, DohProbeResult>() }
+    LaunchedEffect(round) {
+        presetResults.clear()
+        coroutineScope {
+            presets.forEach { provider -> launch { presetResults[provider] = probe(provider.url) } }
+        }
+    }
+    var customResult by remember { mutableStateOf<DohProbeResult?>(null) }
+    var customTesting by remember { mutableStateOf(false) }
+    LaunchedEffect(customUrl, round) {
+        customResult = null
+        val url = customUrl.trim()
+        if (url.isEmpty()) {
+            customTesting = false
+            return@LaunchedEffect
+        }
+        customTesting = true
+        // Wait for typing to stop before asking.
+        delay(600)
+        customResult = probe(url)
+        customTesting = false
+    }
+    val customSelected = selected == DohProvider.CUSTOM.id
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = stringResource(Res.string.secure_dns), style = typo().titleSmall)
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(text = stringResource(Res.string.secure_dns_description), style = typo().bodySmall)
+                TextButton(onClick = { round++ }) {
+                    Text(text = stringResource(Res.string.secure_dns_test_again), color = LocalContentColor.current)
+                }
+                SecureDnsRow(
+                    text = stringResource(Res.string.secure_dns_off),
+                    selected = selected.isEmpty(),
+                    trailing = null,
+                ) { selected = "" }
+                presets.forEach { provider ->
+                    SecureDnsRow(
+                        text = provider.label,
+                        selected = selected == provider.id,
+                        trailing = presetResults[provider],
+                        testing = provider !in presetResults,
+                    ) { selected = provider.id }
+                }
+                SecureDnsRow(
+                    text = stringResource(Res.string.secure_dns_custom),
+                    selected = customSelected,
+                    trailing = null,
+                ) { selected = DohProvider.CUSTOM.id }
+                if (customSelected) {
+                    TextField(
+                        value = customUrl,
+                        onValueChange = { customUrl = it.trim() },
+                        label = { Text(text = stringResource(Res.string.secure_dns_custom_url)) },
+                        placeholder = { Text(text = "https://…/dns-query") },
+                        singleLine = true,
+                        isError = customResult is DohProbeResult.Failed,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    )
+                    val line =
+                        when (val result = customResult) {
+                            null -> if (customTesting) stringResource(Res.string.secure_dns_testing) else null
+                            is DohProbeResult.Works -> stringResource(Res.string.secure_dns_works, result.millis.toString())
+                            is DohProbeResult.Failed -> stringResource(result.reason.message())
+                        }
+                    if (line != null) {
+                        Text(
+                            text = line,
+                            style = typo().bodySmall,
+                            color =
+                                when (customResult) {
+                                    is DohProbeResult.Failed -> MaterialTheme.colorScheme.error
+                                    is DohProbeResult.Works -> MaterialTheme.colorScheme.primary
+                                    null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSet(selected, customUrl) },
+                enabled = !customSelected || customResult is DohProbeResult.Works,
+            ) {
+                Text(text = stringResource(Res.string.change))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.cancel))
+            }
+        },
+    )
+}
+
+private fun DohProbeFailure.message(): StringResource =
+    when (this) {
+        DohProbeFailure.UNREACHABLE -> Res.string.secure_dns_unreachable
+        DohProbeFailure.NOT_DOH -> Res.string.secure_dns_not_doh
+        DohProbeFailure.NO_ANSWER -> Res.string.secure_dns_no_answer
+        DohProbeFailure.TIMEOUT -> Res.string.secure_dns_timeout
+    }
+
+/** One choice of [SecureDnsDialog]; [trailing] is the probe answer, shown at the end of the row. */
+@Composable
+private fun SecureDnsRow(
+    text: String,
+    selected: Boolean,
+    trailing: DohProbeResult?,
+    testing: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .padding(vertical = 2.dp)
+            .clickable(onClick = onClick)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = typo().bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        when (trailing) {
+            is DohProbeResult.Works ->
+                Text(
+                    text = stringResource(Res.string.secure_dns_millis, trailing.millis.toString()),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            is DohProbeResult.Failed ->
+                Text(
+                    text = stringResource(Res.string.secure_dns_not_reachable),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            null ->
+                if (testing) {
+                    Text(
+                        text = stringResource(Res.string.secure_dns_testing),
+                        style = typo().bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+        }
+    }
+}
+
 @Composable
 private fun AiModelRow(
     text: String,
@@ -4279,3 +4451,13 @@ private fun ColumnScope.ToneEffectRow(
     )
     AnimatedVisibility(visible = enabled && !casting && settingShown(title, description)) { panel() }
 }
+
+/** "256 kbps" for a stored audio-quality label, the label itself when it names no rate. */
+@Composable
+private fun kbpsLabel(label: String?): String {
+    val normalized = QUALITY.normalize(label)
+    // iOS plays each step's AAC rendition (see ITAG.aacStepOf), whose rate the label does not carry.
+    val kbps = if (getPlatform() == Platform.iOS) ITAG.aacKbpsOf(QUALITY.itagOf(normalized)) else qualityKbps(normalized)
+    return kbps?.let { stringResource(Res.string.media_quality_kbps, it.toString()) } ?: normalized
+}
+

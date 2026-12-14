@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic
 
+import com.maxrave.ktorext.getEngine
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,6 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.utils.VersionManager
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
 import io.sentry.kotlin.multiplatform.Scope
 import io.sentry.kotlin.multiplatform.Sentry
 import com.maxrave.domain.data.player.PlayerError
@@ -51,8 +51,19 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.maxrave.data.dataStore.closeIosDataStores
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
+import com.maxrave.domain.mediaservice.handler.ToastType
+import com.maxrave.simpmusic.utils.ComposeResUtils
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import multiplatform.network.cmptoast.ToastGravity
+import multiplatform.network.cmptoast.showToast
+import org.jetbrains.compose.resources.getString
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.explicit_content_blocked
+import simpmusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import org.koin.core.context.loadKoinModules
 import platform.UIKit.UIDevice
+import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
 
 private var initialized = false
 
@@ -94,10 +105,29 @@ private fun startIosKoin() {
         loadKoinModules(viewModelModule)
     }
     // Here rather than once at launch: restartIosApp builds a new handler each time it starts Koin again.
+    val handler = getKoin().get<MediaPlayerHandler>()
     if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
-        getKoin().get<MediaPlayerHandler>().pushPlayerError = ::reportPlayerError
+        handler.pushPlayerError = ::reportPlayerError
     }
+    handler.showToast = ::showPlayerToast
     VersionManager.initialize()
+}
+
+// The handler's toasts, worded as on Android and Desktop. The handler calls from its own threads and
+// the toast is UIKit, so it is shown from the main queue.
+private fun showPlayerToast(type: ToastType) {
+    MainScope().launch {
+        val message =
+            when (type) {
+                ToastType.ExplicitContent -> getString(Res.string.explicit_content_blocked)
+                ToastType.NotDownloaded -> ComposeResUtils.getResString(ComposeResUtils.StringType.OFFLINE_ONLY_NOT_DOWNLOADED)
+                is ToastType.PlayerError ->
+                    getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, type.error)
+                is ToastType.SponsorBlockSkip ->
+                    ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category)
+            }
+        showToast(message, ToastGravity.Bottom)
+    }
 }
 
 // As Android's crashlytics pushPlayerError: the stack trace when the player gave one; otherwise the old
@@ -154,8 +184,9 @@ fun MainViewController(): platform.UIKit.UIViewController {
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
-                    add(KtorNetworkFetcherFactory(HttpClient(Darwin)))
+                    add(KtorNetworkFetcherFactory(HttpClient(getEngine())))
                 }.diskCachePolicy(CachePolicy.ENABLED)
                 .networkCachePolicy(CachePolicy.ENABLED)
                 .diskCache(

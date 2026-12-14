@@ -25,6 +25,10 @@ import com.maxrave.domain.data.player.OutputMix
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.extension.toNetScapeString
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.ktorext.network.AppNetwork
+import com.maxrave.ktorext.network.DohProbe
+import com.maxrave.ktorext.network.DohProbeResult
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.ArtistRepository
@@ -237,6 +241,10 @@ class SettingsViewModel(
     val smartDownloadsCount: StateFlow<Int> = _smartDownloadsCount
     private val _youtubeSubtitleLanguage = MutableStateFlow<String>("")
     val youtubeSubtitleLanguage: StateFlow<String> = _youtubeSubtitleLanguage
+    private val _youtubeTranscriptForVideos = MutableStateFlow(false)
+    val youtubeTranscriptForVideos: StateFlow<Boolean> = _youtubeTranscriptForVideos
+    private val _youtubeAutoCaptions = MutableStateFlow(false)
+    val youtubeAutoCaptions: StateFlow<Boolean> = _youtubeAutoCaptions
     private val _lyricsOffsetMs = MutableStateFlow<Int>(0)
     val lyricsOffsetMs: StateFlow<Int> = _lyricsOffsetMs
     private val _preferredAudioLanguage = MutableStateFlow("")
@@ -273,6 +281,19 @@ class SettingsViewModel(
 
     private val _lyricsBackgroundPulse = MutableStateFlow(false)
     val lyricsBackgroundPulse: StateFlow<Boolean> = _lyricsBackgroundPulse
+
+    // Secure DNS, Downloaded music only, and the mobile-data audio quality the Media quality row sums up (NetworkPrefs).
+    private val _secureDnsProvider = MutableStateFlow("")
+    val secureDnsProvider: StateFlow<String> = _secureDnsProvider
+
+    private val _secureDnsCustomUrl = MutableStateFlow("")
+    val secureDnsCustomUrl: StateFlow<String> = _secureDnsCustomUrl
+
+    private val _offlineOnly = MutableStateFlow(false)
+    val offlineOnly: StateFlow<Boolean> = _offlineOnly
+
+    private val _mobileQuality = MutableStateFlow("")
+    val mobileQuality: StateFlow<String> = _mobileQuality
 
     private val _explicitContentEnabled = MutableStateFlow(false)
     val explicitContentEnabled: StateFlow<Boolean> = _explicitContentEnabled
@@ -387,6 +408,8 @@ class SettingsViewModel(
         getRadioAudioOnly()
         getSkipAiArtists()
         viewModelScope.launch { dataStoreManager.skipDislikedSongs.collect { _skipDislikedSongs.value = it } }
+        viewModelScope.launch { dataStoreManager.youtubeTranscriptForVideos.collect { _youtubeTranscriptForVideos.value = it } }
+        viewModelScope.launch { dataStoreManager.youtubeAutoCaptions.collect { _youtubeAutoCaptions.value = it } }
         viewModelScope.launch { dataStoreManager.pauseWhenMuted.collect { _pauseWhenMuted.value = it } }
         viewModelScope.launch { dataStoreManager.resumeLongTracks.collect { _resumeLongTracks.value = it } }
         getVideoQuality()
@@ -437,6 +460,18 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             dataStoreManager.getString(LYRICS_BACKGROUND_PULSE_KEY).collect { _lyricsBackgroundPulse.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.DOH_PROVIDER).collect { _secureDnsProvider.value = it.orEmpty() }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.DOH_CUSTOM_URL).collect { _secureDnsCustomUrl.value = it.orEmpty() }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.OFFLINE_ONLY).collect { _offlineOnly.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.MOBILE_QUALITY).collect { _mobileQuality.value = it.orEmpty() }
         }
         getExplicitContentEnabled()
         getDiscordLoggedIn()
@@ -675,6 +710,11 @@ class SettingsViewModel(
     /** A change made here runs a pass at once. Off an unmetered network it waits for the next app open instead. */
     private suspend fun runSmartDownloadsNow() {
         if (dataStoreManager.localTrackingEnabled.first() != DataStoreManager.TRUE) return
+        // Downloaded music only holds every automatic download: the first app open after it is off runs the pass.
+        if (AppNetwork.current.offlineOnly) {
+            dataStoreManager.setSmartDownloadsLastRun(0)
+            return
+        }
         if (!isOnUnmeteredNetwork()) {
             // Zero lets the next app open on Wi-Fi run the pass straight away, not a day later.
             dataStoreManager.setSmartDownloadsLastRun(0)
@@ -861,6 +901,26 @@ class SettingsViewModel(
     fun setTextSize(size: TextSize) {
         viewModelScope.launch {
             dataStoreManager.putString(TEXT_SIZE_KEY, size.name)
+        }
+    }
+
+    /** [providerId] is a `DohProvider.id`, empty for off; the custom URL is kept whatever is picked. */
+    fun setSecureDns(
+        providerId: String,
+        customUrl: String,
+    ) {
+        viewModelScope.launch {
+            dataStoreManager.putString(NetworkPrefs.DOH_CUSTOM_URL, customUrl.trim())
+            dataStoreManager.putString(NetworkPrefs.DOH_PROVIDER, providerId)
+        }
+    }
+
+    /** One real DNS question to [url], for the latency beside each Secure DNS choice. */
+    suspend fun probeSecureDns(url: String): DohProbeResult = DohProbe.probe(url)
+
+    fun setOfflineOnly(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(NetworkPrefs.OFFLINE_ONLY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
     }
 
@@ -1456,6 +1516,14 @@ class SettingsViewModel(
 
     fun setSkipDislikedSongs(skip: Boolean) {
         viewModelScope.launch { dataStoreManager.setSkipDislikedSongs(skip) }
+    }
+
+    fun setYoutubeTranscriptForVideos(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setYoutubeTranscriptForVideos(on) }
+    }
+
+    fun setYoutubeAutoCaptions(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setYoutubeAutoCaptions(on) }
     }
 
     fun setPauseWhenMuted(pause: Boolean) {

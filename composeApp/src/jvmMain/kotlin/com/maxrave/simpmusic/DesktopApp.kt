@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import multiplatform.network.cmptoast.ToastHost
 import multiplatform.network.cmptoast.showToast
+import com.maxrave.ktorext.network.applyAppNetwork
 import okhttp3.OkHttpClient
 import okio.FileSystem
 import org.jetbrains.compose.resources.getString
@@ -279,6 +280,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             when (type) {
                 ToastType.ExplicitContent -> {
                     runBlocking { getString(Res.string.explicit_content_blocked) }
+                }
+
+                ToastType.NotDownloaded -> {
+                    runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.OFFLINE_ONLY_NOT_DOWNLOADED) }
                 }
 
                 is ToastType.PlayerError -> {
@@ -526,7 +531,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                                 add(
                                     OkHttpNetworkFetcherFactory(
                                         callFactory = {
-                                            OkHttpClient()
+                                            OkHttpClient.Builder().applyAppNetwork().build()
                                         },
                                     ),
                                 )

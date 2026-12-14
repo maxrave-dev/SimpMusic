@@ -12,6 +12,7 @@ import com.maxrave.common.Config.SHARE
 import com.maxrave.common.Config.SONG_CLICK
 import com.maxrave.common.Config.VIDEO_CLICK
 import com.maxrave.common.LibraryChipType
+import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.STATUS_DONE
 import com.maxrave.domain.data.entities.AlbumEntity
@@ -38,6 +39,7 @@ import com.maxrave.domain.extension.isSong
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.NetworkPrefs
 import com.maxrave.domain.data.model.lyrics.LyricsCandidate
 import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -106,6 +108,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -144,6 +147,10 @@ import com.maxrave.domain.utils.Telemetry
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import com.maxrave.ktorext.network.AppNetwork
+import com.maxrave.simpmusic.utils.SmallerArtwork
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.delay
 
 // DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
 // so the ask comes back after an update - same policy as OPEN_APP_TIME.
@@ -423,6 +430,12 @@ class SharedViewModel(
                         "keep_yt_playlist_offline" to d.keepYouTubePlaylistOffline.on(),
                         "combine_liked" to d.combineLocalAndYouTubeLiked.on(),
                         "proxy" to if (d.usingProxy.first() == TRUE) d.proxyType.first().name.removePrefix("PROXY_TYPE_").lowercase() else "off",
+                        // The provider's id only; a custom URL is reported as "custom", never the URL.
+                        "secure_dns" to d.getString(NetworkPrefs.DOH_PROVIDER).first().orEmpty().ifEmpty { "off" },
+                        "offline_only" to key(NetworkPrefs.OFFLINE_ONLY),
+                        "audio_quality_mobile" to d.getString(NetworkPrefs.MOBILE_QUALITY).first().orEmpty().ifEmpty { "same" },
+                        "video_quality_mobile" to d.getString(NetworkPrefs.MOBILE_VIDEO_QUALITY).first().orEmpty().ifEmpty { "same" },
+                        "smaller_artwork_mobile" to key(NetworkPrefs.SMALLER_ARTWORK_MOBILE),
                     ),
                 "settings_playback" to
                     Telemetry.attributes(
@@ -473,6 +486,8 @@ class SharedViewModel(
                                 .filter { it.enabled }
                                 .joinToString(",") { it.source.id },
                         "prefer_word_sync" to d.preferWordSyncedLyrics.first().toString(),
+                        "youtube_transcript_for_videos" to d.youtubeTranscriptForVideos.first().toString(),
+                        "youtube_auto_captions" to d.youtubeAutoCaptions.first().toString(),
                         "lyrics_offset_ms" to d.lyricsOffsetMs.first().toString(),
                         "translation_language" to d.translationLanguage.first(),
                         "subtitle_language" to d.youtubeSubtitleLanguage.first(),
@@ -521,6 +536,17 @@ class SharedViewModel(
 
     init {
         startUsageStatistics()
+        if (getPlatform() == Platform.Desktop) {
+            viewModelScope.launch {
+                while (true) {
+                    runPlaylistUpdatesIfDue()
+                    delay(PLAYLIST_UPDATES_EVERY)
+                }
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.SMALLER_ARTWORK_MOBILE).collect { SmallerArtwork.enabled = it == TRUE }
+        }
         viewModelScope.launch {
             log("SharedViewModel init")
             if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {
@@ -582,8 +608,20 @@ class SharedViewModel(
                 }
             val lyricsSourcesJob =
                 launch {
-                    combine(dataStoreManager.lyricsSources, dataStoreManager.preferWordSyncedLyrics, ::Pair).collectLatest {
+                    combine(
+                        dataStoreManager.lyricsSources,
+                        dataStoreManager.preferWordSyncedLyrics,
+                        dataStoreManager.youtubeAutoCaptions,
+                        ::Triple,
+                    ).collectLatest {
                         refetchLyrics()
+                    }
+                }
+            val transcriptForVideosJob =
+                launch {
+                    // Only a video's lyrics depend on it; the first value is the one already in use.
+                    dataStoreManager.youtubeTranscriptForVideos.drop(1).collectLatest {
+                        if (nowPlayingState.value?.mediaItem?.isVideo() == true) refetchLyrics()
                     }
                 }
             val shareSavedLyricsJob =
@@ -1526,6 +1564,8 @@ class SharedViewModel(
             viewModelScope.launch {
                 if (dataStoreManager.smartDownloadsEnabled.first() != TRUE) return@launch
                 if (dataStoreManager.localTrackingEnabled.first() != TRUE) return@launch
+                // Downloaded music only pauses every automatic download until it is turned off.
+                if (AppNetwork.current.offlineOnly) return@launch
                 val nowMillis = Clock.System.now().toEpochMilliseconds()
                 val sinceLastRun = nowMillis - dataStoreManager.smartDownloadsLastRun.first()
                 // A last run stamped in the future (the clock was moved back) does not block the pass.
@@ -1536,6 +1576,31 @@ class SharedViewModel(
                 dataStoreManager.setSmartDownloadsLastRun(nowMillis)
                 songRepository.runSmartDownloads(dataStoreManager.smartDownloadsCount.first())
             }
+    }
+
+    private var playlistUpdatesJob: Job? = null
+
+    /**
+     * Downloaded playlists pick up their new songs without being opened: at most every 6 hours, on
+     * Wi-Fi (any network on Desktop, which has no mobile data), never while Downloaded music only is
+     * on. Android and iOS ask when the app comes to the front, the only time Android lets a download
+     * service start; Desktop asks at launch and every 6 hours while it runs.
+     */
+    /** Returns the pass (or the one already running), so a background task can wait for it to end. */
+    fun runPlaylistUpdatesIfDue(): Job {
+        playlistUpdatesJob?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope
+            .launch {
+                if (AppNetwork.current.offlineOnly) return@launch
+                val nowMillis = Clock.System.now().toEpochMilliseconds()
+                val lastRun = dataStoreManager.getString(PLAYLIST_UPDATES_LAST_RUN_KEY).first()?.toLongOrNull() ?: 0L
+                // A run stamped in the future (the clock was moved back) does not block the pass.
+                if (nowMillis - lastRun in 0 until PLAYLIST_UPDATES_EVERY.inWholeMilliseconds) return@launch
+                if (getPlatform() != Platform.Desktop && !isOnUnmeteredNetwork()) return@launch
+                // Stamped first, as Smart downloads does: a failing pass is not retried at every launch.
+                dataStoreManager.putString(PLAYLIST_UPDATES_LAST_RUN_KEY, nowMillis.toString())
+                playlistRepository.updateDownloadedPlaylists()
+            }.also { playlistUpdatesJob = it }
     }
 
     private fun getFormat(mediaId: String?) {
@@ -1915,6 +1980,8 @@ class SharedViewModel(
      * The lyrics of [song]. A copy the user picked is shown as it is. Otherwise the sources are asked in the
      * user's order and the first with lyrics gives them; with "Prefer word by word" its lyrics are shown while
      * the ones below are still asked, until one has times for every word. When none has any, the saved copy.
+     * With "Always use YouTube transcript for video" a video asks YouTube first, even with that source off, and
+     * its transcript is shown as it is; the list is asked only when the video has none.
      *
      * One fetch at a time: the next song's takes over from this one.
      */
@@ -1950,9 +2017,22 @@ class SharedViewModel(
                             ?.artist
                         ?: ""
                 val preferWordSynced = dataStoreManager.preferWordSyncedLyrics.first()
+                // "Video" as the player has it: the item it plays as a video when video playback is on.
+                // Its media id carries the video prefix, so it is matched without it.
+                val transcriptFirst =
+                    dataStoreManager.youtubeTranscriptForVideos.first() &&
+                        nowPlayingState.value
+                            ?.mediaItem
+                            ?.takeIf { it.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO) == videoId }
+                            ?.isVideo() == true
+                val transcript = if (transcriptFirst) askForLyrics(LyricsSource.YOUTUBE, song, artist, duration) else null
+                var best: SourceLyrics? = transcript
+                // Counted from here, so a video without a transcript leaves the list the time it always had.
                 val started = TimeSource.Monotonic.markNow()
-                var best: SourceLyrics? = null
                 for (setting in dataStoreManager.lyricsSources.first()) {
+                    // A transcript settles a video's lyrics, and a video without one is not asked again.
+                    if (transcript != null) break
+                    if (transcriptFirst && setting.source == LyricsSource.YOUTUBE) continue
                     if (!setting.enabled) continue
                     if (started.elapsedNow() > LYRICS_FETCH_LIMIT) break
                     val found = askForLyrics(setting.source, song, artist, duration) ?: continue
@@ -1965,6 +2045,16 @@ class SharedViewModel(
                     showSavedLyrics(videoId, duration)
                     return@launch
                 }
+                // The saved AI translations are kept per video, not per text: lyrics other than the ones saved
+                // (the transcript switch turned, or another source answering) would show them under the wrong
+                // lines. Only the final lyrics count: a line-synced copy shown on the way to a word-synced one
+                // must not cost the word-synced one its translation on every play.
+                val savedLines = saved?.toLyrics()?.lines?.map { it.startTimeMs to it.words }
+                if (savedLines != null && savedLines != best.lyrics.lines?.map { it.startTimeMs to it.words }) {
+                    lyricsCanvasRepository.removeAllTranslatedLyrics(videoId)
+                }
+                // A translation still running was made for the lyrics shown before; it must not land on these.
+                lyricsTranslations.remove(videoId)?.cancel()
                 resetLyricsVoteState()
                 updateLyrics(videoId, duration, best.lyrics, false, best.provider)
                 // updateLyrics saves only the song still playing; this keeps them for one that just ended.
@@ -1991,7 +2081,12 @@ class SharedViewModel(
                     if (source == LyricsSource.YOUTUBE) {
                         val captions =
                             lyricsCanvasRepository
-                                .getYouTubeCaption(dataStoreManager.youtubeSubtitleLanguage.first(), song.videoId)
+                                .getYouTubeCaption(
+                                    dataStoreManager.youtubeSubtitleLanguage.first(),
+                                    song.videoId,
+                                    // Captions YouTube generated itself only with "Allow auto-generated captions".
+                                    dataStoreManager.youtubeAutoCaptions.first(),
+                                )
                                 .firstOrNull()
                                 ?.data
                         translated = captions?.second
@@ -2727,3 +2822,8 @@ sealed class VoteState {
  * of a track onwards.
  */
 private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".m3u8")
+
+/** When downloaded playlists were last checked for new songs (epoch millis), a single value. */
+private const val PLAYLIST_UPDATES_LAST_RUN_KEY = "downloaded_playlists_last_check"
+private val PLAYLIST_UPDATES_EVERY = 6.hours
+
