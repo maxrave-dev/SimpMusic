@@ -3,7 +3,10 @@ package com.maxrave.simpmusic.ui.navigation.graph
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleOut
@@ -17,7 +20,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -43,13 +50,27 @@ import com.maxrave.simpmusic.ui.screen.library.MixForYouScreen
 import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
 
+@OptIn(ExperimentalAnimationApi::class)
 internal inline fun <reified T : Any> NavGraphBuilder.screen(
     crossinline content: @Composable (NavBackStackEntry) -> Unit,
 ) {
     composable<T> { entry ->
         if (getPlatform() == Platform.Android) {
+            // A page leaving the screen rounds its corners as it shrinks, like the system's own
+            // back preview. Driven by the same (seekable) transition, so it follows the finger.
+            val corner by transition.animateDp(
+                transitionSpec = { tween(PREDICTIVE_BACK_MS, easing = PreviewEasing) },
+                label = "pageCorner",
+            ) { state ->
+                if (state == EnterExitState.PostExit) PREDICTIVE_BACK_CORNER else 0.dp
+            }
             // Predictive back scales the destination. Its background must move with it.
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (corner > 0.dp) Modifier.clip(RoundedCornerShape(corner)) else Modifier)
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
                 content(entry)
             }
         } else {
@@ -58,37 +79,60 @@ internal inline fun <reified T : Any> NavGraphBuilder.screen(
     }
 }
 
-private const val PREDICTIVE_BACK_MS = 350
+internal val PREDICTIVE_BACK_CORNER = 28.dp
+
+internal const val PREDICTIVE_BACK_MS = 450
 
 // androidx.navigationevent.NavigationEvent.EDGE_RIGHT (same value as BackEventCompat.EDGE_RIGHT).
 private const val SWIPE_EDGE_RIGHT = 1
 
-// Holds the page fully opaque for the first 60% of the gesture, then fades it out, so the page
-// follows the finger like the system's own back preview and is already invisible when the
-// transition ends.
-private val LateFadeEasing = Easing { fraction -> ((fraction - 0.6f) / 0.4f).coerceIn(0f, 1f) }
+// The part of the transition the finger drives: a back swipe rarely travels past 40% of the
+// screen, so the whole preview (shrink, shift, corners) happens inside it. What is left runs only
+// once the finger lifts, and that is where the page leaves.
+internal const val PREVIEW_END = 0.4f
+
+// Shrinks during the preview, then holds.
+internal val PreviewEasing = Easing { f -> (f / PREVIEW_END).coerceAtMost(1f) }
+
+// A small shift during the preview (12% of the final travel), then the page accelerates off the
+// screen once the gesture is committed.
+private val ShiftThenLeaveEasing =
+    Easing { f ->
+        if (f <= PREVIEW_END) {
+            0.12f * f / PREVIEW_END
+        } else {
+            val t = (f - PREVIEW_END) / (1f - PREVIEW_END)
+            0.12f + 0.88f * t * t
+        }
+    }
+
+// Fades only in the last moments, when the page is already mostly off screen: no double exposure.
+private val EndFadeEasing = Easing { f -> ((f - 0.85f) / 0.15f).coerceIn(0f, 1f) }
 
 /**
- * Android's predictive back between destinations. The library default only scales the page down
- * to 70% and never fades it, so once the gesture was released the shrunken page vanished in one
- * frame instead of finishing an animation. Here the page shrinks a little, moves away from the edge
- * the swipe started at and fades out at the end, while the page below slides in from that
- * side: the in-app preview Android itself shows. Linear timing so the page tracks the finger.
+ * Android's predictive back between destinations, after the system's own back preview. While the
+ * finger moves, the page shrinks to 90%, rounds its corners and shifts slightly away from the edge
+ * the swipe started at; the page below sits a little behind, dimmed. When the gesture is committed
+ * the page slides off the screen and the one below settles into place. Nothing cross-fades, so the
+ * two pages never show through each other.
+ *
+ * The library default only scaled the page to 70% and never faded it, so on release the shrunken
+ * page vanished in one frame.
  */
 private fun androidPredictivePopExit(swipeEdge: Int): ExitTransition {
     val towardsRight = swipeEdge != SWIPE_EDGE_RIGHT
-    return scaleOut(tween(PREDICTIVE_BACK_MS, easing = LinearEasing), targetScale = 0.9f) +
-        slideOutHorizontally(tween(PREDICTIVE_BACK_MS, easing = LinearEasing)) { width ->
-            if (towardsRight) width / 8 else -width / 8
+    return scaleOut(tween(PREDICTIVE_BACK_MS, easing = PreviewEasing), targetScale = 0.9f) +
+        slideOutHorizontally(tween(PREDICTIVE_BACK_MS, easing = ShiftThenLeaveEasing)) { width ->
+            if (towardsRight) width else -width
         } +
-        fadeOut(tween(PREDICTIVE_BACK_MS, easing = LateFadeEasing))
+        fadeOut(tween(PREDICTIVE_BACK_MS, easing = EndFadeEasing))
 }
 
 private fun androidPredictivePopEnter(swipeEdge: Int): EnterTransition {
     val fromLeft = swipeEdge != SWIPE_EDGE_RIGHT
-    return slideInHorizontally(tween(PREDICTIVE_BACK_MS, easing = LinearEasing)) { width ->
-        if (fromLeft) -width / 10 else width / 10
-    } + fadeIn(tween(PREDICTIVE_BACK_MS, easing = LinearEasing), initialAlpha = 0.6f)
+    return slideInHorizontally(tween(PREDICTIVE_BACK_MS, easing = FastOutSlowInEasing)) { width ->
+        if (fromLeft) -width / 12 else width / 12
+    } + fadeIn(tween(PREDICTIVE_BACK_MS, easing = FastOutSlowInEasing), initialAlpha = 0.5f)
 }
 
 @Composable
