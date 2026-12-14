@@ -823,6 +823,7 @@
     <string name="exit_selection">Cerrar selección</string>
     <string name="remove_from_playlist">Eliminar de la lista</string>
     <!-- Listen Together -->
+    <string name="listen_together">Listen Together</string>
     <string name="lt_tagline">Una canción, una posición, juntos. Crea una sala y comparte el código con amigos.</string>
     <string name="lt_not_connected">Desconectado</string>
     <string name="lt_connected">Conectado</string>
@@ -1005,6 +1006,7 @@
     <string name="library_sync_just_now">ahora mismo</string>
     <string name="library_sync_minutes_ago">hace %1$d min</string>
     <string name="library_sync_desktop_instructions">En tu teléfono, abre SimpMusic → Ajustes → Sincronización de biblioteca y escanea este código.</string>
+    <string name="library_sync_windows_public">Windows está bloqueando tus teléfonos. Esta red está configurada como pública, así que Windows rechaza las conexiones de otros dispositivos. Configúrala como privada.</string>
     <string name="library_sync_open_network_settings">Abrir ajustes de red</string>
     <string name="library_sync_port_in_use">Otra app está usando el puerto 48517. Ciérrala e inténtalo de nuevo.</string>
     <string name="library_sync_failed">Algo salió mal: %1$s</string>
@@ -1198,23 +1200,4 @@
     <string name="app_icon_minimalism_dark">Minimalismo oscuro</string>
     <string name="app_icon_pixel">Píxel</string>
     <string name="app_icon_close_warning">Cambiar el icono de la app cerrará la app. Vuelve a abrirla desde el nuevo icono. ¿Seguro?</string>
-    <string name="desktop_lyrics_view">Vista</string>
-    <string name="desktop_lyrics_split">Portada y letras</string>
-    <string name="desktop_lyrics_only">Solo letras</string>
-    <string name="desktop_lyrics_ambient">Solo reproductor</string>
-    <string name="windows_fullscreen">Pantalla completa (F11)</string>
-    <string name="windows_exit_fullscreen">Salir de pantalla completa (Esc)</string>
-    <string name="desktop_lyrics_exit">Volver al reproductor</string>
-    <string name="desktop_play">Reproducir</string>
-    <string name="desktop_pause">Pausar</string>
-    <string name="desktop_previous">Pista anterior</string>
-    <string name="desktop_next">Pista siguiente</string>
-    <string name="desktop_mute">Silenciar</string>
-    <string name="desktop_unmute">Activar sonido</string>
-    <string name="listen_together">Sesión compartida</string>
-    <string name="devices_room_description">Escucha música con otras personas en una sesión compartida</string>
-    <string name="devices_google">Vincular Google / YouTube Music</string>
-    <string name="devices_google_description">Vincula la sesión de YouTube Music desde SimpMusic en Android</string>
-    <string name="devices_google_sign_in">Iniciar sesión en YouTube Music en este equipo</string>
-    <string name="library_sync_windows_public">Windows está bloqueando tus teléfonos. Esta red está configurada como pública, así que Windows rechaza las conexiones de otros dispositivos. Configúrala como privada.</string>
 </resources>

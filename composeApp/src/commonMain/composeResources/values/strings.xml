@@ -1094,7 +1094,7 @@
     <string name="library_sync_just_now">just now</string>
     <string name="library_sync_minutes_ago">%1$d min ago</string>
     <string name="library_sync_desktop_instructions">On your phone, open SimpMusic → Settings → Library sync, then scan this code.</string>
-    <string name="library_sync_windows_public">Windows may block incoming connections on the selected network because its profile is Public. To connect over the internet, use the Tailscale address if both devices are connected to your Tailscale network.</string>
+    <string name="library_sync_windows_public">Windows is blocking your phones. This network is set to Public, so Windows refuses connections from other devices. Set it to Private.</string>
     <string name="library_sync_open_network_settings">Open network settings</string>
     <string name="library_sync_port_in_use">Another app is using port 48517. Close it and try again.</string>
     <string name="library_sync_failed">Something went wrong: %1$s</string>
