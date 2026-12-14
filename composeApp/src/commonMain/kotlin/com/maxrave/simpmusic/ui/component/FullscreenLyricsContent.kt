@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,21 +32,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -59,10 +64,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -94,9 +107,12 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
 import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PictureInPictureAlt
+import com.maxrave.simpmusic.ui.icon.Pause
+import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.AvTimer
@@ -127,7 +143,19 @@ import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.desktop_lyrics_ambient
+import simpmusic.composeapp.generated.resources.desktop_lyrics_only
+import simpmusic.composeapp.generated.resources.desktop_lyrics_split
+import simpmusic.composeapp.generated.resources.desktop_lyrics_view
+import simpmusic.composeapp.generated.resources.desktop_lyrics_exit
+import simpmusic.composeapp.generated.resources.desktop_mute
+import simpmusic.composeapp.generated.resources.desktop_unmute
+import simpmusic.composeapp.generated.resources.desktop_play
+import simpmusic.composeapp.generated.resources.desktop_pause
+import simpmusic.composeapp.generated.resources.lyrics_offset
+import simpmusic.composeapp.generated.resources.open_miniplayer
 import simpmusic.composeapp.generated.resources.share_lyrics
 import simpmusic.composeapp.generated.resources.unavailable
 import kotlin.math.PI
@@ -137,16 +165,20 @@ import kotlin.math.sin
 // The gutter this sheet has always used for its lyrics column.
 private val FULLSCREEN_LYRICS_GUTTER = 50.dp
 
-// Landscape insets. Desktop's top leaves room for the chrome row drawn over the layout (a 48dp
-// pill inside 12dp of padding); Android's sits below the status bar instead.
-private val LANDSCAPE_DESKTOP_TOP_PADDING = 72.dp
-private val LANDSCAPE_ANDROID_TOP_PADDING = 24.dp
+private val WINDOWS_LYRICS_BAR_HEIGHT = 48.dp
+private val LANDSCAPE_TOP_PADDING = WINDOWS_LYRICS_BAR_HEIGHT + 16.dp
 private val LANDSCAPE_BOTTOM_PADDING = 32.dp
 
 // Apple Music's desktop full-screen player caps its artwork well short of the column it sits in.
 private val LANDSCAPE_ARTWORK_MAX_SIZE = 420.dp
 
 private val CHROME_VOLUME_SLIDER_WIDTH = 120.dp
+
+private enum class DesktopLyricsView(val label: StringResource) {
+    Split(Res.string.desktop_lyrics_split),
+    Lyrics(Res.string.desktop_lyrics_only),
+    Player(Res.string.desktop_lyrics_ambient),
+}
 
 /**
  * The fullscreen lyrics page, hosted the way Now Playing is: [FullscreenLyricsSheet] puts it in a
@@ -167,6 +199,67 @@ fun FullscreenLyricsContent(
     nowPlayingStyle: String,
     onDismiss: () -> Unit,
 ) {
+    val windowsTitleBar = LocalWindowsTitleBar.current
+    if (windowsTitleBar != null) {
+        var view by rememberSaveable { mutableStateOf(DesktopLyricsView.Split) }
+        val backdrop = rememberBackdrop(Color.Black)
+        val viewOptions: @Composable () -> Unit = {
+            DesktopLyricsViewMenu(view = view, onSelect = { view = it })
+        }
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.F11 || (event.key == Key.Escape && windowsTitleBar.isFullscreen()))
+                    ) {
+                        windowsTitleBar.toggleFullscreen()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                .focusRequester(focusRequester)
+                .focusable(),
+        ) {
+            FullscreenLyricsLandscape(
+                sharedViewModel = sharedViewModel,
+                color = color,
+                state = state,
+                actions = actions,
+                nowPlayingStyle = nowPlayingStyle,
+                backdrop = backdrop,
+                view = view,
+                viewOptions = viewOptions,
+            )
+            if (view == DesktopLyricsView.Lyrics) {
+                Row(
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    viewOptions()
+                    IconButton(onClick = { sharedViewModel.onUIEvent(UIEvent.PlayPause) }) {
+                        val playing = state.controllerState.isPlaying
+                        Icon(
+                            imageVector = if (playing) SimpIcons.Pause else SimpIcons.PlayArrow,
+                            contentDescription = stringResource(if (playing) Res.string.desktop_pause else Res.string.desktop_play),
+                            tint = Color.White,
+                        )
+                    }
+                }
+            }
+            FullscreenLyricsDesktopChrome(
+                sharedViewModel = sharedViewModel,
+                onDismiss = onDismiss,
+                showTiming = view != DesktopLyricsView.Player && state.screenData.lyricsData.hasTiming(),
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
+        return
+    }
     // The Apple Music renderer applies its own gutter inside LyricsView — it has to, because the
     // blur needs margin of its own to spill into and a caller-side gutter leaves it sliced flat at
     // the edge. This sheet's own 50dp then stacked on top of it, insetting the text by 70dp.
@@ -252,9 +345,7 @@ fun FullscreenLyricsContent(
     val screenInfo = getScreenSizeInfo()
     val isDesktop = getPlatform() == Platform.Desktop
     val isLandscape = isDesktop && screenInfo.wDP > screenInfo.hDP
-    // Glass source for the Desktop chrome. Each layout marks its own background with it, and the
-    // pills are always drawn as siblings of that background — nesting them inside the source is
-    // the render-feedback loop that crashes the RuntimeShader.
+    // Each layout marks its background so the lyrics controls can draw glass over it.
     val backdrop = rememberBackdrop(Color.Black)
 
     Box(
@@ -284,8 +375,8 @@ fun FullscreenLyricsContent(
             if (isDesktop) {
                 FullscreenLyricsDesktopChrome(
                     sharedViewModel = sharedViewModel,
-                    backdrop = backdrop,
                     onDismiss = onDismiss,
+                    showTiming = screenDataState.lyricsData.hasTiming(),
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
@@ -326,8 +417,8 @@ fun FullscreenLyricsContent(
                     if (isDesktop) {
                         FullscreenLyricsDesktopChrome(
                             sharedViewModel = sharedViewModel,
-                            backdrop = backdrop,
                             onDismiss = onDismiss,
+                            showTiming = false,
                         )
                     }
 
@@ -820,13 +911,24 @@ private fun FullscreenLyricsLandscape(
     actions: NowPlayingContentActions,
     nowPlayingStyle: String,
     backdrop: PlatformBackdrop,
+    view: DesktopLyricsView = DesktopLyricsView.Split,
+    viewOptions: (@Composable () -> Unit)? = null,
 ) {
-    val localDensity = LocalDensity.current
+    val useWindowsBar = viewOptions != null
+    val animatedBackground = rememberAnimatedLyricsBackground()
     Box(modifier = Modifier.fillMaxSize()) {
-        // The glass backdrop source. The Desktop chrome drawn over this layout is a sibling of this
-        // whole Box, never a child of it.
-        Box(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-            if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC) {
+        // The lyrics controls are siblings of their glass backdrop source.
+        val backgroundModifier =
+            if (useWindowsBar) Modifier.fillMaxSize() else Modifier.fillMaxSize().layerBackdrop(backdrop)
+        Box(modifier = backgroundModifier) {
+            if (useWindowsBar && (view == DesktopLyricsView.Player || !animatedBackground)) {
+                val gradient = remember(color) {
+                    Brush.verticalGradient(
+                        listOf(lerp(Color(0xFF191C23), color, 0.45f), lerp(Color(0xFF111318), color, 0.16f)),
+                    )
+                }
+                Box(Modifier.fillMaxSize().background(gradient))
+            } else if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC) {
                 // The same seed rule the Apple Music page applies: the shell's colour starts on black
                 // and only turns into the palette colour once the palette resolves.
                 val paletteColor = state.startColor.value
@@ -836,7 +938,7 @@ private fun FullscreenLyricsLandscape(
                     actions = actions,
                     seedColor = if (paletteColor == Color.Black) seed else paletteColor,
                 )
-            } else if (rememberAnimatedLyricsBackground()) {
+            } else if (animatedBackground) {
                 LyricsFlowBackground(
                     artwork = state.screenData.bitmap,
                     videoId = state.videoId,
@@ -851,151 +953,157 @@ private fun FullscreenLyricsLandscape(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(
-                        top =
-                            if (getPlatform() == Platform.Desktop) {
-                                LANDSCAPE_DESKTOP_TOP_PADDING
-                            } else {
-                                LANDSCAPE_ANDROID_TOP_PADDING +
-                                    with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() }
-                            },
-                        bottom = LANDSCAPE_BOTTOM_PADDING,
-                    ),
+                    .padding(top = LANDSCAPE_TOP_PADDING, bottom = LANDSCAPE_BOTTOM_PADDING),
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .weight(0.45f)
-                        .fillMaxHeight(),
-                contentAlignment = Alignment.Center,
-            ) {
-                BoxWithConstraints {
-                    val artworkSize = minOf(maxWidth * 0.75f, maxHeight * 0.5f, LANDSCAPE_ARTWORK_MAX_SIZE)
-                    Column(
-                        modifier =
-                            Modifier
-                                // Every style row carries its own 20dp side gutters, so a column
-                                // 40dp wider than the artwork lines the rows up with its edges.
-                                .width(artworkSize + 40.dp)
-                                // A short landscape window — a phone on its side — cannot fit the
-                                // artwork, the row and the transport at once. Scrolling keeps every
-                                // control full size where the column would otherwise squash the last.
-                                .verticalScroll(rememberScrollState()),
-                    ) {
-                        var artworkUrl by remember(state.screenData.thumbnailURL) { mutableStateOf(state.screenData.thumbnailURL) }
-                        AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(artworkUrl)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(artworkUrl)
-                                    .crossfade(300)
-                                    .build(),
-                            placeholder = rememberHolderPainter(),
-                            error = rememberHolderPainter(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            // Same fallback the player's artwork carries: maxresdefault is missing
-                            // for plenty of videos.
-                            onError = {
-                                val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")
-                                if (fallback != null && fallback != artworkUrl) artworkUrl = fallback
-                            },
+            if (view != DesktopLyricsView.Lyrics) {
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(0.45f)
+                            .fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BoxWithConstraints {
+                        val artworkSize = minOf(maxWidth * 0.75f, maxHeight * 0.5f, LANDSCAPE_ARTWORK_MAX_SIZE)
+                        Column(
                             modifier =
                                 Modifier
-                                    .padding(horizontal = 20.dp)
-                                    .size(artworkSize)
-                                    .clip(ArtworkShape),
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                        when (nowPlayingStyle) {
-                            DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
-                                NowPlayingExpressiveTheme(state = state) {
-                                    Column {
-                                        ExpressiveTrackInfoRow(
+                                    // Every style row carries its own 20dp side gutters, so a column
+                                    // 40dp wider than the artwork lines the rows up with its edges.
+                                    .width(artworkSize + 40.dp)
+                                    // A short landscape window — a phone on its side — cannot fit the
+                                    // artwork, the row and the transport at once. Scrolling keeps every
+                                    // control full size where the column would otherwise squash the last.
+                                    .verticalScroll(rememberScrollState()),
+                        ) {
+                            var artworkUrl by remember(state.screenData.thumbnailURL) { mutableStateOf(state.screenData.thumbnailURL) }
+                            AsyncImage(
+                                model =
+                                    ImageRequest
+                                        .Builder(LocalPlatformContext.current)
+                                        .data(artworkUrl)
+                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                        .diskCacheKey(artworkUrl)
+                                        .crossfade(300)
+                                        .build(),
+                                placeholder = rememberHolderPainter(),
+                                error = rememberHolderPainter(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                // Same fallback the player's artwork carries: maxresdefault is missing
+                                // for plenty of videos.
+                                onError = {
+                                    val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")
+                                    if (fallback != null && fallback != artworkUrl) artworkUrl = fallback
+                                },
+                                modifier =
+                                    Modifier
+                                        .padding(horizontal = 20.dp)
+                                        .size(artworkSize)
+                                        .clip(ArtworkShape),
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                            when (nowPlayingStyle) {
+                                DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
+                                    NowPlayingExpressiveTheme(state = state) {
+                                        Column {
+                                            ExpressiveTrackInfoRow(
+                                                state = state,
+                                                actions = actions,
+                                                showCanvasThumbnail = false,
+                                            )
+                                            // Shuffle and repeat live in the connected group on Now
+                                            // Playing, which this page leaves out — so the transport
+                                            // carries them here.
+                                            ExpressivePlaybackControls(
+                                                state = state,
+                                                actions = actions,
+                                                showShuffleAndRepeat = true,
+                                            )
+                                        }
+                                    }
+
+                                DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC -> {
+                                    val typography = rememberAppleMusicTypography()
+                                    AppleMusicMainTitleRow(state = state, actions = actions, typography = typography)
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    // The gutter and top inset AppleMusicBottomCluster gives these
+                                    // controls on the Now Playing page; the controls leave both to
+                                    // their Column.
+                                    Column(
+                                        modifier =
+                                            Modifier
+                                                .padding(horizontal = 20.dp)
+                                                .padding(top = 8.dp),
+                                    ) {
+                                        // Apple's own desktop player puts shuffle and repeat at the
+                                        // two ends of this row; Now Playing keeps them in the queue.
+                                        AppleMusicPlaybackControls(
                                             state = state,
                                             actions = actions,
-                                            showCanvasThumbnail = false,
-                                        )
-                                        // Shuffle and repeat live in the connected group on Now
-                                        // Playing, which this page leaves out — so the transport
-                                        // carries them here.
-                                        ExpressivePlaybackControls(
-                                            state = state,
-                                            actions = actions,
+                                            typography = typography,
                                             showShuffleAndRepeat = true,
                                         )
                                     }
                                 }
 
-                            DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC -> {
-                                val typography = rememberAppleMusicTypography()
-                                AppleMusicMainTitleRow(state = state, actions = actions, typography = typography)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                // The gutter and top inset AppleMusicBottomCluster gives these
-                                // controls on the Now Playing page; the controls leave both to
-                                // their Column.
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 20.dp)
-                                            .padding(top = 8.dp),
-                                ) {
-                                    // Apple's own desktop player puts shuffle and repeat at the
-                                    // two ends of this row; Now Playing keeps them in the queue.
-                                    AppleMusicPlaybackControls(
+                                else -> {
+                                    NowPlayingTrackInfoRow(
                                         state = state,
                                         actions = actions,
-                                        typography = typography,
-                                        showShuffleAndRepeat = true,
+                                        showCanvasThumbnail = false,
                                     )
+                                    SpotifyPlaybackControls(state = state, actions = actions)
                                 }
                             }
-
-                            else -> {
-                                NowPlayingTrackInfoRow(
-                                    state = state,
-                                    actions = actions,
-                                    showCanvasThumbnail = false,
-                                )
-                                SpotifyPlaybackControls(state = state, actions = actions)
+                            if (viewOptions != null) {
+                                Box(Modifier.padding(start = 12.dp)) { viewOptions() }
                             }
                         }
                     }
                 }
             }
-            Box(
-                modifier =
-                    Modifier
-                        .weight(0.55f)
-                        .fillMaxHeight()
-                        .padding(end = 32.dp),
-            ) {
-                FullscreenLyricsList(
-                    lyricsData = state.screenData.lyricsData,
-                    sharedViewModel = sharedViewModel,
-                    color = color,
-                    backdrop = backdrop,
-                )
+            if (view != DesktopLyricsView.Player) {
+                Box(
+                    modifier =
+                        Modifier
+                            .then(
+                                if (view == DesktopLyricsView.Split) Modifier.weight(0.55f)
+                                else Modifier.widthIn(max = 900.dp).fillMaxWidth(),
+                            )
+                            .fillMaxHeight()
+                            .padding(
+                                start = if (view == DesktopLyricsView.Lyrics) 24.dp else 0.dp,
+                                end = 32.dp,
+                                bottom = if (view == DesktopLyricsView.Lyrics) 24.dp else 0.dp,
+                            ),
+                ) {
+                    FullscreenLyricsList(
+                        lyricsData = state.screenData.lyricsData,
+                        sharedViewModel = sharedViewModel,
+                        color = color,
+                        backdrop = backdrop,
+                        showFloatingTiming = !useWindowsBar,
+                        reduceEffects = useWindowsBar,
+                    )
+                }
             }
         }
     }
 }
 
-/**
- * Desktop's way out of the page, plus the two controls it covers up. There is no sheet to drag
- * away and no back gesture there, and the page sits over the capsule that normally carries the
- * mini-player switch and the volume.
- */
 @Composable
 private fun FullscreenLyricsDesktopChrome(
     sharedViewModel: SharedViewModel,
-    backdrop: PlatformBackdrop,
     onDismiss: () -> Unit,
+    showTiming: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+    val lyricsOffset by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
+    val windowsTitleBar = LocalWindowsTitleBar.current
+    var timingMenuOpen by remember { mutableStateOf(false) }
 
     // The Desktop capsule's volume state machine (MiniPlayer), unchanged.
     var isVolumeSliding by rememberSaveable {
@@ -1004,7 +1112,7 @@ private fun FullscreenLyricsDesktopChrome(
     var volumeValue by rememberSaveable {
         mutableFloatStateOf(0f)
     }
-    LaunchedEffect(key1 = controllerState, key2 = isVolumeSliding) {
+    LaunchedEffect(key1 = controllerState.volume, key2 = isVolumeSliding) {
         if (!isVolumeSliding) {
             volumeValue = controllerState.volume
         }
@@ -1025,36 +1133,43 @@ private fun FullscreenLyricsDesktopChrome(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .height(WINDOWS_LYRICS_BAR_HEIGHT)
+                .background(Color(0xFF15171C)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .height(48.dp)
-                    .liquidGlass(backdrop, RoundedCornerShape(24.dp)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onDismiss) {
-                Icon(imageVector = SimpIcons.Close, contentDescription = "", tint = Color.White)
-            }
-            IconButton(onClick = { toggleMiniPlayer() }) {
-                Icon(
-                    imageVector = SimpIcons.PictureInPictureAlt,
-                    contentDescription = "Mini Player",
-                    tint = Color.White,
-                )
+        IconButton(onClick = onDismiss) {
+            Icon(imageVector = SimpIcons.Close, contentDescription = stringResource(Res.string.desktop_lyrics_exit), tint = Color.White)
+        }
+        if (windowsTitleBar != null) {
+            windowsTitleBar.dragArea(Modifier.weight(1f)) {}
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+        if (showTiming) {
+            Box {
+                IconButton(onClick = { timingMenuOpen = true }) {
+                    Icon(SimpIcons.AvTimer, stringResource(Res.string.lyrics_offset), tint = Color.White)
+                }
+                DropdownMenu(expanded = timingMenuOpen, onDismissRequest = { timingMenuOpen = false }) {
+                    LyricsOffsetBar(
+                        offsetMs = lyricsOffset,
+                        onOffsetChange = sharedViewModel::setLyricsOffsetMs,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
-        Spacer(modifier = Modifier.weight(1f))
+        IconButton(onClick = { toggleMiniPlayer() }) {
+            Icon(
+                imageVector = SimpIcons.PictureInPictureAlt,
+                contentDescription = stringResource(Res.string.open_miniplayer),
+                tint = Color.White,
+            )
+        }
         Row(
-            modifier =
-                Modifier
-                    .height(48.dp)
-                    // Static glass: the press swell scales the whole pill, which would slide the
-                    // slider out from under a pointer that is dragging it.
-                    .liquidGlass(backdrop, RoundedCornerShape(24.dp), interactive = false)
-                    .padding(end = 16.dp),
+            modifier = Modifier.padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
@@ -1077,7 +1192,8 @@ private fun FullscreenLyricsDesktopChrome(
                             SimpIcons.VolumeOff
                         },
                     tint = Color.White,
-                    contentDescription = if (controllerState.volume > 0f) "Mute" else "Unmute",
+                    contentDescription =
+                        stringResource(if (controllerState.volume > 0f) Res.string.desktop_mute else Res.string.desktop_unmute),
                 )
             }
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
@@ -1094,7 +1210,7 @@ private fun FullscreenLyricsDesktopChrome(
                         volumeValue = it
                     },
                     valueRange = 0f..1f,
-                    modifier = Modifier.width(CHROME_VOLUME_SLIDER_WIDTH),
+                    modifier = Modifier.width(if (windowsTitleBar != null) 88.dp else CHROME_VOLUME_SLIDER_WIDTH),
                     track = { sliderState ->
                         SliderDefaults.Track(
                             modifier =
@@ -1121,6 +1237,32 @@ private fun FullscreenLyricsDesktopChrome(
                 )
             }
         }
+        windowsTitleBar?.fullscreenButton?.invoke(true)
+        if (windowsTitleBar?.isFullscreen?.invoke() == false) {
+            windowsTitleBar.windowButtons(true)
+        }
+    }
+}
+
+@Composable
+private fun DesktopLyricsViewMenu(view: DesktopLyricsView, onSelect: (DesktopLyricsView) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(stringResource(Res.string.desktop_lyrics_view), color = Color.White)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DesktopLyricsView.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.label)) },
+                    leadingIcon = { if (option == view) Icon(SimpIcons.Check, contentDescription = null) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -1132,6 +1274,8 @@ private fun FullscreenLyricsList(
     sharedViewModel: SharedViewModel,
     color: Color,
     backdrop: PlatformBackdrop,
+    showFloatingTiming: Boolean = true,
+    reduceEffects: Boolean = false,
 ) {
     val lyricsOffsetMs by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1150,6 +1294,7 @@ private fun FullscreenLyricsList(
                         modifier = Modifier.fillMaxSize(),
                         showScrollShadows = true,
                         backgroundColor = color,
+                        reduceEffects = reduceEffects,
                     )
                 }
             } else {
@@ -1181,7 +1326,7 @@ private fun FullscreenLyricsList(
         }
         // Here rather than in either layout, so portrait, landscape and Desktop all get it. Bottom-end,
         // over the dimmest lines. Glass, like the rest of this page's floating chrome.
-        if (lyricsData.hasTiming()) {
+        if (showFloatingTiming && lyricsData.hasTiming()) {
             LyricsOffsetFloatingControl(
                 offsetMs = lyricsOffsetMs,
                 onOffsetChange = { sharedViewModel.setLyricsOffsetMs(it) },

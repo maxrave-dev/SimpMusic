@@ -1094,7 +1094,7 @@
     <string name="library_sync_just_now">just now</string>
     <string name="library_sync_minutes_ago">%1$d min ago</string>
     <string name="library_sync_desktop_instructions">On your phone, open SimpMusic → Settings → Library sync, then scan this code.</string>
-    <string name="library_sync_windows_public">Windows is blocking your phones. This network is set to Public, so Windows refuses connections from other devices. Set it to Private.</string>
+    <string name="library_sync_windows_public">Windows may block incoming connections on the selected network because its profile is Public. To connect over the internet, use the Tailscale address if both devices are connected to your Tailscale network.</string>
     <string name="library_sync_open_network_settings">Open network settings</string>
     <string name="library_sync_port_in_use">Another app is using port 48517. Close it and try again.</string>
     <string name="library_sync_failed">Something went wrong: %1$s</string>
@@ -1314,4 +1314,21 @@
     <string name="recognize_history">Recognized songs</string>
     <string name="recognize_history_empty">Songs you recognize are kept here</string>
     <string name="episode_time_left">%1$s left</string>
+    <string name="desktop_lyrics_view">View</string>
+    <string name="desktop_lyrics_split">Artwork and lyrics</string>
+    <string name="desktop_lyrics_only">Lyrics only</string>
+    <string name="desktop_lyrics_ambient">Player only</string>
+    <string name="windows_fullscreen">Full screen (F11)</string>
+    <string name="windows_exit_fullscreen">Exit full screen (Esc)</string>
+    <string name="desktop_lyrics_exit">Back to player</string>
+    <string name="desktop_play">Play</string>
+    <string name="desktop_pause">Pause</string>
+    <string name="desktop_previous">Previous track</string>
+    <string name="desktop_next">Next track</string>
+    <string name="desktop_mute">Mute</string>
+    <string name="desktop_unmute">Unmute</string>
+    <string name="devices_room_description">Listen to music with others in a shared session</string>
+    <string name="devices_google">Link Google / YouTube Music</string>
+    <string name="devices_google_description">Bring your signed-in YouTube Music account from SimpMusic on Android</string>
+    <string name="devices_google_sign_in">Sign in to YouTube Music on this device</string>
 </resources>

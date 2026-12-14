@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -62,18 +63,22 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import com.maxrave.common.LibraryChipType
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.openUrl
-import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
-import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.expect.ui.LibrarySyncDialog
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
+import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
+import com.maxrave.simpmusic.expect.ui.LoginSyncDialog
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
@@ -97,6 +102,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestinat
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.navigation.graph.AppNavigationGraph
@@ -116,18 +122,18 @@ import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.LISTEN_TOGETHER_APP_PATH
 import com.maxrave.simpmusic.utils.VersionManager
-import com.maxrave.simpmusic.utils.usageScreenName
-import com.maxrave.domain.utils.Telemetry
-import androidx.navigation.toRoute
 import com.maxrave.simpmusic.utils.isAppLinkAvailable
 import com.maxrave.simpmusic.utils.libraryTabOf
 import com.maxrave.simpmusic.utils.normalizedRoomCode
+import com.maxrave.simpmusic.utils.usageScreenName
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
+import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -141,9 +147,16 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.devices_google
+import simpmusic.composeapp.generated.resources.devices_google_description
+import simpmusic.composeapp.generated.resources.devices_google_sign_in
+import simpmusic.composeapp.generated.resources.devices_room_description
 import simpmusic.composeapp.generated.resources.do_not_show_again
 import simpmusic.composeapp.generated.resources.download
 import simpmusic.composeapp.generated.resources.good_night
+import simpmusic.composeapp.generated.resources.library_sync_title
+import simpmusic.composeapp.generated.resources.listen_together
+import simpmusic.composeapp.generated.resources.login_sync_section
 import simpmusic.composeapp.generated.resources.notification
 import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.sleep_timer_off
@@ -153,7 +166,6 @@ import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.update_available
 import simpmusic.composeapp.generated.resources.update_message
 import simpmusic.composeapp.generated.resources.yes
-import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
 @Composable
@@ -166,9 +178,16 @@ fun App(
     // already leaves room above the panels, and 8dp more under it put twice the space below the
     // title as above it.
     desktopPanelTop: Dp = 8.dp,
+    deviceMenuRequests: Flow<Unit>? = null,
 ) {
     val windowSize = currentWindowAdaptiveInfo().windowSizeClass
     val navController = rememberNavController()
+    var showDevices by rememberSaveable { mutableStateOf(false) }
+    var showDevicePairing by rememberSaveable { mutableStateOf(false) }
+    var showDeviceLoginSync by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(deviceMenuRequests) {
+        deviceMenuRequests?.collect { showDevices = true }
+    }
     val isDesktopShell = getPlatform() == Platform.Desktop
 
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
@@ -219,6 +238,14 @@ fun App(
         mutableStateOf(false)
     }
 
+    if (isDesktopShell) {
+        LaunchedEffect(viewModel) {
+            viewModel.fullscreenLyricsRequest.collect { requested ->
+                if (requested) isShowNowPlaylistScreen = true
+            }
+        }
+    }
+
     // Fullscreen
     var isInFullscreen by rememberSaveable {
         mutableStateOf(false)
@@ -235,7 +262,7 @@ fun App(
     // Every dialog this file raises on its own. Home's launch banner waits until none is up; see
     // LocalAppDialogOpen. (The banner waits for a running update check by itself.)
     val appDialogOpen =
-        shouldShowUpdateDialog || showNotificationPermissionDialog ||
+        shouldShowUpdateDialog || showDevices || showDevicePairing || showDeviceLoginSync || showNotificationPermissionDialog ||
             showDesktopNotificationPermissionDialog || sleepTimerState.isDone
 
     // Set by the first press or wheel scroll anywhere in the app this launch, or by opening Now
@@ -572,6 +599,51 @@ fun App(
             UnofficialBuildScreen()
             return@AppTheme
         }
+        if (showDevices) {
+            AlertDialog(
+                onDismissRequest = { showDevices = false },
+                title = { Text(stringResource(Res.string.login_sync_section)) },
+                text = {
+                    Column {
+                        ListItem(
+                            headlineContent = { Text(stringResource(Res.string.listen_together)) },
+                            supportingContent = { Text(stringResource(Res.string.devices_room_description)) },
+                            modifier = Modifier.clickable {
+                                showDevices = false
+                                navController.navigate(ListenTogetherDestination) { launchSingleTop = true }
+                            },
+                        )
+                        ListItem(
+                            headlineContent = { Text(stringResource(Res.string.library_sync_title)) },
+                            modifier = Modifier.clickable {
+                                showDevices = false
+                                showDevicePairing = true
+                            },
+                        )
+                        ListItem(
+                            headlineContent = { Text(stringResource(Res.string.devices_google)) },
+                            supportingContent = { Text(stringResource(Res.string.devices_google_description)) },
+                            modifier = Modifier.clickable {
+                                showDevices = false
+                                showDeviceLoginSync = true
+                            },
+                        )
+                        ListItem(
+                            headlineContent = { Text(stringResource(Res.string.devices_google_sign_in)) },
+                            modifier = Modifier.clickable {
+                                showDevices = false
+                                navController.navigate(LoginDestination) { launchSingleTop = true }
+                            },
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showDevices = false }) { Text(stringResource(Res.string.cancel)) }
+                },
+            )
+        }
+        if (showDevicePairing) LibrarySyncDialog(onDismiss = { showDevicePairing = false })
+        if (showDeviceLoginSync) LoginSyncDialog(onDismiss = { showDeviceLoginSync = false })
         // Read inside AppTheme so MaterialTheme reflects the resolved scheme.
         val isLightScheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
@@ -603,7 +675,21 @@ fun App(
             containerColor =
                 if (isDesktopShell) desktopWindow else MaterialTheme.colorScheme.background,
             bottomBar = {
-                if (!isTablet) {
+                if (isDesktopShell) {
+                    AnimatedVisibility(isShowMiniPlayer && !isInFullscreen, enter = fadeIn(), exit = fadeOut()) {
+                        MiniPlayer(
+                            modifier = Modifier.fillMaxWidth().padding(8.dp).height(60.dp),
+                            backdrop = backdrop,
+                            navController = navController,
+                            onClick = { isShowNowPlaylistScreen = true },
+                            onClose = {
+                                viewModel.stopPlayer()
+                                viewModel.isServiceRunning = false
+                            },
+                            onOpenFullscreenLyrics = { viewModel.requestFullscreenLyrics() },
+                        )
+                    }
+                } else if (!isTablet) {
                     AnimatedVisibility(
                         isNavBarVisible,
                         enter = fadeIn() + slideInHorizontally(),
@@ -668,9 +754,11 @@ fun App(
                 }
             },
             content = { innerPadding ->
+                val contentPadding = if (isDesktopShell) innerPadding.copy(bottom = 0.dp) else innerPadding
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .padding(bottom = if (isDesktopShell) innerPadding.calculateBottomPadding() else 0.dp)
                         .then(
                             if (isLiquidGlassEnabled == TRUE && !isTablet) {
                                 Modifier.layerBackdrop(backdrop)
@@ -824,7 +912,7 @@ fun App(
                                             LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
                                         ) {
                                             AppNavigationGraph(
-                                                innerPadding = innerPadding,
+                                                innerPadding = contentPadding,
                                                 navController = navController,
                                                 hideNavBar = {
                                                     isNavBarVisible = false
@@ -846,9 +934,7 @@ fun App(
                                     }
                                 }
                             }
-                            if (isDesktopShell) {
-                                tabletMiniPlayer(Modifier.padding(innerPadding).align(Alignment.BottomCenter))
-                            }
+
                         }
                         if (isTablet && isTabletLandscape && !isInFullscreen) {
                             AnimatedVisibility(
