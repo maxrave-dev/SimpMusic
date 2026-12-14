@@ -1314,4 +1314,21 @@
     <string name="recognize_history">Recognized songs</string>
     <string name="recognize_history_empty">Songs you recognize are kept here</string>
     <string name="episode_time_left">%1$s left</string>
+    <string name="desktop_lyrics_view">View</string>
+    <string name="desktop_lyrics_split">Artwork and lyrics</string>
+    <string name="desktop_lyrics_only">Lyrics only</string>
+    <string name="desktop_lyrics_ambient">Player only</string>
+    <string name="windows_fullscreen">Full screen (F11)</string>
+    <string name="windows_exit_fullscreen">Exit full screen (Esc)</string>
+    <string name="desktop_lyrics_exit">Back to player</string>
+    <string name="desktop_play">Play</string>
+    <string name="desktop_pause">Pause</string>
+    <string name="desktop_previous">Previous track</string>
+    <string name="desktop_next">Next track</string>
+    <string name="desktop_mute">Mute</string>
+    <string name="desktop_unmute">Unmute</string>
+    <string name="devices_room_description">Listen to music with others in a shared session</string>
+    <string name="devices_google">Link Google / YouTube Music</string>
+    <string name="devices_google_description">Bring your signed-in YouTube Music account from SimpMusic on Android</string>
+    <string name="devices_google_sign_in">Sign in to YouTube Music on this device</string>
 </resources>

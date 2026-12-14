@@ -637,23 +637,18 @@ fun MiniPlayer(
                 onNavigateToOtherScreen = { showQueueBottomSheet = false },
             )
         }
-        // Apple Music-style floating capsule: transport on the left, the track and its slim
-        // progress slider in the middle, the action cluster on the right. Size and placement come
-        // from the caller (App.kt), so the capsule keeps a fixed width and floats over content.
-        // Without glass it is an opaque theme surface, the Android flat card's colour; a haze blur
-        // instead gives a dark smear rather than a floating pill.
-        val capsuleShape = RoundedCornerShape(50)
+        val barShape = RoundedCornerShape(12.dp)
         val density = LocalDensity.current
         Box(
             modifier
                 .preferredFrameRate(MINI_PLAYER_FRAME_RATE)
                 .then(
                     if (useGlassSurface) {
-                        Modifier.liquidGlass(backdrop, layer, luminance, capsuleShape, blurScale = 1.2f)
+                        Modifier.liquidGlass(backdrop, layer, luminance, barShape, blurScale = 1.2f)
                     } else {
-                        Modifier.background(MaterialTheme.colorScheme.surfaceContainer, capsuleShape)
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainer, barShape)
                     },
-                ).clip(capsuleShape)
+                ).clip(barShape)
                 .clickable {
                     onClick()
                 },
@@ -712,7 +707,7 @@ fun MiniPlayer(
                 Box(
                     modifier =
                         Modifier
-                            .width(300.dp)
+                            .weight(1f)
                             .fillMaxHeight()
                             .hoverable(trackInteraction),
                 ) {

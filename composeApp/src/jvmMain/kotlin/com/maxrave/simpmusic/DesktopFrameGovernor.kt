@@ -21,7 +21,6 @@ import java.awt.Toolkit
 import java.awt.Window
 import java.awt.desktop.AppHiddenEvent
 import java.awt.desktop.AppHiddenListener
-import java.awt.event.ComponentEvent
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.nanoseconds
 
@@ -39,7 +38,7 @@ import kotlin.time.Duration.Companion.nanoseconds
  *  - a SimpMusic window has focus → as fast as vsync lets them;
  *  - windows on screen, none focused → [UNFOCUSED_FPS];
  *  - every window minimized or hidden, or the app hidden (⌘H) → those animations wait, and
- *    [AppOnScreen] tells the player to drop its position ticks to one a second and stop decoding video.
+ *    [AppOnScreen] tells the player to reduce position ticks and off-screen video rendering.
  *
  * Animations that end by themselves (a ripple, a page transition) are left alone. A loop that
  * redraws every frame for as long as something plays must take its frames from
@@ -76,13 +75,20 @@ object DesktopFrameGovernor : InfiniteAnimationPolicy {
         return block()
     }
 
+    private var updatePending = false
+
     /** Must run before the first window opens: it learns about windows from their AWT events. */
     fun install() {
         Toolkit.getDefaultToolkit().addAWTEventListener(
             { event ->
-                // Moves stay in: a window dragged to another monitor may need another refresh rate.
-                if (event.source is Window && event.id != ComponentEvent.COMPONENT_RESIZED) {
-                    EventQueue.invokeLater(::update)
+                // Coalesce move/resize bursts and refresh after restore or Windows Snap too.
+                // A single queued update reads the final bounds and visibility.
+                if (event.source is Window && !updatePending) {
+                    updatePending = true
+                    EventQueue.invokeLater {
+                        updatePending = false
+                        update()
+                    }
                 }
             },
             AWTEvent.WINDOW_EVENT_MASK or

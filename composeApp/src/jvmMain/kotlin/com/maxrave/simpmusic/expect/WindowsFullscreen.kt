@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.expect
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.maxrave.logger.Logger
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.User32
@@ -12,7 +15,7 @@ import java.awt.Window
 internal class WindowsFullscreen(private val window: Window) {
     private data class RestorePoint(val style: Int, val placement: WINDOWPLACEMENT)
 
-    private var restorePoint: RestorePoint? = null
+    private var restorePoint by mutableStateOf<RestorePoint?>(null)
     val isFullscreen: Boolean
         get() = restorePoint != null
 

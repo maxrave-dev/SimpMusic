@@ -4,6 +4,8 @@ package com.maxrave.simpmusic.ui.screen.player
 
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -72,6 +74,7 @@ import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.FindLyricsSheet
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsContent
+import com.maxrave.simpmusic.ui.component.LocalWindowsTitleBar
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsSheet
 import com.maxrave.simpmusic.ui.component.CommentsBottomSheet
 import com.maxrave.simpmusic.ui.component.InfoPlayerBottomSheet
@@ -737,6 +740,7 @@ fun NowPlayingScreenContent(
 
     // Below `state`/`actions`: the landscape lyrics layout renders the current style's own track row
     // and playback controls, so it takes the same contract the style content does.
+    val windowsTitleBar = LocalWindowsTitleBar.current
     if (showFullscreenLyrics) {
         if (getPlatform() == Platform.Desktop) {
             // Desktop's Now Playing is a side panel, not a sheet, so the page opens as a Popup over
@@ -758,7 +762,10 @@ fun NowPlayingScreenContent(
             // page fades and scales in instead, and a close plays the reverse first: the flag only
             // drops once the exit has finished, or the Popup would leave mid-animation.
             val pageVisibility = remember { MutableTransitionState(false).apply { targetState = true } }
-            val closePage = { pageVisibility.targetState = false }
+            val closePage = {
+                if (windowsTitleBar != null) showFullscreenLyrics = false
+                else pageVisibility.targetState = false
+            }
             LaunchedEffect(pageVisibility.currentState, pageVisibility.isIdle) {
                 if (pageVisibility.isIdle && !pageVisibility.currentState) {
                     showFullscreenLyrics = false
@@ -766,16 +773,21 @@ fun NowPlayingScreenContent(
             }
             Popup(
                 popupPositionProvider = popupPositionProvider,
-                onDismissRequest = closePage,
+                onDismissRequest = {
+                    if (windowsTitleBar?.isFullscreen?.invoke() == true) windowsTitleBar.toggleFullscreen()
+                    else closePage()
+                },
                 properties = PopupProperties(focusable = true),
             ) {
                 AnimatedVisibility(
                     visibleState = pageVisibility,
                     enter =
-                        fadeIn(tween(FULLSCREEN_LYRICS_ENTER_MS)) +
+                        if (windowsTitleBar != null) EnterTransition.None
+                        else fadeIn(tween(FULLSCREEN_LYRICS_ENTER_MS)) +
                             scaleIn(tween(FULLSCREEN_LYRICS_ENTER_MS, easing = FastOutSlowInEasing), initialScale = 0.96f),
                     exit =
-                        fadeOut(tween(FULLSCREEN_LYRICS_EXIT_MS)) +
+                        if (windowsTitleBar != null) ExitTransition.None
+                        else fadeOut(tween(FULLSCREEN_LYRICS_EXIT_MS)) +
                             scaleOut(tween(FULLSCREEN_LYRICS_EXIT_MS, easing = FastOutSlowInEasing), targetScale = 0.96f),
                 ) {
                     Box(
@@ -988,6 +1000,7 @@ fun NowPlayingScreenContent(
         )
     }
 
+    if (windowsTitleBar != null && showFullscreenLyrics) return
     when (nowPlayingStyle) {
         DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
             NowPlayingContentM3Expressive(

@@ -3,6 +3,7 @@ package com.maxrave.simpmusic
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +42,7 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.expect.DesktopFullscreen
 import com.maxrave.simpmusic.expect.ui.LibrarySyncLoginPrompt
+import com.maxrave.simpmusic.ui.component.LocalWindowsTitleBar
 import com.maxrave.simpmusic.ui.component.MacAppearance
 import com.maxrave.simpmusic.ui.mini_player.MiniPlayerManager
 import com.maxrave.simpmusic.ui.mini_player.MiniPlayerWindow
@@ -94,6 +96,9 @@ import simpmusic.composeapp.generated.resources.quit_app
 import simpmusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import java.awt.Canvas
 import java.awt.Container
+import java.awt.Dimension
+import java.awt.KeyEventDispatcher
+import java.awt.KeyboardFocusManager
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.WindowAdapter
@@ -328,22 +333,29 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 size = DpSize(1500.dp, 860.dp),
             )
         var isVisible by remember { mutableStateOf(true) }
-        val showNotificationPermissionDialog by
-            desktopNotificationManager.shouldShowPermissionDialog.collectAsState()
-        // The single-instance guard now runs before startKoin (top of
-        // runDesktopApp). Here we only react to a restore request raised when a
-        // second instance launches: bring the window back to the foreground and
-        // consume any deep link the second instance forwarded.
-        LaunchedEffect(Unit) {
-            // A restore request that arrived before this collector existed was dropped by the
-            // flow, but its deep link was kept: deliver it now.
-            DesktopDeepLinkHandler.consumePendingUri()
-            DesktopRestoreSignal.requests.collect {
-                isVisible = true
-                windowState.isMinimized = false
-                DesktopDeepLinkHandler.consumePendingUri()
+        val deviceMenuRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+        val isWindows = System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)
+        if (isWindows) {
+            LaunchedEffect(mediaPlayerHandler) {
+                keepWindowsAwakeWhilePlaying(mediaPlayerHandler.controlState)
             }
         }
+        val windowsTray = remember { WindowsPlaybackTray() }
+        val closeMainWindow: () -> Unit = {
+            if (isWindows && DesktopFullscreen.isFullscreen) DesktopFullscreen.toggle()
+            if (isWindows && !windowsTray.isInstalled) {
+                windowState.isMinimized = true
+            } else {
+                isVisible = false
+            }
+        }
+        val quitApp: () -> Unit = {
+            mediaPlayerHandler.release()
+            Sentry.endSession()
+            exitApplication()
+        }
+        val showNotificationPermissionDialog by
+            desktopNotificationManager.shouldShowPermissionDialog.collectAsState()
         val openAppString = stringResource(Res.string.open_app)
         val quitAppString = stringResource(Res.string.quit_app)
         val openMiniPlayer = stringResource(Res.string.open_miniplayer)
@@ -355,57 +367,63 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         val hasTrack = nowPlayingTitle.isNotBlank()
         // Tray menus are narrow, so long titles would stretch the popup.
         val trayLabel: (String) -> String = { if (it.length > 40) it.take(39).trimEnd() + "…" else it }
-        Tray(
-            icon = painterResource(Res.drawable.circle_app_icon),
-            tooltip =
-                when {
-                    hasTrack && nowPlayingArtist.isNotBlank() -> "$nowPlayingTitle — $nowPlayingArtist"
-                    hasTrack -> nowPlayingTitle
-                    else -> appName
+        if (isWindows) {
+            windowsTray.Content(
+                sharedViewModel = sharedViewModel,
+                tooltip = listOf(nowPlayingTitle, nowPlayingArtist).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { appName },
+                hasTrack = hasTrack,
+                onOpen = DesktopRestoreSignal::request,
+                onToggleMiniPlayer = { MiniPlayerManager.isOpen = !MiniPlayerManager.isOpen },
+                onQuit = quitApp,
+            )
+        } else {
+            Tray(
+                icon = painterResource(Res.drawable.circle_app_icon),
+                tooltip =
+                    when {
+                        hasTrack && nowPlayingArtist.isNotBlank() -> "$nowPlayingTitle — $nowPlayingArtist"
+                        hasTrack -> nowPlayingTitle
+                        else -> appName
+                    },
+                primaryAction = {
+                    DesktopRestoreSignal.request()
                 },
-            primaryAction = {
-                DesktopRestoreSignal.request()
-            },
-        ) {
-            // Disabled entries: while the window is hidden the tray is the only place showing what
-            // is playing.
-            if (hasTrack) {
-                Item(trayLabel(nowPlayingTitle), isEnabled = false)
-                if (nowPlayingArtist.isNotBlank()) {
-                    Item(trayLabel(nowPlayingArtist), isEnabled = false)
+            ) {
+                // Disabled entries: while the window is hidden the tray is the only place showing what
+                // is playing.
+                if (hasTrack) {
+                    Item(trayLabel(nowPlayingTitle), isEnabled = false)
+                    if (nowPlayingArtist.isNotBlank()) {
+                        Item(trayLabel(nowPlayingArtist), isEnabled = false)
+                    }
+                    Divider()
+                }
+                if (!isVisible) {
+                    Item(openAppString) {
+                        DesktopRestoreSignal.request()
+                    }
+                }
+                if (MiniPlayerManager.isOpen) {
+                    Item(closeMiniPlayer) {
+                        MiniPlayerManager.isOpen = false
+                    }
+                } else {
+                    Item(openMiniPlayer) {
+                        MiniPlayerManager.isOpen = true
+                    }
                 }
                 Divider()
-            }
-            if (!isVisible) {
-                Item(openAppString) {
-                    DesktopRestoreSignal.request()
-                }
-            }
-            if (MiniPlayerManager.isOpen) {
-                Item(closeMiniPlayer) {
-                    MiniPlayerManager.isOpen = false
-                }
-            } else {
-                Item(openMiniPlayer) {
-                    MiniPlayerManager.isOpen = true
-                }
-            }
-            Divider()
-            Item(quitAppString) {
-                mediaPlayerHandler.release()
-                Sentry.endSession()
-                exitApplication()
+                Item(quitAppString) { quitApp() }
             }
         }
-        // Every OS keeps its own title bar. On macOS it takes the app's theme below.
         Window(
-            onCloseRequest = {
-                isVisible = false
-            },
+            onCloseRequest = closeMainWindow,
             title = stringResource(Res.string.app_name),
             icon = painterResource(Res.drawable.circle_app_icon),
             state = windowState,
             visible = isVisible,
+            // Native decorations provide Windows Snap, resize borders and system dragging.
+            undecorated = false,
             // F11 toggles full screen; Esc leaves it, and only then is the key taken.
             onPreviewKeyEvent = { event ->
                 when {
@@ -425,6 +443,29 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             DisposableEffect(window, windowState) {
                 DesktopFullscreen.attach(window, windowState)
                 onDispose { DesktopFullscreen.detach() }
+            }
+            LaunchedEffect(window) {
+                if (isWindows) window.minimumSize = Dimension(720, 400)
+            }
+            if (isWindows) {
+                DisposableEffect(window) {
+                    // A focusable Compose popup can consume key events before the window's
+                    // preview handler sees them. Dispatch F11 before handing it to that popup.
+                    val keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                    val dispatcher = KeyEventDispatcher { event ->
+                        if (event.id != java.awt.event.KeyEvent.KEY_PRESSED ||
+                            event.keyCode != java.awt.event.KeyEvent.VK_F11 ||
+                            generateSequence(keyboard.focusedWindow) { it.owner }.none { it === window }
+                        ) {
+                            false
+                        } else {
+                            DesktopFullscreen.toggle()
+                            true
+                        }
+                    }
+                    keyboard.addKeyEventDispatcher(dispatcher)
+                    onDispose { keyboard.removeKeyEventDispatcher(dispatcher) }
+                }
             }
             // macOS: AWT starts the app in light Aqua, so the system title bar is white whatever
             // the theme. The appearance gives the title and AppKit dialogs the theme's colours; a
@@ -492,11 +533,16 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                     }
                 }
             }
-            // Restore requests (Dock reopen, tray, second instance) also need a
-            // z-order raise; visibility/minimized are reset by the
-            // application-level collector, but toFront needs the AWT window.
-            LaunchedEffect(Unit) {
+            LaunchedEffect(window) {
+                DesktopDeepLinkHandler.consumePendingUri()
                 DesktopRestoreSignal.requests.collect {
+                    isVisible = true
+                    windowState.isMinimized = false
+                    if (isWindows) {
+                        if (!window.isVisible) window.isVisible = true
+                        window.extendedState = window.extendedState and java.awt.Frame.ICONIFIED.inv()
+                    }
+                    DesktopDeepLinkHandler.consumePendingUri()
                     if (isMacOS && java.awt.Desktop.isDesktopSupported()) {
                         Logger.d("DesktopApp", "Restore: visible=${window.isVisible} active=${window.isActive} focused=${window.isFocused}")
                         // toFront() alone calls orderFront while the window is still key, which only
@@ -511,6 +557,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         window.requestFocus()
                     } else {
                         window.toFront()
+                        window.requestFocus()
                     }
                 }
             }
@@ -545,15 +592,30 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .build()
                     imageLoader
                 }
-                App(
-                    showDesktopNotificationPermissionDialog = showNotificationPermissionDialog,
-                    onDismissDesktopNotificationPermissionDialog =
-                        desktopNotificationManager::dismissPermissionDialog,
-                    onOpenDesktopNotificationSettings =
-                        desktopNotificationManager::openNotificationSettings,
-                    // macOS only; full screen hides the title bar, so the panels get their gap back.
-                    desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
-                )
+                val titleBarSlots = if (isWindows) windowsTitleBarSlots() else null
+                if (titleBarSlots != null && !DesktopFullscreen.isFullscreen) {
+                    val themeMode by sharedViewModel.getThemeMode().collectAsState(DataStoreManager.THEME_MODE_DARK)
+                    WindowsTitleBar(
+                        slots = titleBarSlots,
+                        isDark = isDarkTheme(themeMode),
+                        hasTrack = hasTrack,
+                        onOpenLyrics = sharedViewModel::requestFullscreenLyrics,
+                        onToggleMiniPlayer = { MiniPlayerManager.isOpen = !MiniPlayerManager.isOpen },
+                        onOpenDevices = { deviceMenuRequests.tryEmit(Unit) },
+                    )
+                }
+                CompositionLocalProvider(LocalWindowsTitleBar provides titleBarSlots) {
+                    App(
+                        showDesktopNotificationPermissionDialog = showNotificationPermissionDialog,
+                        onDismissDesktopNotificationPermissionDialog =
+                            desktopNotificationManager::dismissPermissionDialog,
+                        onOpenDesktopNotificationSettings =
+                            desktopNotificationManager::openNotificationSettings,
+                        // macOS only; full screen hides the title bar, so the panels get their gap back.
+                        desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
+                        deviceMenuRequests = deviceMenuRequests,
+                    )
+                }
                 LibrarySyncLoginPrompt(sharedViewModel)
                 ToastHost()
             }

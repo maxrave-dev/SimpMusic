@@ -434,6 +434,7 @@ fun LyricsView(
     footerContent: (@Composable () -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
+    reduceEffects: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     // AMLL drops blur to zero while the user is scrolling by hand (resolveBlurLevel:
@@ -651,10 +652,12 @@ fun LyricsView(
                                         parsedLine = parsedLine,
                                         translatedWords = translatedWords,
                                         romanizedWords = romanizedWords,
-                                        currentTimeMs = current.current - lyricsOffsetMs,
+                                        currentTimeMs = if (index == currentLineIndex) current.current - lyricsOffsetMs else 0L,
                                         isCurrent = index == currentLineIndex,
                                         customFontSize = if (appleStyle) AppleMusicLyricFontSize else null,
-                                        glow = if (appleStyle && index == currentLineIndex) AppleMusicActiveLineGlow else null,
+                                        glow =
+                                            if (appleStyle && !reduceEffects && index == currentLineIndex) AppleMusicActiveLineGlow
+                                            else null,
                                         pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
                                         translatedColorOverride = if (appleStyle) AppleMusicTranslatedColor else null,
                                         translatedStyleOverride =
@@ -758,7 +761,7 @@ fun LyricsView(
                                     // Trails the list while a handover runs (LyricsStagger). A
                                     // translation only — no clip — so the blur and the glow below
                                     // still spill past the line's own box.
-                                    .graphicsLayer { translationY = stagger.lagPx(index) }
+                                    .then(if (reduceEffects) Modifier else Modifier.graphicsLayer { translationY = stagger.lagPx(index) })
                                     // background(colour, shape), NOT clip(shape) + background().
                                     // clip() cuts everything that leaves this line's box — which is
                                     // exactly what blur and glow are supposed to do. It sliced the
@@ -791,7 +794,7 @@ fun LyricsView(
                                         .fillMaxWidth()
                                         .appleMusicLyricFocus(
                                             distanceFromCurrent,
-                                            blurEnabled = !isDragging,
+                                            blurEnabled = !isDragging && !reduceEffects,
                                             hasActiveLine = currentLineIndex >= 0,
                                             allLinesCurrent = allLinesCurrent,
                                         ),
