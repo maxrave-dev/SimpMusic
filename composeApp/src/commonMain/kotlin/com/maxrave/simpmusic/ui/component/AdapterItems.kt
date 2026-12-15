@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -374,6 +375,16 @@ fun HomeContentCard(
                             // on playlist cards it holds the view count.
                             author = temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
                             thumbnails = temp.thumbnails.lastOrNull()?.url ?: "",
+                        ),
+                    shareCard =
+                        ShareCardItem(
+                            title = temp.title,
+                            subtitle =
+                                listOfNotNull(
+                                    stringResource(Res.string.playlist),
+                                    temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
+                                ).joinToString(" · "),
+                            artworkUrl = temp.thumbnails.lastOrNull()?.url,
                         ),
                 )
             }

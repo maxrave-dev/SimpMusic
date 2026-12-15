@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -1059,6 +1060,12 @@ fun AlbumScreen(
                                 uiState.listTrack.toCollection(arrayListOf()),
                             )
                         },
+                        shareCard =
+                            ShareCardItem(
+                                title = uiState.title,
+                                subtitle = listOf(stringResource(Res.string.album), uiState.artist.name).filter { it.isNotBlank() }.joinToString(" · "),
+                                artworkUrl = uiState.thumbnail,
+                            ),
                     )
                 }
             }

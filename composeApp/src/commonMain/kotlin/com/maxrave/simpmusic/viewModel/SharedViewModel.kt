@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.domain.data.model.genre.SongGenre
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.AppIdentity
@@ -1247,6 +1248,15 @@ class SharedViewModel(
      * still shows them. SimpMusic lyrics, and a SimpMusic translation shown with them, are also taken off the
      * server on their own, with nothing waiting for it; see [removeFromSimpMusic].
      */
+    /** The genres stored for [videoId] as they change (null until looked up), for the Info sheet. */
+    fun songGenres(videoId: String): Flow<List<SongGenre>?> = songRepository.getSongGenres(videoId)
+
+    /** Looks [videoId]'s genres up when its row has none; the Info sheet asks even with local tracking off. */
+    suspend fun lookUpGenres(videoId: String): Boolean = songRepository.lookUpGenres(videoId)
+
+    /** The radio a genre chip opens. */
+    fun genreRadioId(genre: SongGenre): String? = songRepository.genreRadioId(genre)
+
     fun deleteLyrics(shown: NowPlayingScreenData.LyricsData) {
         val videoId = shown.videoId
         val onScreen = _nowPlayingScreenData.value.lyricsData

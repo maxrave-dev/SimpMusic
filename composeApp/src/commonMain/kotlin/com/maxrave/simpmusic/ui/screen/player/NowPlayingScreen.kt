@@ -2,6 +2,7 @@
 
 package com.maxrave.simpmusic.ui.screen.player
 
+import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -879,6 +880,12 @@ fun NowPlayingScreenContent(
         InfoPlayerBottomSheet(
             onDismiss = {
                 showInfoBottomSheet = false
+            },
+            // A genre chip opens that genre's radio and closes Now Playing, like Queue and ⋯ here.
+            onOpenGenreRadio = { id ->
+                showInfoBottomSheet = false
+                navController.navigate(PlaylistDestination(playlistId = id))
+                onDismiss()
             },
         )
     }

@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -759,6 +760,12 @@ fun FullscreenLyricsContent(
         InfoPlayerBottomSheet(
             onDismiss = {
                 showInfoBottomSheet = false
+            },
+            // Closes only this page, the way this page's own Queue and ⋯ sheets do when they navigate.
+            onOpenGenreRadio = { id ->
+                showInfoBottomSheet = false
+                navController.navigate(PlaylistDestination(playlistId = id))
+                onDismiss()
             },
         )
     }

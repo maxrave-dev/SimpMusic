@@ -1372,4 +1372,27 @@
     <string name="recognize_history">Recognized songs</string>
     <string name="recognize_history_empty">Songs you recognize are kept here</string>
     <string name="episode_time_left">%1$s left</string>
+    <string name="genres">Genres</string>
+    <string name="looking_up">Looking up…</string>
+    <string name="analytics_top_genres">Top genres</string>
+    <string name="analytics_genre_coverage">Based on the %1$s of plays whose songs YouTube tagged with a genre. A song with several genres counts for each.</string>
+    <plurals name="analytics_genre_looking_up">
+        <item quantity="one">Looking up genres for %1$d song…</item>
+        <item quantity="other">Looking up genres for %1$d songs…</item>
+    </plurals>
+    <string name="analytics_sessions">Listening sessions</string>
+    <string name="analytics_longest_session">Longest session</string>
+    <string name="custom_range">Custom range…</string>
+    <string name="analytics_custom">Custom</string>
+    <string name="you_and_artist">You and %1$s</string>
+    <string name="artist_you_plays">Plays</string>
+    <string name="artist_you_time">Listening time</string>
+    <string name="artist_you_first">First listened</string>
+    <string name="artist_you_top_song">Top song</string>
+    <plurals name="artist_you_top_song_plays">
+        <item quantity="one">%1$s · %2$d play</item>
+        <item quantity="other">%1$s · %2$d plays</item>
+    </plurals>
+    <string name="share_as_image">Share as image</string>
+    <string name="share_link">Share link</string>
 </resources>

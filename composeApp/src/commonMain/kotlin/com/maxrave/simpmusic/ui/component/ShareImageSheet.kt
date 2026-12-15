@@ -73,6 +73,9 @@ internal fun ShareImageSheet(
     fileNamePrefix: String,
     onDismiss: () -> Unit,
     belowImage: (@Composable (content: Color) -> Unit)? = null,
+    // False while the image still waits on something it draws (a card's artwork), so Save and Share
+    // cannot capture a placeholder.
+    ready: Boolean = true,
     image: @Composable (captureModifier: Modifier) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -155,6 +158,7 @@ internal fun ShareImageSheet(
                         container = Color.Transparent,
                         label = content,
                         outlined = true,
+                        enabled = ready,
                         onClick = {
                             if (!busy) {
                                 busy = true
@@ -169,6 +173,7 @@ internal fun ShareImageSheet(
                         icon = SimpIcons.Share,
                         container = content,
                         label = onFilled,
+                        enabled = ready,
                         onClick = {
                             if (!busy) {
                                 busy = true

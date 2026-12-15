@@ -191,7 +191,11 @@ fun LibraryDynamicPlaylistScreen(
         // A top list opened from an older period. This screen gets its own analytics view model,
         // which starts on the latest period, so without this every older period opened as the
         // newest one.
-        parsed.topListRange()?.let { (start, end) -> analyticsViewModel.showRange(start, end) }
+        // A list opened from a custom range carries no range name (dayRange is null) and counts to the
+        // last millisecond of its day, as Analytics does for that range.
+        parsed.topListRange()?.let { (start, end) ->
+            analyticsViewModel.showRange(start, end, wholeLastSecond = parsed.topListDayRange() == null)
+        }
     }
 
     // Keyed on the downloaded list as well: a download removed while searching has to leave the

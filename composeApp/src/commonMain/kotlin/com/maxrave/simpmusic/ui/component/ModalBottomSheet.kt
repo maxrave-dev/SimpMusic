@@ -81,6 +81,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import simpmusic.composeapp.generated.resources.share_as_image
+import com.maxrave.simpmusic.ui.icon.Photo
+import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
+import simpmusic.composeapp.generated.resources.looking_up
+import simpmusic.composeapp.generated.resources.genres
+import kotlinx.coroutines.flow.flowOf
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -357,10 +366,13 @@ private const val SONGS_PRESET = Int.MAX_VALUE - 2
 private const val MIN_SLEEP_SONGS = 2
 private const val MAX_SLEEP_SONGS = 99
 
+@OptIn(ExperimentalLayoutApi::class)
 @ExperimentalMaterial3Api
 @Composable
 fun InfoPlayerBottomSheet(
     onDismiss: () -> Unit,
+    // Opens the radio of a tapped genre chip; the host closes itself the way its other sheets do.
+    onOpenGenreRadio: (String) -> Unit = {},
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -669,6 +681,52 @@ fun InfoPlayerBottomSheet(
                         maxLines = 1,
                         textAlign = TextAlign.Center,
                     )
+                    // Genres (database 34): YouTube's genre chips for the song. Asked now when the row
+                    // has none, even with local tracking off, since the user opened this sheet.
+                    val genreVideoId = songEntity?.videoId
+                    val songGenres by remember(genreVideoId) {
+                        genreVideoId?.let { sharedViewModel.songGenres(it) } ?: flowOf(null)
+                    }.collectAsState(null)
+                    var lookingUpGenres by remember(genreVideoId) { mutableStateOf(genreVideoId != null) }
+                    LaunchedEffect(genreVideoId) {
+                        if (genreVideoId != null) sharedViewModel.lookUpGenres(genreVideoId)
+                        lookingUpGenres = false
+                    }
+                    Text(
+                        text = stringResource(Res.string.genres),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                        style = typo().labelMedium,
+                        color = rememberSurfaceDarkColors().content,
+                    )
+                    val shownGenres = songGenres
+                    if (!shownGenres.isNullOrEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            shownGenres.forEach { genre ->
+                                Chip(text = genre.label, compact = true) {
+                                    sharedViewModel.genreRadioId(genre)?.let(onOpenGenreRadio)
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text =
+                                stringResource(
+                                    if (shownGenres == null && lookingUpGenres) Res.string.looking_up else Res.string.unknown,
+                                ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                            style = typo().bodyMedium,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     Text(
                         text = stringResource(Res.string.itag),
                         modifier =
@@ -1453,6 +1511,7 @@ fun NowPlayingBottomSheet(
     var artist by remember { mutableStateOf(false) }
     var lyricsSources by remember { mutableStateOf(false) }
     var block by remember { mutableStateOf(false) }
+    var shareImage by remember { mutableStateOf(false) }
     var sleepTimer by remember { mutableStateOf(false) }
     var sleepTimerWarning by remember { mutableStateOf(false) }
     // The delete the row was tapped for, kept while its confirm is open: it names the lyrics shown then.
@@ -1897,10 +1956,34 @@ fun NowPlayingBottomSheet(
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
                     }
+                    ActionButton(
+                        icon = SimpIcons.Photo,
+                        text = Res.string.share_as_image,
+                    ) {
+                        shareImage = true
+                    }
                     EndOfModalBottomSheet()
                 }
             }
         }
+    }
+
+    // Declared after the menu so it attaches last and stays on top, even when both re-enter
+    // composition in one pass (a rotation). Closing it closes the menu too.
+    if (shareImage) {
+        val song = uiState.songUIState
+        ShareItemSheet(
+            item =
+                ShareCardItem(
+                    title = song.title,
+                    subtitle = song.listArtists.joinToString(", ") { it.name },
+                    artworkUrl = song.thumbnails,
+                ),
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 
@@ -3136,9 +3219,12 @@ fun PlaylistBottomSheet(
     // Opened from outside the playlist page (a Home card, a list row): the row to show and save.
     // Null on the page itself, which has its own header and heart.
     saveAs: PlaylistEntity? = null,
+    // What "Share as image" draws; the row is shown only when the caller has it.
+    shareCard: ShareCardItem? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
     playlistRepository: PlaylistRepository = koinInject(),
 ) {
+    var shareImage by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     var isSavedToLocal by remember { mutableStateOf(false) }
     val modelBottomSheetState =
@@ -3292,9 +3378,25 @@ fun PlaylistBottomSheet(
                     val url = "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
                     shareUrl(shareTitle, url)
                 }
+                if (shareCard != null) {
+                    ActionButton(icon = SimpIcons.Photo, text = Res.string.share_as_image) {
+                        shareImage = true
+                    }
+                }
                 EndOfModalBottomSheet()
             }
         }
+    }
+
+    // After the menu, so it attaches last and stays on top. Closing it closes the menu too.
+    if (shareImage && shareCard != null) {
+        ShareItemSheet(
+            item = shareCard,
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 
@@ -3311,9 +3413,12 @@ fun LocalPlaylistBottomSheet(
     onSync: () -> Unit,
     onUpdatePlaylist: () -> Unit,
     onDelete: () -> Unit,
+    // What "Share as image" draws. Needs no YouTube link, so it works before the playlist is synced.
+    shareCard: ShareCardItem? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
+    var shareImage by remember { mutableStateOf(false) }
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val hideModalBottomSheet: () -> Unit =
@@ -3483,10 +3588,26 @@ fun LocalPlaylistBottomSheet(
                         val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.replaceFirst("VL", "")}"
                         shareUrl(shareTitle, url)
                     }
+                    if (shareCard != null) {
+                        ActionButton(icon = SimpIcons.Photo, text = Res.string.share_as_image) {
+                            shareImage = true
+                        }
+                    }
                     EndOfModalBottomSheet()
                 }
             }
         }
+    }
+
+    // After the menu, so it attaches last and stays on top. Closing it closes the menu too.
+    if (shareImage && shareCard != null) {
+        ShareItemSheet(
+            item = shareCard,
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 
