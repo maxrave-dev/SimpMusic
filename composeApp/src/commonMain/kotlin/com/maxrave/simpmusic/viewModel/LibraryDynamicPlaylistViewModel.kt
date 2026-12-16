@@ -44,6 +44,8 @@ import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.removed_download
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
+import com.maxrave.domain.data.entities.PendingDownloadEntity
+import kotlinx.coroutines.flow.combine
 
 class LibraryDynamicPlaylistViewModel(
     private val songRepository: SongRepository,
@@ -108,11 +110,54 @@ class LibraryDynamicPlaylistViewModel(
     private val _listReplayMixSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listReplayMixSong: StateFlow<List<SongEntity>> get() = _listReplayMixSong
 
+    /** What the card at the top of Downloaded shows: downloads running, paused, failed. */
+    data class DownloadStatus(
+        val active: Int = 0,
+        val paused: Int = 0,
+        val failed: Int = 0,
+    )
+
+    private val _downloadStatus = MutableStateFlow(DownloadStatus())
+    val downloadStatus: StateFlow<DownloadStatus> get() = _downloadStatus
+
     init {
         getFavoriteSong()
         getFollowedArtist()
         getMostPlayedSong()
         getDownloadedSong()
+        viewModelScope.launch {
+            combine(songRepository.getPendingDownloads(), downloadUtils.downloadTask) { pending, tasks ->
+                val pausedIds = pending.filter { it.reason == PendingDownloadEntity.PAUSED }.mapTo(HashSet()) { it.videoId }
+                val failedIds = pending.filter { it.reason == PendingDownloadEntity.FAILED }.mapTo(HashSet()) { it.videoId }
+                // A failed one is not running, even when its state still reads downloading (Android, audio
+                // done and video failed): counting it would offer Pause all with nothing to pause.
+                val runningIds =
+                    tasks
+                        .filter { (id, state) ->
+                            id !in pausedIds && id !in failedIds &&
+                                (state == DownloadState.STATE_DOWNLOADING || state == DownloadState.STATE_PREPARING)
+                        }.keys
+                // Handed to Resume or Retry and waiting their turn (Desktop, iOS).
+                val queued = pending.count { it.reason == PendingDownloadEntity.QUEUED && it.videoId !in runningIds }
+                DownloadStatus(
+                    active = runningIds.size + queued,
+                    paused = pausedIds.size,
+                    failed = failedIds.size,
+                )
+            }.collect { _downloadStatus.value = it }
+        }
+    }
+
+    fun pauseAllDownloads() {
+        viewModelScope.launch { downloadUtils.pauseAll() }
+    }
+
+    fun resumeAllDownloads() {
+        viewModelScope.launch { downloadUtils.resumeAll() }
+    }
+
+    fun retryFailedDownloads() {
+        viewModelScope.launch { downloadUtils.retryFailed() }
     }
 
     private fun getFavoriteSong() {

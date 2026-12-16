@@ -185,7 +185,8 @@ fun formatPeriodSpan(
     end: LocalDate,
 ): String =
     when {
-        start.month == Month.JANUARY && start.day == 1 && end.month == Month.DECEMBER && end.day == 31 ->
+        // One whole calendar year only: a custom 1 Jan 2024 – 31 Dec 2025 must not read "2024".
+        start.year == end.year && start.month == Month.JANUARY && start.day == 1 && end.month == Month.DECEMBER && end.day == 31 ->
             "${start.year}"
         start.month == end.month && start.year == end.year ->
             "${start.day} – ${end.day} ${monthShortName(end.month)} ${end.year}"

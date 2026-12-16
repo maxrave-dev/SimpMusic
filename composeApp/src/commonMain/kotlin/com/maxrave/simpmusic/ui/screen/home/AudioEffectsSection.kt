@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.home
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,13 +33,18 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.domain.data.player.CrossfeedLevel
 import com.maxrave.domain.data.player.DelayEffect
 import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.EightDEffect
+import com.maxrave.domain.data.player.ModulationEffect
+import com.maxrave.domain.data.player.ModulationType
+import com.maxrave.domain.data.player.NightLevel
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.icon.Help
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
@@ -46,17 +53,32 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.balance
+import simpmusic.composeapp.generated.resources.balance_left
+import simpmusic.composeapp.generated.resources.balance_left_short
+import simpmusic.composeapp.generated.resources.balance_right
+import simpmusic.composeapp.generated.resources.balance_right_short
+import simpmusic.composeapp.generated.resources.channels_mono
+import simpmusic.composeapp.generated.resources.channels_stereo
 import simpmusic.composeapp.generated.resources.delay_preset_dub
 import simpmusic.composeapp.generated.resources.delay_preset_quarter
 import simpmusic.composeapp.generated.resources.delay_preset_slapback
+import simpmusic.composeapp.generated.resources.effect_amount
+import simpmusic.composeapp.generated.resources.effect_depth
 import simpmusic.composeapp.generated.resources.effect_feedback
+import simpmusic.composeapp.generated.resources.effect_level_light
+import simpmusic.composeapp.generated.resources.effect_level_medium
+import simpmusic.composeapp.generated.resources.effect_level_strong
 import simpmusic.composeapp.generated.resources.effect_mix
+import simpmusic.composeapp.generated.resources.effect_speed
 import simpmusic.composeapp.generated.resources.effect_time
 import simpmusic.composeapp.generated.resources.eight_d_direction
 import simpmusic.composeapp.generated.resources.eight_d_left_to_right
 import simpmusic.composeapp.generated.resources.eight_d_right_to_left
 import simpmusic.composeapp.generated.resources.eight_d_period
 import simpmusic.composeapp.generated.resources.eight_d_seconds_unit
+import simpmusic.composeapp.generated.resources.modulation_chorus
+import simpmusic.composeapp.generated.resources.modulation_flanger
 import simpmusic.composeapp.generated.resources.ok
 import simpmusic.composeapp.generated.resources.reverb_help_cathedral
 import simpmusic.composeapp.generated.resources.reverb_help_damping
@@ -96,6 +118,9 @@ private val EFFECT_READOUT_WIDTH = 60.dp
  * rounding happened only on release.
  */
 private const val DELAY_TIME_STEP_MS = 10
+
+/** A balance this close to the middle snaps to it: a slider's exact middle is hard to land on. */
+private const val BALANCE_CENTRE = 0.03f
 
 /** Slack allowed when reading a preset back off stored floats that have been through text. */
 private const val PRESET_MATCH_TOLERANCE = 0.001f
@@ -327,6 +352,177 @@ fun EightDSection(viewModel: SettingsViewModel = koinViewModel()) {
     }
 }
 
+/** Chorus and flanger are one effect with two characters, so they share the three sliders. */
+@Composable
+fun ModulationSection(viewModel: SettingsViewModel = koinViewModel()) {
+    val tone by viewModel.toneSettings.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.getAudioEffects() }
+    val modulation = tone.modulation
+
+    EffectCard {
+        EffectPresetRow {
+            ModulationType.entries.forEach { type ->
+                Chip(
+                    isSelected = type == modulation.type,
+                    text =
+                        stringResource(
+                            when (type) {
+                                ModulationType.CHORUS -> Res.string.modulation_chorus
+                                ModulationType.FLANGER -> Res.string.modulation_flanger
+                            },
+                        ),
+                    onClick = { viewModel.setModulationType(type) },
+                )
+            }
+        }
+        EffectSlider(
+            label = stringResource(Res.string.effect_speed),
+            value = modulation.speedHz,
+            valueRange = ModulationEffect.MIN_SPEED_HZ..ModulationEffect.MAX_SPEED_HZ,
+            snap = { (it * 10).roundToInt() / 10f },
+            readout = { "${(it * 10).roundToInt() / 10f} Hz" },
+            onCommit = viewModel::setModulationSpeedHz,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        EffectSlider(
+            label = stringResource(Res.string.effect_depth),
+            value = modulation.depth,
+            valueRange = 0f..1f,
+            readout = { "${(it * 100).roundToInt()} %" },
+            onCommit = viewModel::setModulationDepth,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        EffectSlider(
+            label = stringResource(Res.string.effect_mix),
+            value = modulation.mix,
+            valueRange = 0f..1f,
+            readout = { "${(it * 100).roundToInt()} %" },
+            onCommit = viewModel::setModulationMix,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+}
+
+@Composable
+fun DistortionSection(viewModel: SettingsViewModel = koinViewModel()) {
+    val tone by viewModel.toneSettings.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.getAudioEffects() }
+    EffectCard {
+        EffectSlider(
+            label = stringResource(Res.string.effect_amount),
+            value = tone.distortion,
+            valueRange = 0f..1f,
+            readout = { "${(it * 100).roundToInt()} %" },
+            onCommit = viewModel::setDistortionAmount,
+        )
+    }
+}
+
+@Composable
+fun CrossfeedSection(viewModel: SettingsViewModel = koinViewModel()) {
+    val tone by viewModel.toneSettings.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.getAudioEffects() }
+    EffectCard {
+        EffectPresetRow {
+            CrossfeedLevel.entries.forEach { level ->
+                Chip(
+                    isSelected = level == tone.crossfeed,
+                    text =
+                        stringResource(
+                            when (level) {
+                                CrossfeedLevel.LIGHT -> Res.string.effect_level_light
+                                CrossfeedLevel.MEDIUM -> Res.string.effect_level_medium
+                                CrossfeedLevel.STRONG -> Res.string.effect_level_strong
+                            },
+                        ),
+                    onClick = { viewModel.setCrossfeedLevel(level) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NightModeSection(viewModel: SettingsViewModel = koinViewModel()) {
+    val tone by viewModel.toneSettings.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.getAudioEffects() }
+    EffectCard {
+        EffectPresetRow {
+            NightLevel.entries.forEach { level ->
+                Chip(
+                    isSelected = level == tone.night,
+                    text =
+                        stringResource(
+                            when (level) {
+                                NightLevel.LIGHT -> Res.string.effect_level_light
+                                NightLevel.MEDIUM -> Res.string.effect_level_medium
+                                NightLevel.STRONG -> Res.string.effect_level_strong
+                            },
+                        ),
+                    onClick = { viewModel.setNightModeLevel(level) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun MonoBalanceSection(viewModel: SettingsViewModel = koinViewModel()) {
+    val tone by viewModel.toneSettings.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.getAudioEffects() }
+    val left = stringResource(Res.string.balance_left_short)
+    val right = stringResource(Res.string.balance_right_short)
+    val balanceLabel = stringResource(Res.string.balance)
+    val balanceLabelStyle = typo().bodySmall.copy(textDirection = TextDirection.Content)
+
+    EffectCard {
+        EffectPresetRow {
+            Chip(
+                isSelected = !tone.outputMix.mono,
+                text = stringResource(Res.string.channels_stereo),
+                onClick = { viewModel.setOutputMono(false) },
+            )
+            Chip(
+                isSelected = tone.outputMix.mono,
+                text = stringResource(Res.string.channels_mono),
+                onClick = { viewModel.setOutputMono(true) },
+            )
+        }
+        // Left is the left ear in every language.
+        LeftToRight {
+            Column {
+                EffectSlider(
+                    label = balanceLabel,
+                    labelStyle = balanceLabelStyle,
+                    value = tone.outputMix.balance,
+                    valueRange = -1f..1f,
+                    // Whole percents, and a centre wide enough to land on.
+                    snap = { value -> ((value * 100).roundToInt() / 100f).takeIf { abs(it) > BALANCE_CENTRE } ?: 0f },
+                    readout = {
+                        val percent = (it * 100).roundToInt()
+                        when {
+                            percent < 0 -> "$left ${-percent} %"
+                            percent > 0 -> "$right $percent %"
+                            else -> "0 %"
+                        }
+                    },
+                    onCommit = viewModel::setOutputBalance,
+                    centered = true,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                // Match the Slider's weighted width, excluding its 60dp value + 12dp gap.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(end = EFFECT_READOUT_WIDTH + 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(Res.string.balance_left), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.balance_right), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
 /**
  * What the four rooms and the mix slider actually do, in the user's language.
  *
@@ -415,7 +611,7 @@ private fun formatKiloHertz(hz: Int): String {
  * sliders and the button read as unrelated rows in the settings list.
  */
 @Composable
-private fun EffectCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun EffectCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(12.dp),
@@ -458,6 +654,8 @@ private fun EffectPresetRow(chips: @Composable () -> Unit) {
  * The draft is handed back to the stored value by the [LaunchedEffect], not at release: clearing it
  * in [Slider.onValueChangeFinished] would show the pre-drag number for the length of that round
  * trip through storage.
+ *
+ * [centered] fills the track from its middle instead of its start, for a value that goes both ways.
  */
 @Composable
 private fun EffectSlider(
@@ -469,6 +667,7 @@ private fun EffectSlider(
     modifier: Modifier = Modifier,
     snap: (Float) -> Float = { it },
     labelStyle: TextStyle? = null,
+    centered: Boolean = false,
 ) {
     var draft by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(value) { draft = null }
@@ -486,13 +685,29 @@ private fun EffectSlider(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Slider(
-                value = shown,
-                onValueChange = { draft = snap(it).coerceIn(valueRange.start, valueRange.endInclusive) },
-                onValueChangeFinished = { draft?.let(onCommit) },
-                valueRange = valueRange,
-                modifier = Modifier.weight(1f),
-            )
+            val onValueChange = { moved: Float -> draft = snap(moved).coerceIn(valueRange.start, valueRange.endInclusive) }
+            val onFinished = { draft?.let(onCommit) ?: Unit }
+            if (centered) {
+                val interactionSource = remember { MutableInteractionSource() }
+                ValueSlider(
+                    value = shown,
+                    onValueChange = onValueChange,
+                    onValueChangeFinished = onFinished,
+                    thumb = { SliderDefaults.Thumb(interactionSource) },
+                    track = { SliderDefaults.CenteredTrack(it) },
+                    interactionSource = interactionSource,
+                    valueRange = valueRange,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Slider(
+                    value = shown,
+                    onValueChange = onValueChange,
+                    onValueChangeFinished = onFinished,
+                    valueRange = valueRange,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             Text(
                 text = readout(shown),
                 style = typo().bodySmall,

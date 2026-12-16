@@ -131,6 +131,7 @@ kotlin {
             // Other module
             api(projects.common)
             api(projects.domain)
+            api(projects.ktorExt)
             implementation(projects.data)
 
             // Last.fm (gated: real scrobbler for full builds, no-op stub for FOSS builds).
@@ -780,7 +781,7 @@ val mpvBundleAll by tasks.registering {
  */
 val mpvNativesChecksums =
     mapOf(
-        "linux-x64" to "f2f56dc629b2b6f4a7face7361eb749b26416df4ea5fabe0cb50aaf3506745b0",
+        "linux-x64" to "26bbc41a94d9c4c5111504cdfecfeefd62b64c729d555d86744d0271de1af1bd",
         "macos-arm64" to "e527daac8f6cc196324ea6f0ce54d119d04450af9795ff2856c1891806c1d5e0",
         "macos-x64" to "95170ea54e1f637fdee148a9efd97993c305a92e233b8478d3764fbecce3eb02",
         "windows-x64" to "256f17cf402c7583b8684d5a7cf585ad1b59695469219671f4887b9d8d272a99",

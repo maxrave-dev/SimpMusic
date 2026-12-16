@@ -5,8 +5,12 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import coil3.toBitmap
 import com.maxrave.simpmusic.extension.toResizedBitmap
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
 
 actual fun ImageBitmap.toByteArray(): ByteArray? {
     val image = Image.makeFromBitmap(this.asSkiaBitmap())
@@ -28,3 +32,17 @@ actual fun ImageBitmap.toReadableBitmap(
     width: Int,
     height: Int,
 ): ImageBitmap = toResizedBitmap(width, height)
+
+actual fun imageBitmapOf(
+    pixels: IntArray,
+    width: Int,
+    height: Int,
+): ImageBitmap {
+    // An ARGB Int, lowest byte first, is BGRA.
+    val bytes = ByteArray(pixels.size * 4) { i -> (pixels[i / 4] shr (i % 4 * 8)).toByte() }
+    val bitmap = Bitmap()
+    bitmap.installPixels(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, width * 4)
+    // Skia copies a bitmap that may still change every time it is drawn.
+    bitmap.setImmutable()
+    return bitmap.asComposeImageBitmap()
+}

@@ -38,6 +38,7 @@ import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.ui.component.QrCodeImage
 import com.maxrave.simpmusic.ui.theme.AppTheme
+import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LibrarySyncHostViewModel
@@ -261,11 +262,13 @@ fun LibrarySyncLoginPrompt(sharedViewModel: SharedViewModel) {
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
     val systemFont by sharedViewModel.getSystemFont().collectAsStateWithLifecycle(false)
+    val textSize by sharedViewModel.getTextSize().collectAsStateWithLifecycle(TextSize.DEFAULT)
     AppTheme(
         themeMode = themeMode,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),
         systemFont = systemFont,
+        textSize = textSize,
     ) {
         AlertDialog(
             onDismissRequest = {},

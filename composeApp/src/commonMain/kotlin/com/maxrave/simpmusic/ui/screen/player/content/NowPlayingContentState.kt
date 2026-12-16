@@ -5,6 +5,7 @@ import androidx.compose.animation.core.AnimationVector4D
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -125,8 +126,14 @@ class NowPlayingContentState(
     val endColor: Animatable<Color, AnimationVector4D>,
     val spotShadowColor: Color,
     val gradientOffset: GradientOffset,
-    val sliderTrackColor: Color,
+    /** The colour of the light in the "Crossfading" label, from the cover. */
+    val crossfadeLight: State<Color>,
+    /** The covers of the crossfade that is running, or of the last one. */
+    val outgoingCover: String?,
+    val incomingCover: String?,
     val sliderValue: Float,
+    /** Draws the bar from the outgoing song's length to this one's: a slider shows `sliderHandover.shown(sliderValue / 100f)`. */
+    val sliderHandover: SliderHandover,
     val currentLyricLineIndex: Int,
     val showControlLayout: Boolean,
     val controlLayoutAlpha: Float,

@@ -85,6 +85,7 @@ import simpmusic.composeapp.generated.resources.unsyncing
 import simpmusic.composeapp.generated.resources.updated
 import simpmusic.composeapp.generated.resources.updated_to_youtube_playlist
 import simpmusic.composeapp.generated.resources.updating
+import com.maxrave.ktorext.network.AppNetwork
 
 class LocalPlaylistViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -173,9 +174,15 @@ class LocalPlaylistViewModel(
                                                     downloadState != STATE_DOWNLOADING
                                                 ) {
                                                     updatePlaylistDownloadState(uiState.value.id, STATE_DOWNLOADING)
-                                                } else if (notDownloadedList.isNotEmpty()) {
-                                                    updatePlaylistDownloadState(uiState.value.id, STATE_DOWNLOADING)
-                                                    downloadTracks(notDownloadedList)
+                                                } else if (notDownloadedList.isNotEmpty() && !AppNetwork.current.offlineOnly) {
+                                                    // Downloaded music only holds every automatic download: the missing songs wait.
+                                                    // So does a song waiting for Resume or Retry, which is the user's to restart.
+                                                    val waiting = songRepository.getPendingDownloads().first().mapTo(HashSet()) { it.videoId }
+                                                    val toStart = notDownloadedList.filterNot { it in waiting }
+                                                    if (toStart.isNotEmpty()) {
+                                                        updatePlaylistDownloadState(uiState.value.id, STATE_DOWNLOADING)
+                                                        downloadTracks(toStart)
+                                                    }
                                                 }
                                             }
                                     }

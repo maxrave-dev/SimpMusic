@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
         startMusicService()
         // Every return to the screen asks; the pass itself runs at most once a day.
         viewModel.runSmartDownloadsIfDue()
+        viewModel.runPlaylistUpdatesIfDue()
         syncLibraryIfDue()
     }
 
@@ -310,6 +311,10 @@ class MainActivity : AppCompatActivity() {
                 when (type) {
                     is ToastType.ExplicitContent -> {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.EXPLICIT_CONTENT_BLOCKED) }
+                    }
+
+                    is ToastType.NotDownloaded -> {
+                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.OFFLINE_ONLY_NOT_DOWNLOADED) }
                     }
 
                     is ToastType.PlayerError -> {

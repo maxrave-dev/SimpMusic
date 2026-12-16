@@ -1,0 +1,12 @@
+Mới:
+- SimpMusic trên iPhone
+- Scrobble ListenBrainz, ra lệnh giọng nói trên Android Auto
+- Nhập playlist Spotify và Apple Music
+- Dịch lời miễn phí bằng Kilo, lịch nghe nhạc
+- Bỏ qua nghệ sĩ AI trong radio, mã QR Listen Together
+- Phông hệ thống, chỉnh độ trong kính lỏng, bộ đệm 16/32 GB
+Cải thiện:
+- Scrobble khi mất mạng, nút YouTube Liked có phản hồi
+Sửa lỗi:
+- Văng app khi mở menu ⋯ lúc bật kính lỏng và khi mở link
+- Số bài playlist, Windows: thanh tiêu đề F11, cài trên 1803

@@ -58,10 +58,14 @@ private val MENU_LIST_MAX_HEIGHT = 280.dp
  * it: the two rows answer two different questions — what the music should sound like, and what
  * this pair of headphones gets wrong — and nothing about them should feel like different kinds of
  * control. There are several thousand headphones, so this one carries a filter.
+ *
+ * [target] is the output whose curve is on screen, see [AutoEqViewModel.apply].
  */
 @Composable
 fun AutoEqPicker(
     label: String?,
+    target: String?,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     viewModel: AutoEqViewModel = koinViewModel(),
 ) {
@@ -78,13 +82,17 @@ fun AutoEqPicker(
     LaunchedEffect(open) {
         if (open) viewModel.onOpen()
     }
+    // With the output unknown there is nowhere for a pick to go. One already loading keeps its target.
+    LaunchedEffect(enabled) {
+        if (!enabled) open = false
+    }
 
     Box(modifier = modifier) {
         Row(
             modifier =
                 Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { open = true }
+                    .clickable(enabled = enabled) { open = true }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -158,6 +166,7 @@ fun AutoEqPicker(
                                         Modifier
                                             .fillMaxWidth()
                                             .clickable(
+                                                enabled = enabled,
                                                 // Keyed to the row, because the list is rebuilt on
                                                 // every keystroke and an unkeyed remember here
                                                 // would hand a row the previous one's slot.
@@ -165,7 +174,7 @@ fun AutoEqPicker(
                                                 indication = null,
                                             ) {
                                                 failed = false
-                                                viewModel.apply(entry) { ok ->
+                                                viewModel.apply(entry, target) { ok ->
                                                     if (ok) open = false else failed = true
                                                 }
                                             }.padding(vertical = 8.dp),

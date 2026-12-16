@@ -239,8 +239,10 @@ fun LiquidGlassTabBar(
                                 blur(
                                     // Stronger than the bar's blur so the active pill reads as a clearly
                                     // frosted surface (the previous amount was too weak / too close to the bar).
-                                    (if (l > 0f) lerp(8f.dp.toPx(), 16f.dp.toPx(), l) else lerp(8f.dp.toPx(), 2f.dp.toPx(), -l)) +
-                                        20f.dp.toPx(),
+                                    (
+                                        (if (l > 0f) lerp(8f.dp.toPx(), 16f.dp.toPx(), l) else lerp(8f.dp.toPx(), 2f.dp.toPx(), -l)) +
+                                            20f.dp.toPx()
+                                    ) * LiquidGlassLook.blurFactor,
                                 )
                                 lens(10f.dp.toPx() * progress, 14f.dp.toPx() * progress, chromaticAberration = true)
                             },
@@ -264,7 +266,9 @@ fun LiquidGlassTabBar(
                                 val lumNorm = ((luminance.value - 0.3f) / 0.5f).coerceIn(0f, 1f)
                                 val darken =
                                     if (isDark) lerp(0.22f, 0.55f, lumNorm) else lerp(0.06f, 0.14f, lumNorm)
-                                drawRect(Color.Black.copy(alpha = darken))
+                                // The pill keeps its own black veil, light theme included; drawGlassVeil follows
+                                // the Settings glass look with it like every other glass surface.
+                                drawGlassVeil(isDark, darken, Color.Black)
                             },
                         ).width(tabWidth)
                         .height(BlobHeight),

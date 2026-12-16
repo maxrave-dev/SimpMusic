@@ -1,4 +1,4 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.UnsafeNumber::class)
 package com.maxrave.simpmusic.viewModel
 
 import com.eygraber.uri.Uri
@@ -7,7 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.PlatformContext
 import com.maxrave.common.DB_NAME
 import com.maxrave.common.SETTINGS_FILENAME
-import com.maxrave.data.db.documentDirectory
+import com.maxrave.data.io.appDataDirectory
 import com.maxrave.data.io.fileDir
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
@@ -19,6 +19,11 @@ import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.getString
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.restore_success
+import kotlinx.cinterop.UByteVar
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,6 +31,7 @@ import okio.*
 import okio.Path.Companion.toPath
 import platform.Foundation.*
 import platform.UIKit.*
+import platform.zlib.crc32
 
 private val fs = FileSystem.SYSTEM
 private val settingsName = "$SETTINGS_FILENAME.preferences_pb"
@@ -92,7 +98,7 @@ internal fun applyPendingIosRestore() {
     for (name in listOf(DB_NAME, settingsName)) {
         val source = root / name
         if (fs.exists(source)) {
-            val target = documentDirectory().toPath() / name
+            val target = appDataDirectory().toPath() / name
             if (name == DB_NAME) {
                 fs.delete((target.toString() + "-wal").toPath(), mustExist = false)
                 fs.delete((target.toString() + "-shm").toPath(), mustExist = false)
@@ -142,45 +148,78 @@ actual suspend fun restoreNative(commonRepository: CommonRepository, uri: Uri, g
     }
 }
 
-private data class ZipEntry(val name: ByteArray, val crc: Int, val size: Long, val offset: Long)
-private fun crc32(path: Path): Int {
-    var crc = -1
-    fs.source(path).buffer().use { input ->
-        while (!input.exhausted()) {
-            crc = crc xor (input.readByte().toInt() and 255)
-            repeat(8) { crc = (crc ushr 1) xor (if (crc and 1 != 0) 0xedb88320.toInt() else 0) }
-        }
+private data class ZipEntry(val name: ByteArray, val crc: Int, val packedSize: Long, val size: Long, val offset: Long)
+
+// Counts an entry's compressed bytes, and keeps the archive open when that entry's deflater closes.
+private class EntrySink(private val out: BufferedSink) : Sink {
+    var count = 0L
+        private set
+
+    override fun write(source: Buffer, byteCount: Long) {
+        out.write(source, byteCount)
+        count += byteCount
     }
-    return crc.inv()
+
+    override fun flush() = out.flush()
+
+    override fun timeout() = out.timeout()
+
+    override fun close() = Unit
 }
 
+// The Backup button: write the archive to the temporary file fileSaverResult handed out, then let the
+// user pick where it goes with the system export sheet.
 actual suspend fun backupNative(commonRepository: CommonRepository, uri: Uri, backupDownloaded: Boolean) {
+    writeBackupZip(commonRepository, uri, backupDownloaded)
+    withContext(Dispatchers.Main) {
+        val picker = UIDocumentPickerViewController(uRLs = listOf(NSURL.fileURLWithPath(path(uri).toString())), inMode = UIDocumentPickerMode.UIDocumentPickerModeExportToService)
+        topViewController()?.presentViewController(picker, true, null)
+    }
+}
+
+/** The archive alone, with no sheet: what the automatic backup writes into SimpMusic › backup. */
+internal suspend fun writeBackupZip(commonRepository: CommonRepository, uri: Uri, backupDownloaded: Boolean) {
     commonRepository.databaseDaoCheckpoint()
-    val entries = mutableListOf(DB_NAME to requireNotNull(commonRepository.getDatabasePath()).toPath(), settingsName to (documentDirectory().toPath() / settingsName))
+    val entries = mutableListOf(DB_NAME to requireNotNull(commonRepository.getDatabasePath()).toPath(), settingsName to (appDataDirectory().toPath() / settingsName))
     val downloadRoot = (fileDir() + "/downloads").toPath()
     if (backupDownloaded) fs.listOrNull(downloadRoot).orEmpty().filter { it.name.endsWith(".m4a") }.forEach { entries += "downloads/${it.name}" to it }
-    // Stored ZIP entries keep exports compatible with desktop/Android without a Native ZIP dependency.
+    // The layout java.util.zip.ZipOutputStream writes on Android and the Desktop: deflated entries, with
+    // the checksum and both sizes after the data (flag bit 3). Each file is read once, so the checksum
+    // always matches the bytes written even while the app keeps writing to the database.
     fs.sink(path(uri)).buffer().use { out ->
         val index = mutableListOf<ZipEntry>()
+        val chunk = ByteArray(64 * 1024)
         var written = 0L
         for ((name, file) in entries) {
             if (!fs.exists(file)) continue
             val bytes = name.encodeToByteArray()
-            val size = fs.metadata(file).size ?: 0L
-            require(size <= 0xffffffffL) { "Backup entry is too large" }
-            val crc = crc32(file)
-            index += ZipEntry(bytes, crc, size, written)
-            out.writeIntLe(0x04034b50).writeShortLe(20).writeShortLe(0x800).writeShortLe(0)
-                .writeShortLe(0).writeShortLe(0).writeIntLe(crc).writeIntLe(size.toInt()).writeIntLe(size.toInt())
+            require((fs.metadata(file).size ?: 0L) <= 0xffffffffL) { "Backup entry is too large" }
+            out.writeIntLe(0x04034b50).writeShortLe(20).writeShortLe(0x808).writeShortLe(8)
+                .writeShortLe(0).writeShortLe(0).writeIntLe(0).writeIntLe(0).writeIntLe(0)
                 .writeShortLe(bytes.size).writeShortLe(0).write(bytes)
-            fs.source(file).use { out.writeAll(it) }
-            written += 30 + bytes.size + size
+            val packed = EntrySink(out)
+            var crc = crc32(0u, null, 0u)
+            var size = 0L
+            DeflaterSink(packed, Deflater(-1, true)).buffer().use { deflated ->
+                fs.source(file).buffer().use { input ->
+                    while (true) {
+                        val read = input.read(chunk, 0, chunk.size)
+                        if (read == -1) break
+                        crc = chunk.usePinned { crc32(crc, it.addressOf(0).reinterpret<UByteVar>(), read.convert()) }
+                        deflated.write(chunk, 0, read)
+                        size += read
+                    }
+                }
+            }
+            out.writeIntLe(0x08074b50).writeIntLe(crc.toInt()).writeIntLe(packed.count.toInt()).writeIntLe(size.toInt())
+            index += ZipEntry(bytes, crc.toInt(), packed.count, size, written)
+            written += 30 + bytes.size + packed.count + 16
         }
         val centralStart = written
         for (entry in index) {
             with(entry) {
-                out.writeIntLe(0x02014b50).writeShortLe(20).writeShortLe(20).writeShortLe(0x800).writeShortLe(0)
-                    .writeShortLe(0).writeShortLe(0).writeIntLe(crc).writeIntLe(size.toInt()).writeIntLe(size.toInt())
+                out.writeIntLe(0x02014b50).writeShortLe(20).writeShortLe(20).writeShortLe(0x808).writeShortLe(8)
+                    .writeShortLe(0).writeShortLe(0).writeIntLe(crc).writeIntLe(packedSize.toInt()).writeIntLe(size.toInt())
                     .writeShortLe(name.size).writeShortLe(0).writeShortLe(0).writeShortLe(0).writeShortLe(0)
                     .writeIntLe(0).writeIntLe(offset.toInt()).write(name)
                 written += 46 + entry.name.size
@@ -188,9 +227,5 @@ actual suspend fun backupNative(commonRepository: CommonRepository, uri: Uri, ba
         }
         out.writeIntLe(0x06054b50).writeShortLe(0).writeShortLe(0).writeShortLe(index.size).writeShortLe(index.size)
             .writeIntLe((written - centralStart).toInt()).writeIntLe(centralStart.toInt()).writeShortLe(0)
-    }
-    withContext(Dispatchers.Main) {
-        val picker = UIDocumentPickerViewController(uRLs = listOf(NSURL.fileURLWithPath(path(uri).toString())), inMode = UIDocumentPickerMode.UIDocumentPickerModeExportToService)
-        topViewController()?.presentViewController(picker, true, null)
     }
 }

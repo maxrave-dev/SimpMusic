@@ -75,6 +75,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -97,7 +98,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.navigation.NavController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,6 +137,7 @@ import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -153,6 +154,14 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private const val TAG = "MiniPlayer"
+
+/**
+ * The mini player animates for as long as music plays (progress retargeted every tick, the wavy ring,
+ * scrolling titles), and on iOS each of those frames re-renders the whole window, its glass blurs
+ * included. Voting 30 halves those frames whenever the mini player is the only thing moving; anything
+ * else that moves (a scroll, a transition) still votes its own rate.
+ */
+private const val MINI_PLAYER_FRAME_RATE = 30f
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -291,6 +300,7 @@ fun MiniPlayer(
                 ),
             modifier =
                 modifier
+                    .preferredFrameRate(MINI_PLAYER_FRAME_RATE)
                     .then(
                         if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
                             Modifier.liquidGlass(backdrop, layer, luminance, RoundedCornerShape(16.dp))
@@ -493,7 +503,7 @@ fun MiniPlayer(
                                             }
                                             Text(
                                                 text = (songEntity?.artistName?.connectArtists() ?: ""),
-                                                style = if (isFlat) typo().bodySmall.copy(fontSize = 10.sp) else typo().bodySmall,
+                                                style = if (isFlat) typo().bodySmall.copy(fontSize = scaledSp(10)) else typo().bodySmall,
                                                 maxLines = 1,
                                                 color = if (isFlat) MaterialTheme.colorScheme.onSurfaceVariant else textColor,
                                                 modifier =
@@ -595,23 +605,7 @@ fun MiniPlayer(
         // use the theme foreground token instead of the artwork-luminance colour.
         val textColor = MaterialTheme.colorScheme.onBackground
 
-        // Crossfade cue: a label on the artist line, nothing on the bar itself. The Now Playing
-        // screen cycles the track through hues for this, which on a 2dp hairline reads as a
-        // rendering fault rather than as a transition.
-        // Head of the highlight that travels through the "Crossfading" label, 0..1. Runs
-        // unconditionally: putting it behind the crossfade check would restart the animation from
-        // zero each time the label appears, so the sweep would jump rather than continue.
-        val sweepTransition = rememberInfiniteTransition(label = "miniPlayerCrossfadeSweep")
-        val crossfadeSweep by sweepTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(3200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "miniPlayerSweepHead",
-        )
+        // Crossfade cue: a label on the artist line, nothing on the bar itself.
         val progressColor = textColor
 
         var isSliding by rememberSaveable {
@@ -652,6 +646,7 @@ fun MiniPlayer(
         val density = LocalDensity.current
         Box(
             modifier
+                .preferredFrameRate(MINI_PLAYER_FRAME_RATE)
                 .then(
                     if (useGlassSurface) {
                         Modifier.liquidGlass(backdrop, layer, luminance, capsuleShape, blurScale = 1.2f)
@@ -726,7 +721,7 @@ fun MiniPlayer(
                     // centred all along, the DIGITS were not. This centres and hugs the glyphs.
                     val scrubberDigits =
                         typo().bodySmall.copy(
-                            lineHeight = 11.sp,
+                            lineHeight = scaledSp(11),
                             lineHeightStyle =
                                 LineHeightStyle(
                                     alignment = LineHeightStyle.Alignment.Center,
@@ -813,7 +808,7 @@ fun MiniPlayer(
                                 text = (songEntity?.title ?: "").toString(),
                                 // labelSmall is 14sp — oversized against a 40dp artwork; keep its
                                 // weight, drop the size a notch.
-                                style = typo().labelSmall.copy(fontSize = 12.sp),
+                                style = typo().labelSmall.copy(fontSize = scaledSp(12)),
                                 color = textColor,
                                 maxLines = 1,
                                 modifier =
@@ -854,6 +849,19 @@ fun MiniPlayer(
                                     enter = fadeIn(),
                                     exit = fadeOut(),
                                 ) {
+                                    // Head of the highlight, 0..1. Inside the label, so that it runs during a crossfade only:
+                                    // outside, it kept the whole window drawing for as long as the capsule was on screen.
+                                    val sweepTransition = rememberInfiniteTransition(label = "miniPlayerCrossfadeSweep")
+                                    val crossfadeSweep by sweepTransition.animateFloat(
+                                        initialValue = 0f,
+                                        targetValue = 1f,
+                                        animationSpec =
+                                            infiniteRepeatable(
+                                                animation = tween(3200, easing = LinearEasing),
+                                                repeatMode = RepeatMode.Restart,
+                                            ),
+                                        label = "miniPlayerSweepHead",
+                                    )
                                     // The label is what travels: a highlight sweeping left to
                                     // right through the glyphs. TextStyle takes a brush directly,
                                     // so the gradient paints the text itself — no overlay, no

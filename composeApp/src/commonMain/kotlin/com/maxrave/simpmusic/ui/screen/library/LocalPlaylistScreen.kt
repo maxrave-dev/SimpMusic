@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import simpmusic.composeapp.generated.resources.playlist
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -1525,6 +1527,12 @@ fun LocalPlaylistScreen(
         LocalPlaylistBottomSheet(
             isBottomSheetVisible = playlistBottomSheetShow,
             onDismiss = { playlistBottomSheetShow = false },
+            shareCard =
+                ShareCardItem(
+                    title = uiState.title,
+                    subtitle = stringResource(Res.string.playlist),
+                    artworkUrl = uiState.thumbnail,
+                ),
             title = uiState.title,
             ytPlaylistId = uiState.ytPlaylistId,
             onEditTitle =
