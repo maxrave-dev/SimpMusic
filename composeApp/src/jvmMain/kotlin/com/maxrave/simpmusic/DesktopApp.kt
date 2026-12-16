@@ -102,9 +102,17 @@ import java.awt.event.WindowEvent
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import javax.swing.Timer
 
 private const val SENTRY_APP_OPEN = "app.open"
+
+/**
+ * How long a second instance on macOS waits for the link it was launched with before it hands over to the
+ * running one. macOS sends that link as an Apple Event once the app has finished launching, never in args.
+ */
+private const val MAC_LINK_WAIT_MS = 3_000L
 
 /**
  * Any `scheme://…` command-line argument. RFC 3986 §3.1 allows ALPHA followed by
@@ -153,10 +161,13 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     // macOS: receives URI via Desktop open URI handler (app already running or launched via scheme)
     // Windows/Linux: receives URI as command-line argument
     val isMacOS = System.getProperty("os.name", "").contains("Mac", ignoreCase = true)
+    // The first link macOS hands this process. A second instance waits on it below to forward it.
+    val macLaunchLink = CompletableFuture<String>()
     if (isMacOS && java.awt.Desktop.isDesktopSupported()) {
         val desktop = java.awt.Desktop.getDesktop()
         try {
             desktop.setOpenURIHandler { event ->
+                macLaunchLink.complete(event.uri.toString())
                 DesktopDeepLinkHandler.onNewUri(event.uri.toString())
             }
         } catch (_: UnsupportedOperationException) {
@@ -193,9 +204,24 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     //
     // A second instance forwards its deep link inside the restore request itself: the library
     // writes it before the request appears, so the running instance never looks too early (#2894).
+    //
+    // On macOS the link is not in args: it arrives as an Apple Event after launch, which a second instance
+    // used to miss by returning first. That second instance is what macOS starts when the app that owns the
+    // scheme (the installed SimpMusic) is not the one running, e.g. a hot reload run during a Discord or
+    // Last.fm login. It now waits for the link before the request is moved into place. Only a second
+    // instance runs this block, so a normal launch never waits.
     val isSingleInstance =
         SingleInstanceManager.isSingleInstance(
-            onRestoreFileCreated = { deepLinkArg?.let { DesktopDeepLinkHandler.writePendingUri(this, it) } },
+            onRestoreFileCreated = {
+                val link =
+                    deepLinkArg
+                        ?: if (isMacOS) {
+                            runCatching { macLaunchLink.get(MAC_LINK_WAIT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+                        } else {
+                            null
+                        }
+                link?.let { DesktopDeepLinkHandler.writePendingUri(this, it) }
+            },
             onRestoreRequest = {
                 DesktopDeepLinkHandler.readPendingUri(this)
                 DesktopRestoreSignal.request()
