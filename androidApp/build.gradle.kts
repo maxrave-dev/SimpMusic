@@ -189,6 +189,8 @@ dependencies {
     } else {
         implementation(projects.crashlyticsEmpty)
     }
+
+    testImplementation(libs.junit)
 }
 
 sentry {
