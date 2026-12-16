@@ -1,0 +1,42 @@
+# SimpMusic 2.9.0
+
+## New
+- **Lyrics sources in your order**: Settings → Lyrics → Lyrics sources lists every lyrics source in the order you choose, and lyrics come from the first one that has them. With Prefer word by word on, a word-timed copy from further down the list replaces a line-timed one. ([#2957](https://github.com/maxrave-dev/SimpMusic/issues/2957), [#2691](https://github.com/maxrave-dev/SimpMusic/issues/2691))
+- **Find other lyrics**: the song menu asks every lyrics source that is on for its copy, and the one you pick stays with that song until you go back to automatic lyrics. ([#3088](https://github.com/maxrave-dev/SimpMusic/issues/3088))
+- **New lyrics sources**: KuGou and NetEase, both with word timing, and lrc.red. ([#3087](https://github.com/maxrave-dev/SimpMusic/issues/3087))
+- **Block songs and artists**: Block song or artist in the song menu keeps them out of radio, Endless queue and Home. Playlists and albums are not affected. ([#2915](https://github.com/maxrave-dev/SimpMusic/issues/2915))
+- **Skip disliked songs**: songs you disliked on YouTube are passed over when the queue reaches them, while a song you pick yourself still plays. Dislike in the song menu can now also be taken back. ([#3093](https://github.com/maxrave-dev/SimpMusic/issues/3093))
+- **Pause when muted**: muting the device pauses the music and unmuting plays it again, on Android, Desktop and iOS. ([#3094](https://github.com/maxrave-dev/SimpMusic/issues/3094))
+- **Resume long tracks**: podcasts and tracks of 10 minutes or more start where you left them, with Resume podcasts and long tracks (on by default). ([#3016](https://github.com/maxrave-dev/SimpMusic/issues/3016))
+- **Sleep timer by songs**: the sleep timer can stop after a number of songs or at the end of the queue (End of album for an album). ([#3095](https://github.com/maxrave-dev/SimpMusic/issues/3095))
+- **Song recognition history**: the song recognition sheet keeps the last 200 songs it found, behind its history button. On Android and iOS. ([#3096](https://github.com/maxrave-dev/SimpMusic/issues/3096))
+- **Equalizer presets per output**: save equalizer curves as presets, and let each output (headphones, speaker, a Bluetooth device) keep its own curve, which comes back whenever that output plays. ([#2885](https://github.com/maxrave-dev/SimpMusic/issues/2885))
+- **More audio effects**: Settings → Playback adds chorus and flanger, distortion, headphone crossfeed, night mode, mono and left/right balance. ([#3100](https://github.com/maxrave-dev/SimpMusic/issues/3100))
+- **Secure DNS**: Settings → Content → Secure DNS looks names up over HTTPS through Cloudflare, Google, AdGuard, Quad9 or a server of your own, with no fallback to plain DNS. ([#3101](https://github.com/maxrave-dev/SimpMusic/issues/3101))
+- **Media quality**: Settings → Content → Media quality sets audio and video quality separately for Wi-Fi, mobile data and downloads, and can load smaller artwork on mobile data. ([#3035](https://github.com/maxrave-dev/SimpMusic/issues/3035), [#2757](https://github.com/maxrave-dev/SimpMusic/issues/2757))
+- **Downloaded music only**: a switch that keeps the app off the internet, so only downloaded songs play. ([#3102](https://github.com/maxrave-dev/SimpMusic/issues/3102))
+- **Downloaded playlists pick up new songs**: songs added to a downloaded playlist are downloaded by themselves, checked at most every 6 hours (on Wi-Fi on phones). Songs are only added, never removed. ([#3103](https://github.com/maxrave-dev/SimpMusic/issues/3103))
+- **Pause all, Resume and Retry**: a card at the top of Library → Downloaded pauses every download, resumes them and retries the ones that failed. ([#3104](https://github.com/maxrave-dev/SimpMusic/issues/3104))
+- **Top genres and listening sessions**: Analytics shows the genres you listen to most and groups your plays into listening sessions. A song's info sheet lists its genres, and each one opens its radio. ([#3106](https://github.com/maxrave-dev/SimpMusic/issues/3106), [#3107](https://github.com/maxrave-dev/SimpMusic/issues/3107))
+- **Custom date range**: the Analytics range menu takes a range you pick on a calendar. ([#3108](https://github.com/maxrave-dev/SimpMusic/issues/3108))
+- **You and <artist>**: the artist page shows your plays, listening time, first play and most played song by that artist. ([#3109](https://github.com/maxrave-dev/SimpMusic/issues/3109))
+- **Share as image**: songs, albums, playlists, local playlists and artists can be shared as a picture card, next to sharing the link. ([#3110](https://github.com/maxrave-dev/SimpMusic/issues/3110))
+- **Text size**: Settings → Interface → Text size scales the text across the app: Small, Default or Large. ([#3090](https://github.com/maxrave-dev/SimpMusic/issues/3090))
+- **Romanization for eight more languages**: Bengali, Gujarati, Tamil, Telugu, Kannada, Malayalam, Greek and Georgian. ([#3089](https://github.com/maxrave-dev/SimpMusic/issues/3089))
+- **YouTube transcript for videos**: one switch always shows the YouTube transcript first when a video plays, and another allows the captions YouTube generates itself. ([#3091](https://github.com/maxrave-dev/SimpMusic/issues/3091))
+
+## Improved
+- **Proxy**: the proxy now covers every connection the app makes, playback, downloads and images included, and a change applies without restarting the app. ([#2292](https://github.com/maxrave-dev/SimpMusic/issues/2292))
+- **Now Playing**: the player no longer redraws itself on every frame while it is open, so the phone stays cool. ([#2077](https://github.com/maxrave-dev/SimpMusic/issues/2077))
+- **Crossfade look**: during a crossfade the label shows both covers with a light running through the word, and the seek bar runs back from the outgoing song to the incoming one. ([#3097](https://github.com/maxrave-dev/SimpMusic/issues/3097))
+- **Upcoming lyrics**: in the Apple Music lyrics style, lines still to be sung stay readable on light covers. ([#3092](https://github.com/maxrave-dev/SimpMusic/issues/3092))
+- **iOS backups**: backups made on iOS are compressed like Android's, so they are much smaller. ([#3099](https://github.com/maxrave-dev/SimpMusic/issues/3099))
+- **Audio analysis**: with Help build lyrics database on, a song you have listened to also sends its loudness, length, BPM, key and genres to SimpMusic Lyrics. ([#3113](https://github.com/maxrave-dev/SimpMusic/issues/3113))
+
+## Fixed
+- The app crashed at launch after a SOCKS proxy was set by host name. ([#3036](https://github.com/maxrave-dev/SimpMusic/issues/3036))
+- The sleep timer ended a song early while it was paused. ([#2819](https://github.com/maxrave-dev/SimpMusic/issues/2819))
+- Endless queue stopped at the end of Favorites, Downloaded and other built-in lists. ([#3111](https://github.com/maxrave-dev/SimpMusic/issues/3111))
+- iOS: songs failed to play with "Sign in to confirm you're not a bot". ([#3112](https://github.com/maxrave-dev/SimpMusic/issues/3112))
+- iOS: videos stopped when the screen locked, and their subtitles showed word timestamps. ([#3105](https://github.com/maxrave-dev/SimpMusic/issues/3105))
+- Desktop: making the window narrow with liquid glass on closed the app. ([#3098](https://github.com/maxrave-dev/SimpMusic/issues/3098))

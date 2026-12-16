@@ -1,0 +1,12 @@
+Mới:
+- Nguồn lời theo thứ tự bạn chọn, tìm lời khác
+- Lời từ KuGou, NetEase và lrc.red
+- Chặn bài và nghệ sĩ, bỏ qua bài đã dislike
+- Preset EQ cho từng đầu ra, thêm hiệu ứng âm thanh
+- DNS bảo mật, chất lượng theo mạng, chỉ nghe nhạc đã tải
+- Thể loại nghe nhiều, phiên nghe, chia sẻ dạng ảnh
+Cải thiện:
+- Proxy cho mọi kết nối, màn Đang phát không làm nóng máy
+Sửa lỗi:
+- Văng app khi mở lúc dùng proxy SOCKS
+- Hẹn giờ ngủ khi tạm dừng, Endless queue sau Yêu thích

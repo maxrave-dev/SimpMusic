@@ -1,0 +1,12 @@
+New:
+- Lyrics sources in your order, Find other lyrics
+- KuGou, NetEase and lrc.red lyrics
+- Block songs and artists, skip disliked songs
+- EQ presets per output, more audio effects
+- Secure DNS, Media quality, Downloaded music only
+- Top genres, listening sessions, Share as image
+Improved:
+- Proxy on every connection, cooler Now Playing
+Fixed:
+- Crash at launch with a SOCKS proxy
+- Sleep timer while paused, Endless queue after Favorites
