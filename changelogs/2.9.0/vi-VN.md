@@ -22,6 +22,7 @@
 - **Bạn và <nghệ sĩ>**: trang nghệ sĩ hiện số lượt nghe, thời gian nghe, lần nghe đầu tiên và bài bạn nghe nhiều nhất của nghệ sĩ đó. ([#3109](https://github.com/maxrave-dev/SimpMusic/issues/3109))
 - **Chia sẻ dạng ảnh**: bài hát, album, playlist, playlist trên máy và nghệ sĩ có thể chia sẻ dưới dạng một tấm ảnh, bên cạnh chia sẻ link. ([#3110](https://github.com/maxrave-dev/SimpMusic/issues/3110))
 - **Cỡ chữ**: Cài đặt → Giao diện → Text size chỉnh cỡ chữ trong toàn app: nhỏ, mặc định hoặc lớn. ([#3090](https://github.com/maxrave-dev/SimpMusic/issues/3090))
+- **Trợ giúp và góp ý**: mục Help & feedback trong menu ảnh đại diện ở trang chủ (dưới Notifications) và nhóm đầu tiên của Cài đặt dẫn tới Discord, GitHub issues và r/simpmusic_app của SimpMusic. ([#3122](https://github.com/maxrave-dev/SimpMusic/issues/3122))
 - **Phiên âm Latin thêm tám ngôn ngữ**: tiếng Bengal, Gujarat, Tamil, Telugu, Kannada, Malayalam, Hy Lạp và Gruzia. ([#3089](https://github.com/maxrave-dev/SimpMusic/issues/3089))
 - **Transcript YouTube cho video**: một công tắc luôn hiện transcript YouTube trước tiên khi đang phát video, và một công tắc cho phép dùng phụ đề YouTube tự tạo. ([#3091](https://github.com/maxrave-dev/SimpMusic/issues/3091))
 

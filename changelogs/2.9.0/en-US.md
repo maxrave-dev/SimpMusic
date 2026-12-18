@@ -22,6 +22,7 @@
 - **You and <artist>**: the artist page shows your plays, listening time, first play and most played song by that artist. ([#3109](https://github.com/maxrave-dev/SimpMusic/issues/3109))
 - **Share as image**: songs, albums, playlists, local playlists and artists can be shared as a picture card, next to sharing the link. ([#3110](https://github.com/maxrave-dev/SimpMusic/issues/3110))
 - **Text size**: Settings → Interface → Text size scales the text across the app: Small, Default or Large. ([#3090](https://github.com/maxrave-dev/SimpMusic/issues/3090))
+- **Help & feedback**: the Home avatar menu, under Notifications, and the first group of Settings link to the SimpMusic Discord, GitHub issues and r/simpmusic_app. ([#3122](https://github.com/maxrave-dev/SimpMusic/issues/3122))
 - **Romanization for eight more languages**: Bengali, Gujarati, Tamil, Telugu, Kannada, Malayalam, Greek and Georgian. ([#3089](https://github.com/maxrave-dev/SimpMusic/issues/3089))
 - **YouTube transcript for videos**: one switch always shows the YouTube transcript first when a video plays, and another allows the captions YouTube generates itself. ([#3091](https://github.com/maxrave-dev/SimpMusic/issues/3091))
 
