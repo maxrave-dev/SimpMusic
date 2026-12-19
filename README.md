@@ -15,6 +15,12 @@
 
 > [kotlin-footguns](https://github.com/maxrave-dev/kotlin-footguns) — the Kotlin, Compose Multiplatform and desktop JVM traps this project ran into the hard way. Star it if it saves you a night.  
   
+## Help & feedback
+
+[Discord](https://discord.gg/Rq5tWVM9Hg) · [GitHub Issues](https://github.com/maxrave-dev/SimpMusic/issues) · [Reddit](https://www.reddit.com/r/simpmusic_app/)
+
+In the app, open **Help & feedback** from the Home profile menu or at the top of Settings.
+
 ## Features ✨️      
 - Play music from YouTube Music or YouTube for free, without ads and in the background  
 - Available on iOS now (NEW)  
@@ -26,16 +32,16 @@
 - Delete lyrics, and an animated lyrics background that pulses to the beat  
 - Choose the app icon (Android), full screen on Desktop, search in Settings and a switch to stop long titles scrolling  
 - Import your YouTube and Spotify sign-ins from a browser on Desktop  
-- Recognize the song playing near you, then find it in SimpMusic (Android)  
+- Recognize nearby songs, find them in SimpMusic and revisit past matches (Android and iOS)
 - Add your own synced lyrics, line by line or word by word, to songs that have none  
 - Read YouTube comments in Now Playing, and post, reply or like them when signed in  
 - Your library sidebar on Desktop with your playlists, albums, artists and podcasts  
 - Four Now Playing styles: Classic, Material 3 Expressive, a redesigned Apple Music player with Apple Music-style lyrics, and SoundCloud  
-- Ten-band equalizer with presets and AutoEq headphone profiles, plus Delay and Reverb effects, or your phone's system equalizer on Android  
+- Ten-band equalizer with custom presets, a curve for each audio output and AutoEq headphone profiles. Effects include delay, reverb, chorus, flanger and crossfeed. On Android, you can also use the system equalizer
 - Pick the speaker, headphones or Cast device SimpMusic plays on, without moving other apps' audio  
 - SimpMusic Wrapped: your year in music, plus monthly recap playlists  
-- On-device listening analytics: charts, period history, listening clock, a listening calendar with milestones and a shareable listening receipt  
-- Word-by-word Apple Music-style lyrics, romanization for 12 languages, share lyrics as an image, landscape fullscreen lyrics and a timing offset  
+- On-device listening analytics: top genres, listening sessions, custom date ranges, a listening clock, a calendar with milestones and a shareable listening receipt
+- Word-by-word Apple Music-style lyrics, romanization for up to 20 languages, share lyrics as an image, landscape fullscreen lyrics and a timing offset
 - Home screen widgets: turntable, playlists and listening insights  
 - Send your sign-ins from Android to Desktop by scanning a QR code  
 - Preferred audio language for videos with several audio tracks  
@@ -51,9 +57,10 @@
 - Customize your playlist, synced with YouTube Music  
 - Notifications from followed artists      
 - Caching and offline playback support, plus Smart downloads of the songs you play most (Android and iOS)
+- Play only downloaded music, automatically download new tracks added to downloaded playlists, and pause, resume or retry downloads
 - Crossfade with DJ-style like Apple Music  
 - Customizing THEME (Light, Dark, AMOLED, Color, presets from popular music apps, system font, liquid glass look, etc)  
-- Synced lyrics from SimpMusic Lyrics, LRCLIB, BetterLyrics, Spotify (require login) and YouTube Transcript - AI lyrics translation (BETA) (\*)
+- Reorder lyrics sources and pick a version for each song. Sources include SimpMusic Lyrics, LRCLIB, BetterLyrics, KuGou, NetEase, lrc.red, Spotify (sign-in required) and YouTube transcripts. AI lyrics translation is available in beta (\*)
 - Personalize data (\**) and multi-YouTube-account support      
 - Dislike songs on YouTube Music so it recommends them less  
 - Last.fm scrobbling (Full version)  
@@ -69,7 +76,7 @@
       
 > **Warning**      
 > This app is in the beta stage, so it may have many bugs and make it crash. If you find any bugs,        
-> please create an issue or contact me via email or Discord server.     
+> please use [Help & feedback](#help--feedback) above.
 > Because of depending on YouTube Music, the player error will happen and it's normally, please don't ask me about the stable state of this app.  
       
 ## Screenshots      
