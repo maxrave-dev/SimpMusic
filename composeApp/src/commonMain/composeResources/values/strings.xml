@@ -332,7 +332,7 @@
     <string name="issue_tracker">Issue Tracker</string>
     <string name="copyright" translatable="false">©2023-%1$s Tuan Minh Nguyen Duc (maxrave-dev)</string>
     <string name="featured_playlists">Featured Playlists</string>
-    <string name="podcasts" translatable="false">Podcasts</string>
+    <string name="podcasts">Podcasts</string>
     <string name="featured_inArtist">Featured on</string>
     <string name="audio_quality">Audio quality</string>
     <string name="play_video_for_video_track_instead_of_audio_only">Play video for video track instead of audio only</string>
@@ -525,26 +525,26 @@
     <string name="lyrics_offset_invalid">Enter a whole number of milliseconds</string>
     <string name="lyrics_romanization">Lyrics romanization</string>
     <string name="lyrics_romanization_description">Show lyrics in Latin script for the languages you pick</string>
-    <string name="romanization_japanese" translatable="false">Japanese</string>
-    <string name="romanization_korean" translatable="false">Korean</string>
-    <string name="romanization_chinese" translatable="false">Chinese</string>
-    <string name="romanization_hindi" translatable="false">Hindi</string>
-    <string name="romanization_punjabi" translatable="false">Punjabi</string>
-    <string name="romanization_russian" translatable="false">Russian</string>
-    <string name="romanization_ukrainian" translatable="false">Ukrainian</string>
-    <string name="romanization_serbian" translatable="false">Serbian</string>
-    <string name="romanization_bulgarian" translatable="false">Bulgarian</string>
-    <string name="romanization_belarusian" translatable="false">Belarusian</string>
-    <string name="romanization_kyrgyz" translatable="false">Kyrgyz</string>
-    <string name="romanization_macedonian" translatable="false">Macedonian</string>
-    <string name="romanization_bengali" translatable="false">Bengali</string>
-    <string name="romanization_gujarati" translatable="false">Gujarati</string>
-    <string name="romanization_tamil" translatable="false">Tamil</string>
-    <string name="romanization_telugu" translatable="false">Telugu</string>
-    <string name="romanization_kannada" translatable="false">Kannada</string>
-    <string name="romanization_malayalam" translatable="false">Malayalam</string>
-    <string name="romanization_greek" translatable="false">Greek</string>
-    <string name="romanization_georgian" translatable="false">Georgian</string>
+    <string name="romanization_japanese">Japanese</string>
+    <string name="romanization_korean">Korean</string>
+    <string name="romanization_chinese">Chinese</string>
+    <string name="romanization_hindi">Hindi</string>
+    <string name="romanization_punjabi">Punjabi</string>
+    <string name="romanization_russian">Russian</string>
+    <string name="romanization_ukrainian">Ukrainian</string>
+    <string name="romanization_serbian">Serbian</string>
+    <string name="romanization_bulgarian">Bulgarian</string>
+    <string name="romanization_belarusian">Belarusian</string>
+    <string name="romanization_kyrgyz">Kyrgyz</string>
+    <string name="romanization_macedonian">Macedonian</string>
+    <string name="romanization_bengali">Bengali</string>
+    <string name="romanization_gujarati">Gujarati</string>
+    <string name="romanization_tamil">Tamil</string>
+    <string name="romanization_telugu">Telugu</string>
+    <string name="romanization_kannada">Kannada</string>
+    <string name="romanization_malayalam">Malayalam</string>
+    <string name="romanization_greek">Greek</string>
+    <string name="romanization_georgian">Georgian</string>
     <string name="romanization_japanese_dict_downloading">Downloading the Japanese dictionary…</string>
     <string name="romanization_japanese_dict_ready">Japanese dictionary downloaded</string>
     <string name="romanization_japanese_dict_failed">Couldn't download the Japanese dictionary. Check your connection and select Japanese again to retry.</string>
