@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped
 
+import com.maxrave.ktorext.getEngine
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
@@ -85,13 +86,14 @@ import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopAlbumsCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopArtistsCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopTracksCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTypeCard
+import com.maxrave.simpmusic.ui.theme.LocalTextScale
 import com.maxrave.simpmusic.ui.theme.seed
+import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.WrappedCard
 import com.maxrave.simpmusic.viewModel.WrappedUiState
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import com.maxrave.simpmusic.viewModel.WrappedYear
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
 import multiplatform.network.cmptoast.ToastGravity
@@ -189,7 +191,7 @@ private fun WrappedTheme(
     // rather than constructed inline the way those two do it — this composable reads the resolved
     // colour during composition, so a fresh client every pass would key a fresh loader and a fresh
     // state, and the colour would reset to the fallback on the very recomposition it caused.
-    val httpClient = remember { HttpClient(CIO) }
+    val httpClient = remember { HttpClient(getEngine()) }
     val networkLoader = rememberNetworkLoader(httpClient)
     val dominantColorState =
         rememberDominantColorState(
@@ -206,19 +208,23 @@ private fun WrappedTheme(
         animationSpec = tween(durationMillis = 800),
         label = "wrappedSeed",
     )
-    MaterialExpressiveTheme(
-        colorScheme =
-            rememberDynamicColorScheme(
-                seedColor = animatedSeed,
-                isDark = true,
-                isAmoled = false,
-                style = PaletteStyle.Vibrant,
-            ),
-        // Typography is deliberately not passed: MaterialExpressiveTheme inherits the ambient one,
-        // which is the ForceDarkContent typography the nav graph wraps this destination in. That is
-        // what makes titles land white over muted body copy without a card asking for a colour.
-        content = content,
-    )
+    // Its cards are shared as pictures, so the reel ignores the Text size setting.
+    CompositionLocalProvider(LocalTextScale provides 1f) {
+        MaterialExpressiveTheme(
+            colorScheme =
+                rememberDynamicColorScheme(
+                    seedColor = animatedSeed,
+                    isDark = true,
+                    isAmoled = false,
+                    style = PaletteStyle.Vibrant,
+                ),
+            // The ambient typography — the ForceDarkContent one the nav graph wraps this destination in —
+            // at the default size. That is what makes titles land white over muted body copy without a
+            // card asking for a colour.
+            typography = typo(),
+            content = content,
+        )
+    }
 }
 
 /**

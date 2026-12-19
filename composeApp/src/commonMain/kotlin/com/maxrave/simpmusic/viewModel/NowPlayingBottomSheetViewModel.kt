@@ -10,10 +10,6 @@ import com.maxrave.domain.data.model.searchResult.songs.Album
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.manager.DataStoreManager
-import com.maxrave.domain.manager.DataStoreManager.Values.BETTER_LYRICS
-import com.maxrave.domain.manager.DataStoreManager.Values.LRCLIB
-import com.maxrave.domain.manager.DataStoreManager.Values.SIMPMUSIC
-import com.maxrave.domain.manager.DataStoreManager.Values.YOUTUBE
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
@@ -61,7 +57,6 @@ class NowPlayingBottomSheetViewModel(
             NowPlayingBottomSheetUIState(
                 listLocalPlaylist = emptyList(),
                 listYouTubePlaylist = emptyList(),
-                mainLyricsProvider = SIMPMUSIC,
                 sleepTimer =
                     SleepTimerState(
                         false,
@@ -100,36 +95,9 @@ class NowPlayingBottomSheetViewModel(
                         }
                     }
                 }
-            val mainLyricsProviderJob =
-                launch {
-                    dataStoreManager.lyricsProvider.collectLatest { lyricsProvider ->
-                        when (lyricsProvider) {
-                            SIMPMUSIC -> {
-                                _uiState.update { it.copy(mainLyricsProvider = SIMPMUSIC) }
-                            }
-
-                            YOUTUBE -> {
-                                _uiState.update { it.copy(mainLyricsProvider = YOUTUBE) }
-                            }
-
-                            LRCLIB -> {
-                                _uiState.update { it.copy(mainLyricsProvider = LRCLIB) }
-                            }
-
-                            BETTER_LYRICS -> {
-                                _uiState.update { it.copy(mainLyricsProvider = BETTER_LYRICS) }
-                            }
-
-                            else -> {
-                                log("Unknown lyrics provider", LogLevel.ERROR)
-                            }
-                        }
-                    }
-                }
             sleepTimerJob.join()
             listLocalPlaylistJob.join()
             listYouTubePlaylistJob.join()
-            mainLyricsProviderJob.join()
         }
     }
 
@@ -316,20 +284,15 @@ class NowPlayingBottomSheetViewModel(
                     makeToast(getString(Res.string.added_to_queue))
                 }
 
-                is NowPlayingBottomSheetUIEvent.ChangeLyricsProvider -> {
-                    if (listOf(SIMPMUSIC, YOUTUBE, LRCLIB, BETTER_LYRICS).contains(ev.lyricsProvider)) {
-                        dataStoreManager.setLyricsProvider(ev.lyricsProvider)
-                    } else {
-                        return@launch
-                    }
-                }
-
                 is NowPlayingBottomSheetUIEvent.SetSleepTimer -> {
-                    if (ev.cancel) {
-                        mediaPlayerHandler.sleepStop()
-                        makeToast(getString(Res.string.sleep_timer_off_done))
-                    } else if (ev.minutes > 0) {
-                        mediaPlayerHandler.sleepStart(ev.minutes)
+                    when (val choice = ev.choice) {
+                        null -> {
+                            mediaPlayerHandler.sleepStop()
+                            makeToast(getString(Res.string.sleep_timer_off_done))
+                        }
+                        is SleepTimerChoice.Minutes -> mediaPlayerHandler.sleepStart(choice.minutes)
+                        is SleepTimerChoice.Songs -> mediaPlayerHandler.sleepAfterSongs(choice.count)
+                        SleepTimerChoice.EndOfQueue -> mediaPlayerHandler.sleepAtQueueEnd()
                     }
                 }
 
@@ -389,7 +352,6 @@ data class NowPlayingBottomSheetUIState(
     val songUIState: SongUIState = SongUIState(),
     val listLocalPlaylist: List<LocalPlaylistEntity>,
     val listYouTubePlaylist: List<PlaylistsResult>,
-    val mainLyricsProvider: String,
     val sleepTimer: SleepTimerState,
 ) {
     data class SongUIState(
@@ -403,6 +365,19 @@ data class NowPlayingBottomSheetUIState(
         val album: Album? = null,
         val isLive: Boolean = false,
     )
+}
+
+/** What the sleep timer sheet was set to. "End of song" is one song, the one playing. */
+sealed interface SleepTimerChoice {
+    data class Minutes(
+        val minutes: Int,
+    ) : SleepTimerChoice
+
+    data class Songs(
+        val count: Int,
+    ) : SleepTimerChoice
+
+    data object EndOfQueue : SleepTimerChoice
 }
 
 sealed class NowPlayingBottomSheetUIEvent {
@@ -422,13 +397,9 @@ sealed class NowPlayingBottomSheetUIEvent {
 
     data object AddToQueue : NowPlayingBottomSheetUIEvent()
 
-    data class ChangeLyricsProvider(
-        val lyricsProvider: String,
-    ) : NowPlayingBottomSheetUIEvent()
-
+    /** A null [choice] switches the timer off. */
     data class SetSleepTimer(
-        val cancel: Boolean = false,
-        val minutes: Int = 0,
+        val choice: SleepTimerChoice?,
     ) : NowPlayingBottomSheetUIEvent()
 
     data class ChangePlaybackSpeedPitch(

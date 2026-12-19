@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.login
 
+import com.maxrave.simpmusic.ui.component.OfflineOnlyGate
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,28 +80,30 @@ fun DiscordLoginScreen(
                     ),
             )
             // WebView for Discord login
-            DiscordWebView(
-                state,
-                aboveContent = {
-                    if (devLoginSheet) {
-                        DevLogInBottomSheet(
-                            onDismiss = {
-                                devLoginSheet = false
-                            },
-                            onDone = { token ->
-                                devLoginSheet = false
-                                viewModel.saveDiscordToken(token)
-                                viewModel.makeToast(getStringBlocking(Res.string.login_success))
-                                navController.navigateUp()
-                            },
-                            type = DevLogInType.Discord,
-                        )
+            OfflineOnlyGate(onOpenDownloaded = { navController.navigate(LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams())) }) {
+                DiscordWebView(
+                    state,
+                    aboveContent = {
+                        if (devLoginSheet) {
+                            DevLogInBottomSheet(
+                                onDismiss = {
+                                    devLoginSheet = false
+                                },
+                                onDone = { token ->
+                                    devLoginSheet = false
+                                    viewModel.saveDiscordToken(token)
+                                    viewModel.makeToast(getStringBlocking(Res.string.login_success))
+                                    navController.navigateUp()
+                                },
+                                type = DevLogInType.Discord,
+                            )
+                        }
                     }
+                ) { token ->
+                    viewModel.saveDiscordToken(token)
+                    viewModel.makeToast(getStringBlocking(Res.string.login_success))
+                    navController.navigateUp()
                 }
-            ) { token ->
-                viewModel.saveDiscordToken(token)
-                viewModel.makeToast(getStringBlocking(Res.string.login_success))
-                navController.navigateUp()
             }
         }
         TopAppBar(

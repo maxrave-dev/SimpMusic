@@ -29,8 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -129,7 +129,7 @@ fun ShareSavedLyricsDialog(
                                         stringResource(Res.string.contributor_name),
                                         style =
                                             typo().labelSmall.copy(
-                                                fontSize = 8.sp,
+                                                fontSize = scaledSp(8),
                                             ),
                                     )
                                 },
@@ -146,7 +146,7 @@ fun ShareSavedLyricsDialog(
                                         stringResource(Res.string.contributor_email),
                                         style =
                                             typo().labelSmall.copy(
-                                                fontSize = 8.sp,
+                                                fontSize = scaledSp(8),
                                             ),
                                     )
                                 },

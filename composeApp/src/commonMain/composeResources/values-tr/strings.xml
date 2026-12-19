@@ -278,7 +278,6 @@
     <string name="update_playlist">Oynatma listesini YouTube Müzik'ten güncelle</string>
     <string name="backup_create_success">Yedekleme başarıyla oluşturuldu</string>
     <string name="backup_create_failed">Yedekleme oluşturma başarısız</string>
-    <string name="main_lyrics_provider">Ana Şarkı Sözü Sağlayıcısı</string>
     <string name="use_ai_translation">Al Şarkı Sözü Çevirisini Kullan</string>
     <string name="use_ai_translation_description">Al kullanarak şarkı sözü çevirisini etkinleştirin</string>
     <string name="translation_language">Çeviri dili</string>

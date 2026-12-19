@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
+import com.maxrave.ktorext.network.applyAppProxyToWebKit
 import com.maxrave.simpmusic.webViewLinkBridge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -55,7 +56,7 @@ actual fun PlatformWebView(state: MutableState<WebViewState>, initUrl: String,
     val linkSafeDelegate = remember(delegate) { webViewLinkBridge?.wrap(delegate) ?: delegate }
     Box(Modifier.fillMaxSize()) {
         UIKitView(factory = {
-            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration()).apply {
+            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration().apply { applyAppProxyToWebKit(websiteDataStore) }).apply {
                 navigationDelegate = linkSafeDelegate
                 customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1"
                 val request = NSURLRequest(NSURL.URLWithString(initUrl)!!)
@@ -107,7 +108,7 @@ actual fun DiscordWebView(state: MutableState<WebViewState>, aboveContent: @Comp
     }
     Box(Modifier.fillMaxSize()) {
         UIKitView(factory = {
-            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration()).apply {
+            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration().apply { applyAppProxyToWebKit(websiteDataStore) }).apply {
                 navigationDelegate = linkSafeDelegate
                 webView = this
                 loadRequest(NSURLRequest(NSURL.URLWithString("https://discord.com/login")!!))

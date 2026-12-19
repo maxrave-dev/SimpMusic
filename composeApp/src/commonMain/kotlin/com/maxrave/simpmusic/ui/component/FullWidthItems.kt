@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -553,6 +554,12 @@ fun PlaylistFullWidthItems(
             playlistId = menuTarget.id,
             playlistName = menuTarget.title,
             saveAs = menuTarget,
+            shareCard =
+                ShareCardItem(
+                    title = menuTarget.title,
+                    subtitle = listOfNotNull(stringResource(Res.string.playlist), menuTarget.author).filter { it.isNotBlank() }.joinToString(" · "),
+                    artworkUrl = menuTarget.thumbnails,
+                ),
         )
     }
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant

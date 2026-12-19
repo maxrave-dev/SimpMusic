@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.login
 
+import com.maxrave.simpmusic.ui.component.OfflineOnlyGate
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -187,35 +190,37 @@ fun SpotifyLoginScreen(
                 }
             } else {
                 // Android keeps the original WebView and its sign-in callback.
-                PlatformWebView(
-                    state,
-                    Config.SPOTIFY_LOG_IN_URL,
-                    aboveContent = loginOverlays,
-                ) { url ->
-                    val cookie = cookieManager.getCookie(url)
-                    cookie.takeIf {
-                        it.isNotEmpty()
-                    }?.let { cookie ->
-                        val cookies =
-                            cookie.split("; ").map {
-                                val (key, value) = it.split("=")
-                                key to value
-                            }
-                        viewModel.setFullSpotifyCookies(cookies)
-                    }
-                    // Some login flows land on the status page with a query string appended
-                    // (e.g. /en/status?flow_ctx=...). Anchoring right after `status` made those
-                    // URLs fail the match silently, so sp_dc was never saved and auto-login
-                    // appeared to do nothing.
-                    val statusUrl = Regex("^https://accounts\\.spotify\\.com/(?:[^/]+/)?status(?:\\?.*)?$")
-                    if (statusUrl.matches(url)) {
-                        cookie
-                            .takeIf {
-                                it.isNotEmpty()
-                            }?.let {
-                                viewModel.saveSpotifySpdc(it)
-                            }
-                        cookieManager.removeAllCookies()
+                OfflineOnlyGate(onOpenDownloaded = { navController.navigate(LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams())) }) {
+                    PlatformWebView(
+                        state,
+                        Config.SPOTIFY_LOG_IN_URL,
+                        aboveContent = loginOverlays,
+                    ) { url ->
+                        val cookie = cookieManager.getCookie(url)
+                        cookie.takeIf {
+                            it.isNotEmpty()
+                        }?.let { cookie ->
+                            val cookies =
+                                cookie.split("; ").map {
+                                    val (key, value) = it.split("=")
+                                    key to value
+                                }
+                            viewModel.setFullSpotifyCookies(cookies)
+                        }
+                        // Some login flows land on the status page with a query string appended
+                        // (e.g. /en/status?flow_ctx=...). Anchoring right after `status` made those
+                        // URLs fail the match silently, so sp_dc was never saved and auto-login
+                        // appeared to do nothing.
+                        val statusUrl = Regex("^https://accounts\\.spotify\\.com/(?:[^/]+/)?status(?:\\?.*)?$")
+                        if (statusUrl.matches(url)) {
+                            cookie
+                                .takeIf {
+                                    it.isNotEmpty()
+                                }?.let {
+                                    viewModel.saveSpotifySpdc(it)
+                                }
+                            cookieManager.removeAllCookies()
+                        }
                     }
                 }
             }

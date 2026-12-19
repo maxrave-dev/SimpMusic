@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component.taste
 
+import com.maxrave.ktorext.getEngine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +38,6 @@ import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsCardMaxWidth
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsPalette
 import com.maxrave.simpmusic.ui.component.lyrics.shareCardContentColor
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.http.Url
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -164,7 +164,7 @@ private fun ShareTasteCard(
  */
 @Composable
 private fun rememberTasteSeedColor(imageUrl: String?): Color {
-    val httpClient = remember { HttpClient(CIO) }
+    val httpClient = remember { HttpClient(getEngine()) }
     DisposableEffect(httpClient) { onDispose { httpClient.close() } }
     val networkLoader = rememberNetworkLoader(httpClient)
     val dominantColorState =

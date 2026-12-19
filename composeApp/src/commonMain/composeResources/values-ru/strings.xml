@@ -282,7 +282,6 @@
     <string name="update_playlist">Обновить плейлист из YouTube Music</string>
     <string name="backup_create_success">Резервное копирование создает успех</string>
     <string name="backup_create_failed">Не удалось создать резервную копию</string>
-    <string name="main_lyrics_provider">Главный поставщик текстов</string>
     <string name="use_ai_translation">Использовать ИИ перевод</string>
     <string name="use_ai_translation_description">Включить перевод текстов с помощью ИИ</string>
     <string name="translation_language">Язык перевода</string>

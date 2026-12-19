@@ -7,6 +7,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.explicit_content_blocked
 import simpmusic.composeapp.generated.resources.new_albums
 import simpmusic.composeapp.generated.resources.new_singles
+import simpmusic.composeapp.generated.resources.offline_only_not_downloaded
 import simpmusic.composeapp.generated.resources.sponsorblock_skip_segment
 import simpmusic.composeapp.generated.resources.this_app_needs_to_access_your_notification
 import simpmusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
@@ -19,6 +20,10 @@ object ComposeResUtils {
         when (type) {
             StringType.EXPLICIT_CONTENT_BLOCKED -> {
                 getString(Res.string.explicit_content_blocked)
+            }
+
+            StringType.OFFLINE_ONLY_NOT_DOWNLOADED -> {
+                getString(Res.string.offline_only_not_downloaded)
             }
 
             StringType.NOTIFICATION_REQUEST -> {
@@ -48,6 +53,7 @@ object ComposeResUtils {
 
     enum class StringType {
         EXPLICIT_CONTENT_BLOCKED,
+        OFFLINE_ONLY_NOT_DOWNLOADED,
         NOTIFICATION_REQUEST,
         TIME_OUT_ERROR,
         NEW_SINGLES,

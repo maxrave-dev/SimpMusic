@@ -20,6 +20,8 @@ import com.maxrave.simpmusic.ui.screen.home.SettingScreen
 import com.maxrave.simpmusic.ui.screen.other.AppLogScreen
 import com.maxrave.simpmusic.ui.screen.other.CreditScreen
 import com.maxrave.simpmusic.ui.screen.other.RadioBuilderScreen
+import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
+import com.maxrave.simpmusic.ui.screen.home.MediaQualityScreen
 
 fun NavGraphBuilder.homeScreenGraph(
     innerPadding: PaddingValues,
@@ -28,6 +30,12 @@ fun NavGraphBuilder.homeScreenGraph(
     screen<CreditDestination> {
         CreditScreen(
             paddingValues = innerPadding,
+            navController = navController,
+        )
+    }
+    screen<MediaQualityDestination> {
+        MediaQualityScreen(
+            innerPadding = innerPadding,
             navController = navController,
         )
     }

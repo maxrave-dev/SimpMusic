@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic
 
+import com.maxrave.data.player.IosStreamRelay
 import com.maxrave.data.player.handleBackgroundDownloadEvents
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.utils.Telemetry
@@ -24,12 +25,21 @@ fun iosAppDidLaunch() {
 /** Every time the scene becomes active, as Android's MainActivity.onStart. */
 fun iosAppDidBecomeActive() {
     AppOnScreen.set(true)
+    // Again on return: a link handed out in the background may have used up the background hook's
+    // check before iOS suspended the app and took the socket back.
+    IosStreamRelay.checkOnNextUse()
     if (KoinPlatform.getKoinOrNull() == null) return
     IosBackgroundWork.onForeground()
 }
 
-/** Nothing is drawn until the next activation; audio keeps playing. */
-fun iosAppDidEnterBackground() = AppOnScreen.set(false)
+/**
+ * Nothing is drawn until the next activation; audio keeps playing. iOS may suspend the app from here
+ * and take the stream relay's socket back, so the relay checks it on its next use.
+ */
+fun iosAppDidEnterBackground() {
+    AppOnScreen.set(false)
+    IosStreamRelay.checkOnNextUse()
+}
 
 /** From the app delegate, for downloads that finished while the app was suspended or not running. */
 fun iosHandleBackgroundSessionEvents(
