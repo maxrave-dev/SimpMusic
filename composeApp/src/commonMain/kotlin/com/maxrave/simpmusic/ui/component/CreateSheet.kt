@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,7 +99,8 @@ fun CreateActions(
     val tint = MaterialTheme.colorScheme.onBackground
 
     val createButton: @Composable () -> Unit = {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        // The tip points at this button alone, not the pill it shares with Settings.
+        FeatureTip("home_create") { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             if (LocalLiquidGlassEnabled.current) {
                 IconButton(onClick = { showCreate = true }) {
                     Icon(SimpIcons.Add, contentDescription = stringResource(Res.string.create), tint = tint)
@@ -119,7 +121,7 @@ fun CreateActions(
             }
             // Listen Together moved into the sheet, so its live-room dot moved onto this button.
             if (room.inRoom) LiveRoomDot()
-        }
+        } }
     }
     val settingsButton: @Composable () -> Unit = {
         if (onSettings != null) {

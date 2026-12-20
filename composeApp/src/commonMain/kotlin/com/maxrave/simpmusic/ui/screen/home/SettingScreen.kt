@@ -1,5 +1,19 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
+import simpmusic.composeapp.generated.resources.android_auto_summary_none
+import simpmusic.composeapp.generated.resources.android_auto
+import com.maxrave.simpmusic.ui.navigation.destination.home.AndroidAutoDestination
+import simpmusic.composeapp.generated.resources.tips_show_again_info
+import simpmusic.composeapp.generated.resources.tips_show_again
+import simpmusic.composeapp.generated.resources.tips_turn_off_info
+import simpmusic.composeapp.generated.resources.tips_turn_off
+import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
+import simpmusic.composeapp.generated.resources.teal
+import simpmusic.composeapp.generated.resources.librefm
+import simpmusic.composeapp.generated.resources.scrobbling_summary_none
+import simpmusic.composeapp.generated.resources.scrobbling
+import com.maxrave.simpmusic.ui.navigation.destination.home.ScrobblingDestination
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -790,6 +804,10 @@ fun SettingScreen(
     val listenBrainzLoggedIn by viewModel.listenBrainzLoggedIn.collectAsStateWithLifecycle()
     val listenBrainzUsername by viewModel.listenBrainzUsername.collectAsStateWithLifecycle()
     val listenBrainzScrobbleEnabled by viewModel.listenBrainzScrobbleEnabled.collectAsStateWithLifecycle()
+    val librefmUsername by viewModel.librefmUsername.collectAsStateWithLifecycle()
+    val tipCoordinator = koinInject<FeatureTipCoordinator>()
+    val tipsEnabled by tipCoordinator.tipsEnabled.collectAsStateWithLifecycle()
+    val tealHandle by viewModel.tealHandle.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
@@ -930,6 +948,16 @@ fun SettingScreen(
                             subtitle = stringResource(Res.string.help_reddit_description),
                             onClick = { uriHandler.openUri(HelpLinks.REDDIT) },
                         )
+                        SettingItem(
+                            title = stringResource(Res.string.tips_turn_off),
+                            subtitle = stringResource(Res.string.tips_turn_off_info),
+                            switch = (tipsEnabled to { tipCoordinator.setEnabled(it) }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.tips_show_again),
+                            subtitle = stringResource(Res.string.tips_show_again_info),
+                            onClick = { tipCoordinator.showAgain() },
+                        )
                     }
                     // Above every section, and inside item 0 rather than an item of its own, for the
                     // glow reason above.
@@ -938,19 +966,21 @@ fun SettingScreen(
                         modifier = Modifier.onSizeChanged { devicesGroupHeightPx = it.height },
                     ) {
                         val syncPeer = librarySyncState.peers.firstOrNull()
-                        SettingItem(
-                            title =
-                                stringResource(
-                                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
-                                ),
-                            subtitle =
-                                when {
-                                    getPlatform() != Platform.Android && getPlatform() != Platform.iOS -> stringResource(Res.string.login_sync_desktop_description)
-                                    syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
-                                    else -> stringResource(Res.string.login_sync_android_description)
-                                },
-                            onClick = { showLoginSyncDialog = true },
-                        )
+                        FeatureTip("settings_devices") {
+                            SettingItem(
+                                title =
+                                    stringResource(
+                                        if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
+                                    ),
+                                subtitle =
+                                    when {
+                                        getPlatform() != Platform.Android && getPlatform() != Platform.iOS -> stringResource(Res.string.login_sync_desktop_description)
+                                        syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
+                                        else -> stringResource(Res.string.login_sync_android_description)
+                                    },
+                                onClick = { showLoginSyncDialog = true },
+                            )
+                        }
                         SettingItem(
                             title = stringResource(Res.string.library_sync_title),
                             subtitle =
@@ -1443,22 +1473,24 @@ fun SettingScreen(
                             )
                         },
                     )
-                    SettingItem(
-                        title = stringResource(Res.string.media_quality),
-                        subtitle =
-                            if (getPlatform() == Platform.Desktop) {
-                                stringResource(Res.string.media_quality_summary_desktop, kbpsLabel(quality), kbpsLabel(downloadQuality))
-                            } else {
-                                stringResource(
-                                    Res.string.media_quality_summary,
-                                    kbpsLabel(quality),
-                                    kbpsLabel(mobileQuality.ifEmpty { quality }),
-                                    kbpsLabel(downloadQuality),
-                                )
-                            },
-                        smallSubtitle = true,
-                        onClick = { navController.navigate(MediaQualityDestination) },
-                    )
+                    FeatureTip("settings_media_quality") {
+                        SettingItem(
+                            title = stringResource(Res.string.media_quality),
+                            subtitle =
+                                if (getPlatform() == Platform.Desktop) {
+                                    stringResource(Res.string.media_quality_summary_desktop, kbpsLabel(quality), kbpsLabel(downloadQuality))
+                                } else {
+                                    stringResource(
+                                        Res.string.media_quality_summary,
+                                        kbpsLabel(quality),
+                                        kbpsLabel(mobileQuality.ifEmpty { quality }),
+                                        kbpsLabel(downloadQuality),
+                                    )
+                                },
+                            smallSubtitle = true,
+                            onClick = { navController.navigate(MediaQualityDestination) },
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.auto_download_liked_songs),
                         subtitle = stringResource(Res.string.auto_download_liked_songs_description),
@@ -1580,11 +1612,13 @@ fun SettingScreen(
                         switch = (combineLocalAndYouTubeLiked to { viewModel.setCombineLocalAndYouTubeLiked(it) })
                     )
                      */
-                    SettingItem(
-                        title = stringResource(Res.string.offline_only),
-                        subtitle = stringResource(Res.string.offline_only_description),
-                        switch = (offlineOnly to { viewModel.setOfflineOnly(it) }),
-                    )
+                    FeatureTip("settings_network") {
+                        SettingItem(
+                            title = stringResource(Res.string.offline_only),
+                            subtitle = stringResource(Res.string.offline_only_description),
+                            switch = (offlineOnly to { viewModel.setOfflineOnly(it) }),
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.secure_dns),
                         subtitle =
@@ -1843,18 +1877,30 @@ fun SettingScreen(
             }
             item(key = "playback") {
                 SettingGroup(title = stringResource(Res.string.playback)) {
+                    // Android Auto and the car lights have a page of their own, as Media quality does.
+                    if (getPlatform() == Platform.Android) {
+                        FeatureTip("settings_android_auto") {
+                            SettingItem(
+                                title = stringResource(Res.string.android_auto),
+                                subtitle = stringResource(Res.string.android_auto_summary_none),
+                                onClick = { navController.navigate(AndroidAutoDestination) },
+                            )
+                        }
+                    }
                     // Under Playback rather than Audio because that whole group sits inside an
                     // Android-only branch — "Open system equalizer" is an Android feature — and this
                     // one is on both platforms: mpv's `af` chain on Desktop, an AudioProcessor in the
                     // Media3 sink on Android, driven from the same stored curve.
                     AnimatedVisibility(visible = getPlatform() != Platform.Android || equalizerType != DataStoreManager.EQUALIZER_TYPE_SYSTEM) {
                         Column {
-                            SettingItem(
-                                title = stringResource(Res.string.equalizer),
-                                subtitle = stringResource(Res.string.equalizer_description),
-                                smallSubtitle = true,
-                                switch = (equalizerEnabled to { viewModel.setEqualizerEnabled(it) }),
-                            )
+                            FeatureTip("settings_equalizer") {
+                                SettingItem(
+                                    title = stringResource(Res.string.equalizer),
+                                    subtitle = stringResource(Res.string.equalizer_description),
+                                    smallSubtitle = true,
+                                    switch = (equalizerEnabled to { viewModel.setEqualizerEnabled(it) }),
+                                )
+                            }
                             // Only while on. A curve that visibly does nothing is worse than no curve —
                             // and the stored bands survive the switch, so turning it back on returns to
                             // the shape the user built rather than to flat.
@@ -2543,93 +2589,23 @@ fun SettingScreen(
                     )
                 }
             }
-            // Hidden entirely when the build carries no Last.fm credentials — a FOSS build, or a full
-            // build whose local.properties has no key.
-            if (viewModel.lastfmAvailable) {
-                item(key = "lastfm") {
-                    SettingGroup(title = stringResource(Res.string.lastfm_integration)) {
-                        SettingItem(
-                            title =
-                                if (lastfmLoggedIn) {
-                                    stringResource(Res.string.log_out_from_lastfm)
-                                } else {
-                                    stringResource(Res.string.log_in_to_lastfm)
-                                },
-                            subtitle =
-                                if (lastfmLoggedIn) {
-                                    stringResource(Res.string.logged_in_as, lastfmUsername)
-                                } else {
-                                    stringResource(Res.string.intro_login_to_lastfm)
-                                },
-                            onClick = {
-                                if (lastfmLoggedIn) {
-                                    viewModel.confirmLogOut(
-                                        confirmLabel = runBlocking { getString(Res.string.log_out_from_lastfm) },
-                                    ) { viewModel.logOutLastfm() }
-                                } else {
-                                    navController.navigate(LastfmLoginDestination)
-                                }
-                            },
+            // Last.fm, ListenBrainz, Libre.fm and teal.fm live on their own page, as Media quality does.
+            item(key = "scrobbling") {
+                SettingGroup(title = stringResource(Res.string.scrobbling)) {
+                    val connected =
+                        listOfNotNull(
+                            stringResource(Res.string.lastfm_integration).takeIf { viewModel.lastfmAvailable && lastfmLoggedIn },
+                            stringResource(Res.string.listenbrainz).takeIf { listenBrainzLoggedIn },
+                            stringResource(Res.string.librefm).takeIf { librefmUsername.isNotEmpty() },
+                            stringResource(Res.string.teal).takeIf { tealHandle.isNotEmpty() },
                         )
+                    FeatureTip("settings_scrobbling") {
                         SettingItem(
-                            title = stringResource(Res.string.enable_scrobbling),
-                            subtitle = stringResource(Res.string.scrobbling_info),
-                            switch = (lastfmScrobbleEnabled to { viewModel.setLastfmScrobbleEnabled(it) }),
-                            isEnable = lastfmLoggedIn,
+                            title = stringResource(Res.string.scrobbling),
+                            subtitle = connected.joinToString(" · ").ifEmpty { stringResource(Res.string.scrobbling_summary_none) },
+                            onClick = { navController.navigate(ScrobblingDestination) },
                         )
                     }
-                }
-            }
-            // ListenBrainz needs no app credentials, so unlike Last.fm it shows in every build.
-            item(key = "listenbrainz") {
-                SettingGroup(title = stringResource(Res.string.listenbrainz)) {
-                    SettingItem(
-                        title =
-                            if (listenBrainzLoggedIn) {
-                                stringResource(Res.string.log_out_from_listenbrainz)
-                            } else {
-                                stringResource(Res.string.log_in_to_listenbrainz)
-                            },
-                        subtitle =
-                            if (listenBrainzLoggedIn) {
-                                stringResource(Res.string.logged_in_as, listenBrainzUsername)
-                            } else {
-                                stringResource(Res.string.intro_login_to_listenbrainz)
-                            },
-                        onClick = {
-                            if (listenBrainzLoggedIn) {
-                                viewModel.confirmLogOut(
-                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_listenbrainz) },
-                                ) { viewModel.logOutListenBrainz() }
-                            } else {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = runBlocking { getString(Res.string.listenbrainz_user_token) },
-                                        message = runBlocking { getString(Res.string.listenbrainz_token_message) },
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = runBlocking { getString(Res.string.user_token) },
-                                                value = "",
-                                                verifyCodeBlock = {
-                                                    it.isNotBlank() to runBlocking { getString(Res.string.listenbrainz_token_empty) }
-                                                },
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.save) } to { state ->
-                                                viewModel.saveListenBrainzToken(state.textField?.value.orEmpty())
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.enable_scrobbling),
-                        subtitle = stringResource(Res.string.listenbrainz_scrobbling_info),
-                        switch = (listenBrainzScrobbleEnabled to { viewModel.setListenBrainzScrobbleEnabled(it) }),
-                        isEnable = listenBrainzLoggedIn,
-                    )
                 }
             }
             item(key = "sponsor_block") {
@@ -3325,43 +3301,7 @@ fun SettingScreen(
             showLoadingDialog.second,
         )
     }
-    val basisAlertData by viewModel.basicAlertData.collectAsStateWithLifecycle()
-    if (basisAlertData != null) {
-        val alertBasicState = basisAlertData ?: return
-        AlertDialog(
-            onDismissRequest = { viewModel.setBasicAlertData(null) },
-            title = {
-                Text(
-                    text = alertBasicState.title,
-                    style = typo().titleSmall,
-                )
-            },
-            text = {
-                if (alertBasicState.message != null) {
-                    Text(text = alertBasicState.message)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        alertBasicState.confirm.second.invoke()
-                        viewModel.setBasicAlertData(null)
-                    },
-                ) {
-                    Text(text = alertBasicState.confirm.first)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setBasicAlertData(null)
-                    },
-                ) {
-                    Text(text = alertBasicState.dismiss)
-                }
-            },
-        )
-    }
+    SettingBasicAlertHost(viewModel)
     if (showColorPickerDialog) {
         // The primary colour of each music app, as its brand publishes it. Names are brand names and
         // are not translated.
@@ -3655,6 +3595,165 @@ fun SettingScreen(
             onDismiss = { showAiModelPicker = false },
         )
     }
+    SettingAlertHost(viewModel)
+
+    if (showThirdPartyLibraries) {
+        val libraries by produceLibraries {
+            Res.readBytes("files/aboutlibraries.json").decodeToString()
+        }
+        val lazyListState = rememberLazyListState()
+        val canScrollBackward by remember {
+            derivedStateOf {
+                lazyListState.canScrollBackward
+            }
+        }
+        val sheetState =
+            rememberModalBottomSheetState(
+                skipPartiallyExpanded = true,
+                confirmValueChange = {
+                    !canScrollBackward
+                },
+            )
+        val coroutineScope = rememberCoroutineScope()
+        ModalBottomSheet(
+            modifier =
+                Modifier
+                    .fillMaxHeight(),
+            onDismissRequest = {
+                showThirdPartyLibraries = false
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = {},
+            scrimColor = Color.Black.copy(alpha = .5f),
+            sheetState = sheetState,
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+            shape = RectangleShape,
+        ) {
+            // Capture theme colors here: the ChipColors getters below run outside composition.
+            val surfaceContainerHighestColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+            LibrariesContainer(
+                libraries?.copy(
+                    libraries =
+                        libraries
+                            ?.libraries
+                            ?.distinctBy {
+                                it.name
+                            }?.toImmutableList() ?: emptyList<Library>().toImmutableList(),
+                ),
+                Modifier.fillMaxSize(),
+                lazyListState = lazyListState,
+                contentPadding = innerPadding,
+                colors =
+                    LibraryDefaults.libraryColors(
+                        licenseChipColors =
+                            object : ChipColors {
+                                override val containerColor: Color
+                                    get() = surfaceContainerHighestColor
+                                override val contentColor: Color
+                                    get() = onSurfaceColor
+                            },
+                    ),
+                header = {
+                    item {
+                        TopAppBar(
+                            windowInsets = WindowInsets(0, 0, 0, 0),
+                            title = {
+                                Text(
+                                    text =
+                                        stringResource(
+                                            Res.string.third_party_libraries,
+                                        ),
+                                    style = typo().titleMedium,
+                                )
+                            },
+                            navigationIcon = {
+                                Box(Modifier.padding(horizontal = 5.dp)) {
+                                    RippleIconButton(
+                                        SimpIcons.ArrowBackIosNew,
+                                        Modifier
+                                            .size(32.dp),
+                                        true,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    ) {
+                                        coroutineScope.launch {
+                                            sheetState.hide()
+                                            showThirdPartyLibraries = false
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    // The pinned copy of the toolbar, frosted: the frost waits for the Devices group to go under it,
+    // because an always-on frost dimmed the glow behind the bar into a black band, which is exactly
+    // where the glow carries its colour.
+    // Captured outside the haze scope — HazeEffectScope is not composable (same move as
+    // AlbumScreen's mutedPaletteBg capture).
+    val settingBarTint = MaterialTheme.colorScheme.background
+    AnimatedVisibility(
+        visible = showPinnedBar,
+        enter = fadeIn() + slideInVertically(),
+        exit = fadeOut() + slideOutVertically(),
+    ) {
+        SettingTopBar(
+            onBack = { navController.navigateUp() },
+            // The house recipe from AlbumScreen's bars, thinned: ultraThin's built-in tint stacked
+            // on this page's dark ground read as a solid lid. 0.3 keeps the blur doing the work and
+            // the tint only settling legibility.
+            modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), barBlurStyle(settingBarTint, 0.3f)),
+        )
+    }
+}
+
+
+@Composable
+internal fun SettingBasicAlertHost(viewModel: SettingsViewModel) {
+    val basicAlertData by viewModel.basicAlertData.collectAsStateWithLifecycle()
+    val alertBasicState = basicAlertData ?: return
+    AlertDialog(
+        onDismissRequest = { viewModel.setBasicAlertData(null) },
+        title = {
+            Text(
+                text = alertBasicState.title,
+                style = typo().titleSmall,
+            )
+        },
+        text = {
+            if (alertBasicState.message != null) {
+                Text(text = alertBasicState.message)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    alertBasicState.confirm.second.invoke()
+                    viewModel.setBasicAlertData(null)
+                },
+            ) {
+                Text(text = alertBasicState.confirm.first)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    viewModel.setBasicAlertData(null)
+                },
+            ) {
+                Text(text = alertBasicState.dismiss)
+            }
+        },
+    )
+}
+
+/** The dialog [SettingsViewModel.setAlertData] asks for; shared by Settings and its sub-pages. */
+@Composable
+internal fun SettingAlertHost(viewModel: SettingsViewModel) {
     val alertData by viewModel.alertData.collectAsStateWithLifecycle()
     if (alertData != null) {
         val alertState = alertData ?: return
@@ -3847,119 +3946,6 @@ fun SettingScreen(
                     Text(text = alertState.dismiss)
                 }
             },
-        )
-    }
-
-    if (showThirdPartyLibraries) {
-        val libraries by produceLibraries {
-            Res.readBytes("files/aboutlibraries.json").decodeToString()
-        }
-        val lazyListState = rememberLazyListState()
-        val canScrollBackward by remember {
-            derivedStateOf {
-                lazyListState.canScrollBackward
-            }
-        }
-        val sheetState =
-            rememberModalBottomSheetState(
-                skipPartiallyExpanded = true,
-                confirmValueChange = {
-                    !canScrollBackward
-                },
-            )
-        val coroutineScope = rememberCoroutineScope()
-        ModalBottomSheet(
-            modifier =
-                Modifier
-                    .fillMaxHeight(),
-            onDismissRequest = {
-                showThirdPartyLibraries = false
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = {},
-            scrimColor = Color.Black.copy(alpha = .5f),
-            sheetState = sheetState,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RectangleShape,
-        ) {
-            // Capture theme colors here: the ChipColors getters below run outside composition.
-            val surfaceContainerHighestColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-            LibrariesContainer(
-                libraries?.copy(
-                    libraries =
-                        libraries
-                            ?.libraries
-                            ?.distinctBy {
-                                it.name
-                            }?.toImmutableList() ?: emptyList<Library>().toImmutableList(),
-                ),
-                Modifier.fillMaxSize(),
-                lazyListState = lazyListState,
-                contentPadding = innerPadding,
-                colors =
-                    LibraryDefaults.libraryColors(
-                        licenseChipColors =
-                            object : ChipColors {
-                                override val containerColor: Color
-                                    get() = surfaceContainerHighestColor
-                                override val contentColor: Color
-                                    get() = onSurfaceColor
-                            },
-                    ),
-                header = {
-                    item {
-                        TopAppBar(
-                            windowInsets = WindowInsets(0, 0, 0, 0),
-                            title = {
-                                Text(
-                                    text =
-                                        stringResource(
-                                            Res.string.third_party_libraries,
-                                        ),
-                                    style = typo().titleMedium,
-                                )
-                            },
-                            navigationIcon = {
-                                Box(Modifier.padding(horizontal = 5.dp)) {
-                                    RippleIconButton(
-                                        SimpIcons.ArrowBackIosNew,
-                                        Modifier
-                                            .size(32.dp),
-                                        true,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    ) {
-                                        coroutineScope.launch {
-                                            sheetState.hide()
-                                            showThirdPartyLibraries = false
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                },
-            )
-        }
-    }
-
-    // The pinned copy of the toolbar, frosted: the frost waits for the Devices group to go under it,
-    // because an always-on frost dimmed the glow behind the bar into a black band, which is exactly
-    // where the glow carries its colour.
-    // Captured outside the haze scope — HazeEffectScope is not composable (same move as
-    // AlbumScreen's mutedPaletteBg capture).
-    val settingBarTint = MaterialTheme.colorScheme.background
-    AnimatedVisibility(
-        visible = showPinnedBar,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
-    ) {
-        SettingTopBar(
-            onBack = { navController.navigateUp() },
-            // The house recipe from AlbumScreen's bars, thinned: ultraThin's built-in tint stacked
-            // on this page's dark ground read as a solid lid. 0.3 keeps the blur doing the work and
-            // the tint only settling legibility.
-            modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), barBlurStyle(settingBarTint, 0.3f)),
         )
     }
 }

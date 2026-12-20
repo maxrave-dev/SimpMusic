@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -938,16 +939,19 @@ private fun ExpressiveConnectedGroup(
         // Output — the phone's own outputs and the Cast receivers in one sheet, the same one the
         // Apple Music style opens. Every build has outputs to pick, so the slot is never hidden.
         // An active Cast session tints primary, like Classic's cyan.
-        ExpressiveConnectedSlot(
-            shape = middle,
-            onClick = onOpenOutput,
-        ) {
-            Icon(
-                imageVector = SimpIcons.Headphones,
-                contentDescription = stringResource(Res.string.audio_output),
-                tint = if (state.castState.isRemote) colorScheme.primary else colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+        FeatureTip("player_output", Modifier.weight(1f).fillMaxHeight()) {
+            ExpressiveConnectedSlot(
+                shape = middle,
+                onClick = onOpenOutput,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Headphones,
+                    contentDescription = stringResource(Res.string.audio_output),
+                    tint = if (state.castState.isRemote) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
         ExpressiveConnectedSlot(
             shape = middle,
@@ -1010,27 +1014,33 @@ private fun ExpressiveConnectedGroup(
                 modifier = Modifier.size(22.dp),
             )
         }
-        ExpressiveConnectedSlot(
-            shape = middle,
-            onClick = { actions.onShowQueue() },
-        ) {
-            Icon(
-                imageVector = SimpIcons.QueueMusic,
-                contentDescription = "",
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+        FeatureTip("player_queue", Modifier.weight(1f).fillMaxHeight()) {
+            ExpressiveConnectedSlot(
+                shape = middle,
+                onClick = { actions.onShowQueue() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.QueueMusic,
+                    contentDescription = "",
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
-        ExpressiveConnectedSlot(
-            shape = endCap,
-            onClick = { actions.onShowComments() },
-        ) {
-            Icon(
-                imageVector = SimpIcons.CommentOutline,
-                contentDescription = stringResource(Res.string.comments),
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+        FeatureTip("player_comments", Modifier.weight(1f).fillMaxHeight()) {
+            ExpressiveConnectedSlot(
+                shape = endCap,
+                onClick = { actions.onShowComments() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.CommentOutline,
+                    contentDescription = stringResource(Res.string.comments),
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }
@@ -1040,6 +1050,7 @@ private fun RowScope.ExpressiveConnectedSlot(
     shape: Shape,
     onClick: (() -> Unit)?,
     active: Boolean = false,
+    modifier: Modifier = Modifier.weight(1f).fillMaxHeight(),
     content: @Composable () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -1049,10 +1060,7 @@ private fun RowScope.ExpressiveConnectedSlot(
             onClick = onClick,
             shape = shape,
             color = container,
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+            modifier = modifier,
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 content()
@@ -1062,10 +1070,7 @@ private fun RowScope.ExpressiveConnectedSlot(
         Surface(
             shape = shape,
             color = container,
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+            modifier = modifier,
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 content()

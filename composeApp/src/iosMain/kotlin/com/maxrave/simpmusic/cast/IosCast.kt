@@ -1,6 +1,8 @@
 package com.maxrave.simpmusic.cast
 
+import com.maxrave.data.player.GoogleCastRemoteRenderer
 import com.maxrave.data.player.IosCastDevice
+import com.maxrave.domain.mediaservice.player.RemoteOutputs
 import com.maxrave.data.player.IosCastHub
 import com.maxrave.data.player.IosCastRemote
 import com.maxrave.data.player.IosCastStatus
@@ -54,6 +56,13 @@ object CastEvents {
     /** [deviceName] while a session is connected, null when it ends. */
     fun sessionChanged(deviceName: String?) {
         IosCastHub.session.value = deviceName
+        val active = RemoteOutputs.active.value
+        val remote = IosCastHub.remote
+        when {
+            deviceName != null && remote != null && (active as? GoogleCastRemoteRenderer)?.name != deviceName ->
+                RemoteOutputs.active.value = GoogleCastRemoteRenderer(deviceName, remote)
+            deviceName == null && active is GoogleCastRemoteRenderer -> RemoteOutputs.active.value = null
+        }
     }
 
     fun statusChanged(
@@ -63,7 +72,9 @@ object CastEvents {
         durationMs: Long,
         finished: Boolean,
     ) {
-        IosCastHub.status.value = IosCastStatus(playing, buffering, positionMs, durationMs, finished)
+        val status = IosCastStatus(playing, buffering, positionMs, durationMs, finished)
+        IosCastHub.status.value = status
+        (RemoteOutputs.active.value as? GoogleCastRemoteRenderer)?.report(status)
     }
 }
 

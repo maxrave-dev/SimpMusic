@@ -2,6 +2,7 @@
 
 package com.maxrave.simpmusic.ui.screen.player
 
+import com.maxrave.simpmusic.ui.tips.TipLayer
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
@@ -159,15 +160,18 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        NowPlayingScreenContent(
-            sharedViewModel = sharedViewModel,
-            navController = navController,
-            isExpanded = sheetState.currentValue == SheetValue.Expanded,
-            dismissIcon = SimpIcons.KeyboardArrowDown,
-            onDismiss = {
-                hideSheet()
-            },
-        )
+        // The full-screen player is a tooltip layer of its own: its tips show over the page's.
+        TipLayer {
+            NowPlayingScreenContent(
+                sharedViewModel = sharedViewModel,
+                navController = navController,
+                isExpanded = sheetState.currentValue == SheetValue.Expanded,
+                dismissIcon = SimpIcons.KeyboardArrowDown,
+                onDismiss = {
+                    hideSheet()
+                },
+            )
+        }
     }
 }
 
@@ -787,15 +791,18 @@ fun NowPlayingScreenContent(
                                     with(density) { windowSize.height.toDp() },
                                 ),
                     ) {
-                        FullscreenLyricsContent(
-                            sharedViewModel = sharedViewModel,
-                            navController = navController,
-                            color = startColor.value,
-                            state = state,
-                            actions = actions,
-                            nowPlayingStyle = nowPlayingStyle,
-                            onDismiss = closePage,
-                        )
+                        // A tip layer of its own: it covers the player, whose tips must wait.
+                        TipLayer {
+                            FullscreenLyricsContent(
+                                sharedViewModel = sharedViewModel,
+                                navController = navController,
+                                color = startColor.value,
+                                state = state,
+                                actions = actions,
+                                nowPlayingStyle = nowPlayingStyle,
+                                onDismiss = closePage,
+                            )
+                        }
                     }
                 }
             }

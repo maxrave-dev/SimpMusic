@@ -41,6 +41,7 @@ import org.koin.core.component.get
 import org.koin.core.component.inject
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
+import com.maxrave.simpmusic.carlights.carLightsModule
 import org.koin.core.logger.Level
 import org.simpmusic.crashlytics.configCrashlytics
 import org.simpmusic.discord.configDiscord
@@ -78,6 +79,7 @@ class SimpMusicApplication :
                 ),
             )
             loadKoinModules(viewModelModule)
+            loadKoinModules(carLightsModule)
         }
         // provide custom configuration
         val workConfig =

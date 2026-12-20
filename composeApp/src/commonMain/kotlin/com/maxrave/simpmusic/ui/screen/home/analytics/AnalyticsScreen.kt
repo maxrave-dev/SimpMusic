@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.home.analytics
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import kotlinx.datetime.plus
 import kotlinx.datetime.DatePeriod
 import com.maxrave.simpmusic.viewModel.inclusiveDays
@@ -537,21 +538,25 @@ fun AnalyticsScreen(
         ) {
             if (receiptReady) {
                 val receiptLabel = stringResource(Res.string.receipt_open)
-                LiquidGlassIconButton(
-                    backdrop = headerBackdrop,
-                    imageVector = SimpIcons.ReceiptLong,
-                    highlight = Highlight(width = 1.dp),
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = receiptLabel },
-                ) {
-                    showReceipt = true
+                FeatureTip("analytics_receipt") {
+                    LiquidGlassIconButton(
+                        backdrop = headerBackdrop,
+                        imageVector = SimpIcons.ReceiptLong,
+                        highlight = Highlight(width = 1.dp),
+                        modifier = Modifier.size(48.dp).semantics { contentDescription = receiptLabel },
+                    ) {
+                        showReceipt = true
+                    }
                 }
             }
-            DayRangePill(
-                uiState = uiState,
-                backdrop = headerBackdrop,
-                onPick = { analyticsViewModel.setDayRange(it) },
-                onPickCustom = { start, end -> analyticsViewModel.setCustomRange(start, end) },
-            )
+            FeatureTip("analytics_range") {
+                DayRangePill(
+                    uiState = uiState,
+                    backdrop = headerBackdrop,
+                    onPick = { analyticsViewModel.setDayRange(it) },
+                    onPickCustom = { start, end -> analyticsViewModel.setCustomRange(start, end) },
+                )
+            }
         }
 
         if (showReceipt) {
@@ -1242,13 +1247,15 @@ private fun ListeningCalendarSection(
             trailing = stringResource(Res.string.analytics_calendar_summary, "${year.plays}", "${year.activeDays}"),
         )
         Spacer(Modifier.height(12.dp))
-        ListeningCalendarGrid(
-            year = year,
-            today = today,
-            selected = selected,
-            onSelect = { selected = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
-        )
+        FeatureTip("analytics_calendar") {
+            ListeningCalendarGrid(
+                year = year,
+                today = today,
+                selected = selected,
+                onSelect = { selected = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),

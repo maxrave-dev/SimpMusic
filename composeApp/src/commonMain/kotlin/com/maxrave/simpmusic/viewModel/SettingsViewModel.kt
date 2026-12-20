@@ -69,7 +69,20 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.isLastfmAvailable
+import org.simpmusic.librefm.completeLibrefmLogin
+import org.simpmusic.librefm.librefmAuthorizeUrl
 import org.simpmusic.listenbrainz.ListenBrainzTokenCheck
+import org.simpmusic.listenbrainz.OFFICIAL_API_BASE as OFFICIAL_LISTENBRAINZ_API
+import org.simpmusic.listenbrainz.normalizeApiBase as normalizeListenBrainzApiBase
+import org.simpmusic.teal.TealOutcome
+import org.simpmusic.teal.checkTealLogin
+import org.simpmusic.teal.resolveTealAccount
+import com.maxrave.domain.manager.TealSessionData
+import com.maxrave.simpmusic.expect.openUrl
+import simpmusic.composeapp.generated.resources.librefm_login_failed
+import simpmusic.composeapp.generated.resources.listenbrainz_server_invalid
+import simpmusic.composeapp.generated.resources.teal_handle_not_found
+import simpmusic.composeapp.generated.resources.teal_login_failed
 import org.simpmusic.listenbrainz.validateToken as validateListenBrainzToken
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString as formatString
@@ -329,6 +342,26 @@ class SettingsViewModel(
     private val _listenBrainzScrobbleEnabled = MutableStateFlow(false)
     val listenBrainzScrobbleEnabled: StateFlow<Boolean> = _listenBrainzScrobbleEnabled
 
+    /** The self-hosted server's API base, empty for listenbrainz.org. */
+    private val _listenBrainzServer = MutableStateFlow("")
+    val listenBrainzServer: StateFlow<String> = _listenBrainzServer
+
+    private val _librefmUsername = MutableStateFlow("")
+    val librefmUsername: StateFlow<String> = _librefmUsername
+
+    private val _librefmScrobbleEnabled = MutableStateFlow(false)
+    val librefmScrobbleEnabled: StateFlow<Boolean> = _librefmScrobbleEnabled
+
+    /** The teal.fm handle, empty while logged out. */
+    private val _tealHandle = MutableStateFlow("")
+    val tealHandle: StateFlow<String> = _tealHandle
+
+    private val _tealScrobbleEnabled = MutableStateFlow(false)
+    val tealScrobbleEnabled: StateFlow<Boolean> = _tealScrobbleEnabled
+
+    private val _tealStatusEnabled = MutableStateFlow(false)
+    val tealStatusEnabled: StateFlow<Boolean> = _tealStatusEnabled
+
     private val _keepYouTubePlaylistOffline = MutableStateFlow<Boolean>(false)
     val keepYouTubePlaylistOffline: StateFlow<Boolean> = _keepYouTubePlaylistOffline
 
@@ -479,6 +512,7 @@ class SettingsViewModel(
         getLastfmSession()
         getLastfmScrobbleEnabled()
         getListenBrainzSession()
+        getScrobbleServices()
         getKeepYouTubePlaylistOffline()
         getCombineLocalAndYouTubeLiked()
         getDownloadQuality()
@@ -793,9 +827,11 @@ class SettingsViewModel(
     fun saveListenBrainzToken(token: String) {
         viewModelScope.launch {
             val trimmed = token.trim()
-            when (val check = validateListenBrainzToken(trimmed)) {
+            val apiBase = dataStoreManager.listenBrainzSession.first().apiBase
+            when (val check = validateListenBrainzToken(trimmed, apiBase)) {
                 is ListenBrainzTokenCheck.Valid -> {
-                    dataStoreManager.setListenBrainzSession(token = trimmed, username = check.username)
+                    // The server may have changed while the token was being checked.
+                    if (!dataStoreManager.setListenBrainzSession(token = trimmed, username = check.username, validatedFor = apiBase)) return@launch
                     dataStoreManager.setListenBrainzScrobbleEnabled(true)
                     makeToast(formatString(Res.string.logged_in_as, check.username))
                 }
@@ -820,6 +856,122 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setListenBrainzScrobbleEnabled(enabled)
         }
+    }
+
+    /** The Scrobbling page has its own instance of this view model and never calls [getData]. */
+    fun loadScrobblingState() {
+        getLastfmSession()
+        getLastfmScrobbleEnabled()
+        getListenBrainzSession()
+        getScrobbleServices()
+    }
+
+    private fun getScrobbleServices() {
+        viewModelScope.launch { dataStoreManager.listenBrainzApiBase.collect { _listenBrainzServer.value = it } }
+        viewModelScope.launch { dataStoreManager.librefmSession.collect { _librefmUsername.value = if (it.sessionKey.isEmpty()) "" else it.username } }
+        viewModelScope.launch { dataStoreManager.librefmScrobbleEnabled.collect { _librefmScrobbleEnabled.value = it == DataStoreManager.TRUE } }
+        viewModelScope.launch { dataStoreManager.tealSession.collect { _tealHandle.value = if (it.did.isEmpty()) "" else it.handle } }
+        viewModelScope.launch { dataStoreManager.tealScrobbleEnabled.collect { _tealScrobbleEnabled.value = it == DataStoreManager.TRUE } }
+        viewModelScope.launch { dataStoreManager.tealStatusEnabled.collect { _tealStatusEnabled.value = it == DataStoreManager.TRUE } }
+    }
+
+    /**
+     * Points ListenBrainz at another server (empty = listenbrainz.org). A token belongs to one
+     * server, so a different server signs out in the same edit. Plain http only to a host at home.
+     */
+    fun setListenBrainzServer(input: String) {
+        viewModelScope.launch {
+            val apiBase = normalizeListenBrainzApiBase(input)
+            if (apiBase == null) {
+                makeToast(getString(Res.string.listenbrainz_server_invalid))
+                return@launch
+            }
+            dataStoreManager.setListenBrainzApiBase(if (apiBase == OFFICIAL_LISTENBRAINZ_API) "" else apiBase)
+        }
+    }
+
+    /** Opens Libre.fm's approval page; Libre.fm then opens simpmusic://librefm-auth, handled by [SharedViewModel]. */
+    fun startLibrefmLogin() = openUrl(librefmAuthorizeUrl())
+
+    /** Finishes a Libre.fm login from a pasted callback link or bare token, for when the link could not open the app. */
+    fun completeLibrefmLoginFromInput(input: String) {
+        val trimmed = input.trim()
+        val token = if (trimmed.contains("token=")) trimmed.substringAfter("token=").substringBefore("&").trim() else trimmed
+        if (token.isEmpty()) return
+        viewModelScope.launch {
+            val session = completeLibrefmLogin(token)
+            if (session != null) {
+                dataStoreManager.setLibrefmSession(session.sessionKey, session.username)
+                dataStoreManager.setLibrefmScrobbleEnabled(true)
+                makeToast(formatString(Res.string.logged_in_as, session.username))
+            } else {
+                makeToast(getString(Res.string.librefm_login_failed))
+            }
+        }
+    }
+
+    fun logOutLibrefm() {
+        viewModelScope.launch {
+            dataStoreManager.setLibrefmSession(sessionKey = "", username = "")
+            dataStoreManager.setLibrefmScrobbleEnabled(false)
+        }
+    }
+
+    fun setLibrefmScrobbleEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setLibrefmScrobbleEnabled(enabled) }
+    }
+
+    /**
+     * Logs in to teal.fm: the handle is checked both ways against its DID document before the app
+     * password goes anywhere, and only to the HTTPS PDS that document names.
+     */
+    fun loginTeal(
+        handle: String,
+        appPassword: String,
+    ) {
+        viewModelScope.launch {
+            val account = resolveTealAccount(handle)
+            if (account == null) {
+                makeToast(getString(Res.string.teal_handle_not_found))
+                return@launch
+            }
+            if (!checkTealLogin(account, appPassword.trim())) {
+                makeToast(getString(Res.string.teal_login_failed))
+                return@launch
+            }
+            dataStoreManager.setTealSession(TealSessionData(account.did, account.handle, account.pdsUrl, appPassword.trim()))
+            dataStoreManager.setTealScrobbleEnabled(true)
+            makeToast(formatString(Res.string.logged_in_as, account.handle))
+        }
+    }
+
+    fun logOutTeal() {
+        viewModelScope.launch {
+            // The status switch goes off first: a status write still in flight then sees it and takes
+            // its own status down. Then the public status, while the session can still delete it.
+            dataStoreManager.setTealStatusEnabled(false)
+            val session = dataStoreManager.tealSession.first()
+            val cid = dataStoreManager.getString(DataStoreManager.TEAL_STATUS_CID).first().orEmpty()
+            if (cid.isNotEmpty() && session.did.isNotEmpty() && session.appPassword.isNotEmpty()) {
+                val account = org.simpmusic.teal.TealAccount(session.did, session.handle, session.pdsUrl)
+                when (runCatching { org.simpmusic.teal.tealClearStatus(account, session.appPassword, cid) }.getOrNull()) {
+                    is TealOutcome.Ok, TealOutcome.Superseded -> Unit
+                    else -> dataStoreManager.putString(DataStoreManager.TEAL_PENDING_DELETE, "${account.did} $cid")
+                }
+            }
+            dataStoreManager.putString(DataStoreManager.TEAL_STATUS_CID, "")
+            dataStoreManager.setTealSession(TealSessionData())
+            dataStoreManager.setTealScrobbleEnabled(false)
+            dataStoreManager.setTealStatusEnabled(false)
+        }
+    }
+
+    fun setTealScrobbleEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setTealScrobbleEnabled(enabled) }
+    }
+
+    fun setTealStatusEnabled(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setTealStatusEnabled(enabled) }
     }
 
     fun logOutDiscord() {

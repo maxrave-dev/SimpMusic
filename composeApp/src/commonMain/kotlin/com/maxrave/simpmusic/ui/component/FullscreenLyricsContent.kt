@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
@@ -440,14 +441,16 @@ fun FullscreenLyricsContent(
 
                         // Share lyrics — only when there are lyrics to share.
                         if (screenDataState.lyricsData != null) {
-                            IconButton(
-                                onClick = { showShareLyricsSheet = true },
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.Share,
-                                    contentDescription = stringResource(Res.string.share_lyrics),
-                                    tint = Color.White,
-                                )
+                            FeatureTip("lyrics_share") {
+                                IconButton(
+                                    onClick = { showShareLyricsSheet = true },
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.Share,
+                                        contentDescription = stringResource(Res.string.share_lyrics),
+                                        tint = Color.White,
+                                    )
+                                }
                             }
                         }
 

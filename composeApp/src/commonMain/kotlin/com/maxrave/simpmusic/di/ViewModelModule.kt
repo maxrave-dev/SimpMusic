@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.di
 
+import com.maxrave.simpmusic.viewModel.AndroidAutoViewModel
+import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.AnalyticsViewModel
@@ -61,6 +63,8 @@ val viewModelModule =
                 get(),
             )
         }
+        // The one tooltip coordinator for every window and screen.
+        single { FeatureTipCoordinator(get()) }
         single {
             SearchViewModel(
                 get(),
@@ -261,6 +265,9 @@ val viewModelModule =
         }
         viewModel {
             MediaQualityViewModel(get())
+        }
+        viewModel {
+            AndroidAutoViewModel(get(), get(), get(), get(), getOrNull())
         }
         viewModel {
             ListenTogetherViewModel(

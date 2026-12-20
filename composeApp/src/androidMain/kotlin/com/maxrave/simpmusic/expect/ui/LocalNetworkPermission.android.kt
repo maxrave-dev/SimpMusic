@@ -23,23 +23,42 @@ private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWOR
 actual fun rememberLocalNetworkPermission(): LocalNetworkPermissionRequester {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // Nothing to do with the answer: the setting is saved either way.
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // The answer goes to whoever asked last; the plain requestIfNeeded(url) leaves it empty.
+    val pending = remember { arrayOfNulls<(Boolean) -> Unit>(1) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            pending[0]?.invoke(granted)
+            pending[0] = null
+        }
 
     return remember(context, launcher) {
         object : LocalNetworkPermissionRequester {
-            override fun requestIfNeeded(url: String) {
-                if (Build.VERSION.SDK_INT < 37 ||
+            private fun held(): Boolean =
+                Build.VERSION.SDK_INT < 37 ||
                     ContextCompat.checkSelfPermission(context, ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
-                ) {
-                    return
-                }
+
+            override fun requestIfNeeded(url: String) = requestIfNeeded(url) { }
+
+            override fun requestIfNeeded(
+                url: String,
+                onResult: (Boolean) -> Unit,
+            ) {
+                if (held()) return onResult(true)
                 scope.launch {
                     // Resolving a host name is network I/O, which Android refuses on the main thread.
                     if (withContext(Dispatchers.IO) { isLocalNetworkUrl(url) }) {
+                        pending[0] = onResult
                         launcher.launch(ACCESS_LOCAL_NETWORK)
+                    } else {
+                        onResult(true)
                     }
                 }
+            }
+
+            override fun requestForDiscovery(onResult: (Boolean) -> Unit) {
+                if (held()) return onResult(true)
+                pending[0] = onResult
+                launcher.launch(ACCESS_LOCAL_NETWORK)
             }
         }
     }

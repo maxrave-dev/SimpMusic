@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -1185,14 +1186,16 @@ fun SearchScreen(
                             }
                         } else if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                             // An empty field offers song recognition instead (Android and iOS).
-                            IconButton(
-                                modifier = Modifier.clip(CircleShape),
-                                onClick = { showRecognition = true },
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.GraphicEq,
-                                    contentDescription = stringResource(Res.string.recognize_song),
-                                )
+                            FeatureTip("search_recognize") {
+                                IconButton(
+                                    modifier = Modifier.clip(CircleShape),
+                                    onClick = { showRecognition = true },
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.GraphicEq,
+                                        contentDescription = stringResource(Res.string.recognize_song),
+                                    )
+                                }
                             }
                         }
                     },
@@ -1216,25 +1219,27 @@ fun SearchScreen(
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.
                 AnimatedVisibility(visible = searchUIType == SearchUIType.SEARCH_RESULTS) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .horizontalScroll(chipRowState)
-                                .padding(top = 10.dp)
-                                .padding(horizontal = 12.dp),
-                    ) {
-                        SearchType.entries.forEach { id ->
-                            val isSelected = id == searchScreenState.searchType
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Chip(
-                                isAnimated = uiState is SearchScreenUIState.Loading,
-                                isSelected = isSelected,
-                                text = stringResource(id.toStringRes()),
-                                backdrop = chipBackdrop,
-                            ) {
-                                searchViewModel.setSearchType(id)
+                    FeatureTip("search_filters") {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .horizontalScroll(chipRowState)
+                                    .padding(top = 10.dp)
+                                    .padding(horizontal = 12.dp),
+                        ) {
+                            SearchType.entries.forEach { id ->
+                                val isSelected = id == searchScreenState.searchType
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Chip(
+                                    isAnimated = uiState is SearchScreenUIState.Loading,
+                                    isSelected = isSelected,
+                                    text = stringResource(id.toStringRes()),
+                                    backdrop = chipBackdrop,
+                                ) {
+                                    searchViewModel.setSearchType(id)
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
                             }
-                            Spacer(modifier = Modifier.width(4.dp))
                         }
                     }
                 }

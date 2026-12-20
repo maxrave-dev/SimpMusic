@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic
 
+import com.maxrave.simpmusic.ui.tips.TipLayer
+import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -237,6 +239,8 @@ fun App(
     val appDialogOpen =
         shouldShowUpdateDialog || showNotificationPermissionDialog ||
             showDesktopNotificationPermissionDialog || sleepTimerState.isDone
+    val tipCoordinator = koinInject<FeatureTipCoordinator>()
+    LaunchedEffect(appDialogOpen) { tipCoordinator.setHold("app_dialog", appDialogOpen) }
 
     // Set by the first press or wheel scroll anywhere in the app this launch, or by opening Now
     // Playing. A launch banner that has not had its turn yet then waits for a later launch.
@@ -253,7 +257,8 @@ fun App(
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
         val data = intent.data
-        Logger.d("MainActivity", "onCreate: $data")
+        // A sign-in callback carries its token in the query: log only which callback it was.
+        Logger.d("MainActivity", "onCreate: ${if (data?.host?.endsWith("-auth") == true) "${data.scheme}://${data.host}" else data}")
         if (data != null) {
             // A link that launched the app can get here before NavHost, composed further down, has
             // set its graph, and navigating then throws. Wait here, before any setIntent(null):
@@ -276,6 +281,14 @@ fun App(
                 // of it. The token is handed straight to the shared view model, and the screen
                 // closes itself when it sees a session key appear.
                 token?.let { viewModel.completeLastfmLogin(it) }
+            } else if (data.scheme == "simpmusic" && data.host == "librefm-auth") {
+                // Libre.fm sends the user back here after they approve access: simpmusic://librefm-auth?token=….
+                // No navigation, as with Last.fm: the login screen is already open and closes itself
+                // once the session is stored.
+                val token = data.getQueryParameter("token")
+                Logger.d("MainActivity", "Libre.fm callback, token present: ${!token.isNullOrEmpty()}")
+                viewModel.setIntent(null)
+                token?.let { viewModel.completeLibrefmLogin(it) }
             } else if (data.scheme == "simpmusic" && data.host == "discord-auth") {
                 // Discord sends the user back here after they approve SimpMusic (Full builds):
                 // simpmusic://discord-auth?code=…&state=…. No navigation, as with Last.fm: the login
@@ -497,6 +510,7 @@ fun App(
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
+    LaunchedEffect(navBackStackEntry?.id) { tipCoordinator.onNavigated() }
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
         navBackStackEntry?.let { entry ->
@@ -912,13 +926,15 @@ fun App(
                                                 LocalAppBackdrop provides if (isDesktopShell) backdrop else null,
                                                 LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
                                             ) {
-                                                NowPlayingScreenContent(
-                                                    navController = navController,
-                                                    sharedViewModel = viewModel,
-                                                    isExpanded = true,
-                                                    dismissIcon = SimpIcons.ArrowForwardIos,
-                                                ) {
-                                                    isShowNowPlaylistScreen = false
+                                                TipLayer(modal = false) {
+                                                    NowPlayingScreenContent(
+                                                        navController = navController,
+                                                        sharedViewModel = viewModel,
+                                                        isExpanded = true,
+                                                        dismissIcon = SimpIcons.ArrowForwardIos,
+                                                    ) {
+                                                        isShowNowPlaylistScreen = false
+                                                    }
                                                 }
                                             }
                                         }

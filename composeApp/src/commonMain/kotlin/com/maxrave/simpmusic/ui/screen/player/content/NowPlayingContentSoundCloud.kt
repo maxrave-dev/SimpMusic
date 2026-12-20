@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -498,19 +499,23 @@ private fun NowPlayingSoundCloudLayout(
                         onClick = actions.onDismiss,
                     )
                     // The output button Classic and M3 Expressive use, opening the same sheet.
-                    CornerIconButton(
-                        backdrop = backdrop,
-                        icon = SimpIcons.Headphones,
-                        tint = if (state.castState.isRemote) colors.primary else colors.onSurface,
-                        onClick = { showOutputSheet = true },
-                    )
-                    CornerIconButton(
-                        backdrop = backdrop,
-                        icon = SimpIcons.Lyrics,
-                        // Dimmed while the track has no lyrics, when it does nothing.
-                        tint = if (state.screenData.lyricsData != null) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
-                        onClick = onOpenLyrics,
-                    )
+                    FeatureTip("player_output") {
+                        CornerIconButton(
+                            backdrop = backdrop,
+                            icon = SimpIcons.Headphones,
+                            tint = if (state.castState.isRemote) colors.primary else colors.onSurface,
+                            onClick = { showOutputSheet = true },
+                        )
+                    }
+                    FeatureTip("player_lyrics", enabled = state.screenData.lyricsData != null) {
+                        CornerIconButton(
+                            backdrop = backdrop,
+                            icon = SimpIcons.Lyrics,
+                            // Dimmed while the track has no lyrics, when it does nothing.
+                            tint = if (state.screenData.lyricsData != null) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+                            onClick = onOpenLyrics,
+                        )
+                    }
                     // The other styles' add-to-YouTube-Liked (signed in only, a tick once liked) and
                     // add-to-playlist, with the same actions.
                     if (state.isUserLoggedIn) {
@@ -703,7 +708,9 @@ private fun NowPlayingSoundCloudLayout(
                     tint = if (state.controllerState.isLiked) colors.primary else colors.onSurface,
                     onClick = { actions.onUIEvent(UIEvent.ToggleLike) },
                 )
-                RippleIconButton(imageVector = SimpIcons.CommentOutline, tint = colors.onSurface, onClick = actions.onShowComments)
+                FeatureTip("player_comments") {
+                    RippleIconButton(imageVector = SimpIcons.CommentOutline, tint = colors.onSurface, onClick = actions.onShowComments)
+                }
                 RippleIconButton(
                     imageVector = SimpIcons.Shuffle,
                     tint = if (state.controllerState.isShuffle) colors.primary else colors.onSurface,
@@ -715,7 +722,9 @@ private fun NowPlayingSoundCloudLayout(
                     tint = if (repeatState is RepeatState.None) colors.onSurface else colors.primary,
                     onClick = { actions.onUIEvent(UIEvent.Repeat) },
                 )
-                RippleIconButton(imageVector = SimpIcons.QueueMusic, tint = colors.onSurface, onClick = actions.onShowQueue)
+                FeatureTip("player_queue") {
+                    RippleIconButton(imageVector = SimpIcons.QueueMusic, tint = colors.onSurface, onClick = actions.onShowQueue)
+                }
                 RippleIconButton(imageVector = SimpIcons.MoreVert, tint = colors.onSurface, onClick = actions.onShowMoreSheet)
             }
         }

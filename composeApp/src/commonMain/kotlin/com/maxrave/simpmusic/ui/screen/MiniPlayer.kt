@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -999,12 +1000,14 @@ fun MiniPlayer(
                     }
                     // Desktop mini player button (JVM only)
                     if (getPlatform() == Platform.Desktop) {
-                        IconButton(onClick = { toggleMiniPlayer() }) {
-                            Icon(
-                                imageVector = SimpIcons.PictureInPictureAlt,
-                                tint = textColor,
-                                contentDescription = "Mini Player",
-                            )
+                        FeatureTip("desktop_mini_player") {
+                            IconButton(onClick = { toggleMiniPlayer() }) {
+                                Icon(
+                                    imageVector = SimpIcons.PictureInPictureAlt,
+                                    tint = textColor,
+                                    contentDescription = "Mini Player",
+                                )
+                            }
                         }
                     }
                     var isVolumeSliding by rememberSaveable {

@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.TipLayer
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -1407,21 +1408,24 @@ fun FullscreenLyricsSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        FullscreenLyricsContent(
-            sharedViewModel = sharedViewModel,
-            navController = navController,
-            color = color,
-            state = state,
-            actions = actions,
-            nowPlayingStyle = nowPlayingStyle,
-            // A dismiss the page asks for itself slides the sheet away before it leaves
-            // composition, instead of cutting it off mid-screen.
-            onDismiss = {
-                coroutineScope.launch {
-                    sheetState.hide()
-                    onDismiss()
-                }
-            },
-        )
+        // A tip layer of its own: it covers the player, whose tips must wait.
+        TipLayer {
+            FullscreenLyricsContent(
+                sharedViewModel = sharedViewModel,
+                navController = navController,
+                color = color,
+                state = state,
+                actions = actions,
+                nowPlayingStyle = nowPlayingStyle,
+                // A dismiss the page asks for itself slides the sheet away before it leaves
+                // composition, instead of cutting it off mid-screen.
+                onDismiss = {
+                    coroutineScope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                },
+            )
+        }
     }
 }

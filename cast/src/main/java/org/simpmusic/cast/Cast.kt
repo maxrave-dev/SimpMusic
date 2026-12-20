@@ -79,6 +79,14 @@ internal fun castRouteSelector(): MediaRouteSelector? =
         null
     }
 
+/** True only while a real Google Cast session is connected (not a LAN receiver reporting remote). */
+fun isGoogleCastSessionActive(): Boolean =
+    try {
+        castContext?.sessionManager?.currentCastSession?.isConnected == true
+    } catch (e: Exception) {
+        false
+    }
+
 fun currentCastDeviceName(): String? =
     try {
         castContext

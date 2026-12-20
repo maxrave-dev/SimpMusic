@@ -11,6 +11,22 @@ interface LocalNetworkPermissionRequester {
      * refusal only leaves that address unreachable — which is what the system dialog said.
      */
     fun requestIfNeeded(url: String)
+
+    /**
+     * As [requestIfNeeded], with the answer: [onResult] gets true when access is held or not needed,
+     * false when the user refused. For a setting that only works once it is reachable (a ListenBrainz
+     * server at home), so a refusal can be told apart from a server that does not answer.
+     */
+    fun requestIfNeeded(
+        url: String,
+        onResult: (Boolean) -> Unit,
+    ) {
+        requestIfNeeded(url)
+        onResult(true)
+    }
+
+    /** Asks for local network access to look for devices on it (cast discovery); true when held or not needed. */
+    fun requestForDiscovery(onResult: (Boolean) -> Unit) = onResult(true)
 }
 
 /**

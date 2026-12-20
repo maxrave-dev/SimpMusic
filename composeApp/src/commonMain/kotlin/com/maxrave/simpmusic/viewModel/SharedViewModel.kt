@@ -1,5 +1,13 @@
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.domain.mediaservice.player.CastFailure
+import com.maxrave.domain.data.player.AppOnScreen
+import com.maxrave.domain.mediaservice.player.RemoteOutputs
+import simpmusic.composeapp.generated.resources.cast_ended_in_background
+import simpmusic.composeapp.generated.resources.cast_incompatible
+import simpmusic.composeapp.generated.resources.cast_no_compatible_stream
+import simpmusic.composeapp.generated.resources.cast_unreachable
+import com.maxrave.simpmusic.ui.tips.FeatureTipKeys
 import com.maxrave.domain.data.model.genre.SongGenre
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
@@ -134,6 +142,7 @@ import simpmusic.composeapp.generated.resources.disliked
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.discord_login_failed
 import simpmusic.composeapp.generated.resources.lastfm_login_failed
+import simpmusic.composeapp.generated.resources.librefm_login_failed
 import simpmusic.composeapp.generated.resources.login_success
 import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.removed_from_youtube_liked
@@ -537,6 +546,23 @@ class SharedViewModel(
 
     init {
         startUsageStatistics()
+        // Why a cast to a TV or speaker on the network ended on its own.
+        viewModelScope.launch {
+            RemoteOutputs.failures.collect { failure ->
+                // A cast that ended while the app was in the background is told once the user is back.
+                AppOnScreen.onScreen.first { it }
+                makeToast(
+                    getString(
+                        when (failure) {
+                            CastFailure.NO_COMPATIBLE_STREAM -> Res.string.cast_no_compatible_stream
+                            CastFailure.UNREACHABLE -> Res.string.cast_unreachable
+                            CastFailure.INCOMPATIBLE -> Res.string.cast_incompatible
+                            CastFailure.ENDED_IN_BACKGROUND -> Res.string.cast_ended_in_background
+                        },
+                    ),
+                )
+            }
+        }
         if (getPlatform() == Platform.Desktop) {
             viewModelScope.launch {
                 while (true) {
@@ -550,6 +576,12 @@ class SharedViewModel(
         }
         viewModelScope.launch {
             log("SharedViewModel init")
+            // Before the stored version is overwritten below: which version this install came from
+            // decides which tooltips it is shown ("0" = a fresh install, every tip).
+            if (dataStoreManager.getString(FeatureTipKeys.BASELINE).first() == null) {
+                val previous = dataStoreManager.appVersion.first()
+                dataStoreManager.putString(FeatureTipKeys.BASELINE, previous.ifEmpty { "0" })
+            }
             if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {
                 dataStoreManager.resetOpenAppTime()
                 dataStoreManager.putString(FOOTGUNS_STAR_KEY, "false")
@@ -908,6 +940,25 @@ class SharedViewModel(
                 makeToast(getString(Res.string.login_success))
             } else {
                 makeToast(getString(Res.string.lastfm_login_failed))
+            }
+        }
+    }
+
+    /** Finishes a Libre.fm login from the `simpmusic://librefm-auth` callback, as [completeLastfmLogin] does for Last.fm. */
+    fun completeLibrefmLogin(token: String) {
+        if (token.isEmpty()) return
+        if (!org.simpmusic.librefm.consumePendingLibrefmLogin()) {
+            Logger.w("Auth", "Libre.fm: callback with no login waiting, ignored")
+            return
+        }
+        viewModelScope.launch {
+            val session = org.simpmusic.librefm.completeLibrefmLogin(token)
+            if (session != null) {
+                dataStoreManager.setLibrefmSession(sessionKey = session.sessionKey, username = session.username)
+                dataStoreManager.setLibrefmScrobbleEnabled(true)
+                makeToast(getString(Res.string.login_success))
+            } else {
+                makeToast(getString(Res.string.librefm_login_failed))
             }
         }
     }

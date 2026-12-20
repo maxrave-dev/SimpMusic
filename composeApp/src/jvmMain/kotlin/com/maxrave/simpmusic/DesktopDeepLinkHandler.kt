@@ -36,7 +36,7 @@ object DesktopDeepLinkHandler {
             field = value
             if (value != null) {
                 cached?.let { uri ->
-                    Logger.d(TAG, "Delivering cached URI: $uri")
+                    Logger.d(TAG, "Delivering cached URI: ${forLog(uri)}")
                     value.invoke(parseToIntent(uri))
                     cached = null
                 }
@@ -44,14 +44,14 @@ object DesktopDeepLinkHandler {
         }
 
     fun onNewUri(uri: String) {
-        Logger.d(TAG, "Received URI: $uri")
+        Logger.d(TAG, "Received URI: ${forLog(uri)}")
         val intent = parseToIntent(uri)
         val currentListener = listener
         if (currentListener != null) {
             currentListener.invoke(intent)
             cached = null
         } else {
-            Logger.d(TAG, "Listener not ready, caching URI: $uri")
+            Logger.d(TAG, "Listener not ready, caching URI: ${forLog(uri)}")
             cached = uri
         }
     }
@@ -128,6 +128,9 @@ object DesktopDeepLinkHandler {
             // redirect, which App.kt matches on this exact scheme and host, not a page to open.
             parsed.scheme == "simpmusic" && parsed.host == "discord-auth" -> parsed
 
+            // simpmusic://librefm-auth?token=… → pass through untouched, like Discord's: App.kt reads the token.
+            parsed.scheme == "simpmusic" && parsed.host == "librefm-auth" -> parsed
+
             // simpmusic://watch?v=xxx → https://simpmusic.org/app/watch?v=xxx
             // simpmusic://playlist?list=xxx → https://simpmusic.org/app/playlist?list=xxx
             // simpmusic://channel/UCxxx → https://simpmusic.org/app/channel/UCxxx
@@ -162,4 +165,10 @@ object DesktopDeepLinkHandler {
             GenericIntent(action = "android.intent.action.VIEW")
         }
     }
+}
+
+/** A sign-in callback (`…-auth?token=…`) carries a credential in its query, so the log keeps only scheme and host. */
+private fun forLog(uri: String): String {
+    val withoutQuery = uri.substringBefore('?')
+    return if (withoutQuery.substringAfter("://").substringBefore('/').endsWith("-auth")) withoutQuery else uri
 }

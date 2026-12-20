@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.artist
 import simpmusic.composeapp.generated.resources.share_as_image
 import simpmusic.composeapp.generated.resources.share_link
@@ -921,18 +922,20 @@ private fun ArtistSections(
         // the artist's picture wearing the liked heart beside the count. Shown only once at least
         // one song is liked; opens the full list with the route's channelId, the id it was counted by.
         androidx.compose.animation.AnimatedVisibility(likedSongCount > 0) {
-            LikedSongsSection(
-                imageUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
-                count = likedSongCount,
-                artistName = state.data.title.orEmpty(),
-                onClick = {
-                    navController.navigate(
-                        LibraryDynamicPlaylistDestination(
-                            type = LibraryDynamicPlaylistType.ArtistLiked(channelId).toStringParams(),
-                        ),
-                    )
-                },
-            )
+            FeatureTip("artist_liked") {
+                LikedSongsSection(
+                    imageUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
+                    count = likedSongCount,
+                    artistName = state.data.title.orEmpty(),
+                    onClick = {
+                        navController.navigate(
+                            LibraryDynamicPlaylistDestination(
+                                type = LibraryDynamicPlaylistType.ArtistLiked(channelId).toStringParams(),
+                            ),
+                        )
+                    },
+                )
+            }
         }
 
         // "You and <artist>": this listener's own plays of the artist, on every device. Shown only
@@ -940,11 +943,13 @@ private fun ArtistSections(
         val artistYou by viewModel.artistListening.collectAsStateWithLifecycle()
         androidx.compose.animation.AnimatedVisibility(artistYou != null) {
             artistYou?.let { you ->
-                YouAndArtistSection(
-                    artistName = state.data.title.orEmpty(),
-                    you = you,
-                    onPlayTopSong = { song -> viewModel.playTopSong(song, song.title) },
-                )
+                FeatureTip("artist_you_and") {
+                    YouAndArtistSection(
+                        artistName = state.data.title.orEmpty(),
+                        you = you,
+                        onPlayTopSong = { song -> viewModel.playTopSong(song, song.title) },
+                    )
+                }
             }
         }
 

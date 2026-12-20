@@ -22,6 +22,8 @@ fun wrapWithCastPlayer(
     localPlayer: Player,
 ): Player = localPlayer
 
+fun isGoogleCastSessionActive(): Boolean = false
+
 fun currentCastDeviceName(): String? = null
 
 @Composable

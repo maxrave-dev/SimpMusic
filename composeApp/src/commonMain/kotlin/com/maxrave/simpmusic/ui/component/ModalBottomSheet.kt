@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
+import com.maxrave.simpmusic.ui.tips.TipLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -1865,12 +1867,14 @@ fun NowPlayingBottomSheet(
                     }
                     // No lyrics are fetched for a live broadcast, so there is nothing to pick for one.
                     if (onFindLyrics != null && !uiState.songUIState.isLive) {
-                        ActionButton(
-                            icon = SimpIcons.Search,
-                            text = Res.string.find_other_lyrics,
-                        ) {
-                            hideModalBottomSheet()
-                            onFindLyrics()
+                        FeatureTip("menu_find_lyrics") {
+                            ActionButton(
+                                icon = SimpIcons.Search,
+                                text = Res.string.find_other_lyrics,
+                            ) {
+                                hideModalBottomSheet()
+                                onFindLyrics()
+                            }
                         }
                     }
                     if (onAddLyrics != null) {
@@ -1918,11 +1922,13 @@ fun NowPlayingBottomSheet(
                                         sleepTimerWarning = true
                                     }
                                 } else {
-                                    ActionButton(
-                                        icon = SimpIcons.AccessAlarm,
-                                        text = Res.string.sleep_timer_off,
-                                    ) {
-                                        sleepTimer = true
+                                    FeatureTip("menu_sleep_timer") {
+                                        ActionButton(
+                                            icon = SimpIcons.AccessAlarm,
+                                            text = Res.string.sleep_timer_off,
+                                        ) {
+                                            sleepTimer = true
+                                        }
                                     }
                                 }
                             }
@@ -1944,11 +1950,13 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
-                    ActionButton(
-                        icon = SimpIcons.Block,
-                        text = Res.string.block_song_or_artist,
-                    ) {
-                        block = true
+                    FeatureTip("menu_block") {
+                        ActionButton(
+                            icon = SimpIcons.Block,
+                            text = Res.string.block_song_or_artist,
+                        ) {
+                            block = true
+                        }
                     }
                     ActionButton(
                         icon = SimpIcons.Share,
@@ -1956,11 +1964,13 @@ fun NowPlayingBottomSheet(
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
                     }
-                    ActionButton(
-                        icon = SimpIcons.Photo,
-                        text = Res.string.share_as_image,
-                    ) {
-                        shareImage = true
+                    FeatureTip("menu_share_image") {
+                        ActionButton(
+                            icon = SimpIcons.Photo,
+                            text = Res.string.share_as_image,
+                        ) {
+                            shareImage = true
+                        }
                     }
                     EndOfModalBottomSheet()
                 }
@@ -2048,6 +2058,8 @@ fun SheetSurface(
     flatShape: Shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) = SheetTheme {
+    // A sheet is a tooltip layer of its own: tips inside it show over the page, and the page's wait.
+    val tipped: @Composable ColumnScope.() -> Unit = { TipLayer { content() } }
     val color = containerColor.takeOrElse { rememberSurfaceDarkColors().container }
     val backdrop = LocalAppBackdrop.current
     if (!LocalLiquidGlassEnabled.current || backdrop == null) {
@@ -2055,7 +2067,7 @@ fun SheetSurface(
             modifier = modifier,
             shape = flatShape,
             colors = CardDefaults.cardColors().copy(containerColor = color),
-            content = content,
+            content = tipped,
         )
         return@SheetTheme
     }
@@ -2138,7 +2150,7 @@ fun SheetSurface(
         shape = shape,
         // The sheet's own colour fades in over the glass as it fills the window.
         colors = CardDefaults.cardColors().copy(containerColor = color.copy(alpha = fullHeight)),
-        content = content,
+        content = tipped,
     )
 }
 
