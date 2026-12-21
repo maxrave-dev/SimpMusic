@@ -233,6 +233,32 @@ Before implementing code, researching code, or answering technical questions, th
 
 **This workflow does NOT apply to**: Simple bug fixes in existing code, minor refactoring, or tasks using libraries already well-established in the project.
 
+### License header on every source file (MANDATORY, owner's rule 2026-12-21)
+Every NEW `.kt`, `.java`, `.swift`, `.c`, `.cpp` or `.h` file, in this repo and in `core`, starts with this header, exactly:
+```
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+```
+- Never remove or change it in an existing file. The terms it points to are at the end of `LICENSE` (section 7 (b)-(e) plus the AI training notice), the same in `core/LICENSE`.
+- Code taken from another project (kizzy, the Shazam port, Listen Together's protocol files, `Sonic.kt`, `BetterShuffleOrder.kt`, generated Material Symbols in `ui/icon/`) keeps its own notice and gets no SimpMusic header.
+- Delegated agents (OpenCode, subagents) get this rule in their brief.
+
 ### Verification After Code Changes
 - **Do NOT build the app** to verify code changes.
 - Only run Gradle build when explicitly requested by the user or for final release verification.
@@ -1410,6 +1436,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-12-20
+**Last updated**: 2026-12-21
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors

@@ -108,6 +108,7 @@ In the app, open **Help & feedback** from the Home profile menu or at the top of
 - Use Spotify Web API and some tricks to get Spotify Canvas and Lyrics      
 - Thanks to [InnerTune](https://github.com/z-huang/InnerTune/) for the idea to get data from YouTube Music. This repo is my inspiration to create this app.      
 - Special thanks to [SmartTube](https://github.com/yuliskov/SmartTube). This repo help me to extract the streaming URL of YouTube Music.      
+- Some parts are adapted from [Metrolist](https://github.com/MetrolistGroup/Metrolist), [innertubex](https://github.com/MetrolistGroup/innertubex) and Kyant's [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass); see the header of each file.  
 - My app is using [SponsorBlock](https://sponsor.ajay.app/) to skip sponsor in YouTube videos.      
 - ReturnYouTubeDislike for getting information on votes   
 - Main lyrics data from SimpMusic Lyrics  
@@ -184,6 +185,15 @@ See our [CODE OF CONDUCT](https://github.com/maxrave-dev/SimpMusic/blob/main/COD
   <img src="https://contrib.rocks/image?repo=maxrave-dev/SimpMusic" />  
 </a>  
   
+## License
+SimpMusic is licensed under [GPL-3.0](LICENSE) with additional terms under section 7:
+- Any app that includes SimpMusic code must be open source under GPL-3.0, with its full source code.
+- Keep the copyright notices and show "Based on SimpMusic by maxrave-dev" in your app's About or Credits screen.
+- Use a different name, application ID and icon; the SimpMusic name and logo are not licensed.
+- Do not use SimpMusic code to train AI models.
+
+Violations will be reported, including DMCA takedown notices.
+
 ## Legal Disclaimer & Terms of Use  
   
 ### 1. 100% Free, Open-Source & Strictly Non-Commercial  
