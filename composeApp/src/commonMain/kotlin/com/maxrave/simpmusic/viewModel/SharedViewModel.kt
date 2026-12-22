@@ -83,6 +83,7 @@ import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.mediaservice.handler.SleepTimerState
 import com.maxrave.domain.mediaservice.handler.addToQueueBlock
+import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
@@ -205,6 +206,7 @@ class SharedViewModel(
     private val discordRepository: DiscordRepository,
     private val librarySyncRepository: LibrarySyncRepository,
     private val usageStatisticsRepository: UsageStatisticsRepository,
+    private val accountRepository: AccountRepository,
 ) : BaseViewModel() {
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
@@ -215,6 +217,53 @@ class SharedViewModel(
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
+
+    private val _youTubeSessionExpired = MutableStateFlow(false)
+    val youTubeSessionExpired: StateFlow<Boolean> = _youTubeSessionExpired.asStateFlow()
+
+    fun dismissYouTubeSessionExpired() {
+        _youTubeSessionExpired.value = false
+    }
+
+    private var youTubeSessionChecked = false
+
+    /**
+     * Asks YouTube whether the saved sign-in still works, until it has answered once in this process. Called as the
+     * app comes on screen, not from init: a widget can create this ViewModel long before that, maybe offline.
+     */
+    fun checkYouTubeSession() {
+        if (youTubeSessionChecked) return
+        youTubeSessionChecked = true
+        viewModelScope.launch {
+            // Straight from DataStore: the YouTube client gets the same values later, from its own startup collectors.
+            val signIn =
+                combine(
+                    dataStoreManager.loggedIn,
+                    dataStoreManager.cookie,
+                    dataStoreManager.authUser,
+                    dataStoreManager.pageId,
+                ) { loggedIn, cookie, authUser, pageId ->
+                    Triple(cookie, authUser, pageId).takeIf { loggedIn == TRUE && cookie.isNotBlank() }
+                }
+            val checked = signIn.first()
+            val response =
+                checked?.let { (cookie, authUser, pageId) ->
+                    accountRepository.isYouTubeSessionValid(cookie, authUser, pageId.ifEmpty { null }).first()
+                }
+            // Signed out, no answer, or one about an account no longer in use: ask again the next time on screen.
+            if (response !is Resource.Success || signIn.first() != checked) {
+                youTubeSessionChecked = false
+                return@launch
+            }
+            if (response.data == false) {
+                _youTubeSessionExpired.value = true
+                // The notice is about this sign-in only: gone once the user has signed in again or switched account.
+                // OrNull: an iOS restore closes DataStore, which ends this flow without a change.
+                signIn.firstOrNull { it != checked }
+                _youTubeSessionExpired.value = false
+            }
+        }
+    }
 
     private var _liked: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val liked: SharedFlow<Boolean> = _liked.asSharedFlow()

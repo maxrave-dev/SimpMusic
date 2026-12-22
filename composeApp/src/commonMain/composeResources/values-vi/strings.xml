@@ -172,6 +172,9 @@
     <string name="delete_song_from_playlist">Xoá bài hát này khỏi danh sách phát</string>
     <string name="log_in">Đăng nhập</string>
     <string name="log_in_to_YouTube">Đăng nhập vào YouTube</string>
+    <string name="youtube_session_expired_title">Phiên đăng nhập YouTube đã hết hạn</string>
+    <string name="youtube_session_expired_message">SimpMusic không còn dùng được tài khoản YouTube của bạn. Thư viện, playlist và gợi ý cần bạn đăng nhập lại.</string>
+    <string name="youtube_session_expired_sign_in">Đăng nhập lại</string>
     <string name="log_in_to_get_personally_data">Đăng nhập để cá nhân hoá nguồn dữ liệu</string>
     <string name="login_success">Đăng nhập thành công</string>
     <string name="login_failed">Đăng nhập thất bại</string>

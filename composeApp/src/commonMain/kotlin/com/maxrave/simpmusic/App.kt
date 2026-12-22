@@ -48,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -78,6 +79,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -118,6 +121,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestinat
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.navigation.graph.AppNavigationGraph
@@ -165,6 +169,7 @@ import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.do_not_show_again
 import simpmusic.composeapp.generated.resources.download
 import simpmusic.composeapp.generated.resources.good_night
+import simpmusic.composeapp.generated.resources.later
 import simpmusic.composeapp.generated.resources.notification
 import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.sleep_timer_off
@@ -174,6 +179,9 @@ import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.update_available
 import simpmusic.composeapp.generated.resources.update_message
 import simpmusic.composeapp.generated.resources.yes
+import simpmusic.composeapp.generated.resources.youtube_session_expired_message
+import simpmusic.composeapp.generated.resources.youtube_session_expired_sign_in
+import simpmusic.composeapp.generated.resources.youtube_session_expired_title
 import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
@@ -197,6 +205,9 @@ fun App(
     val updateData by viewModel.updateResponse.collectAsStateWithLifecycle()
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
+    val youTubeSessionExpired by viewModel.youTubeSessionExpired.collectAsStateWithLifecycle()
+    // Every time the app comes on screen; the ViewModel stops asking once it has an answer.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.checkYouTubeSession() }
 
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
@@ -255,9 +266,11 @@ fun App(
 
     // Every dialog this file raises on its own. Home's launch banner waits until none is up; see
     // LocalAppDialogOpen. (The banner waits for a running update check by itself.)
-    val appDialogOpen =
+    val otherAppDialogOpen =
         shouldShowUpdateDialog || showNotificationPermissionDialog ||
             showDesktopNotificationPermissionDialog || sleepTimerState.isDone
+    val showYouTubeSessionExpiredDialog = youTubeSessionExpired && !otherAppDialogOpen
+    val appDialogOpen = otherAppDialogOpen || showYouTubeSessionExpiredDialog
     val tipCoordinator = koinInject<FeatureTipCoordinator>()
     LaunchedEffect(appDialogOpen) { tipCoordinator.setHold("app_dialog", appDialogOpen) }
 
@@ -973,6 +986,44 @@ fun App(
                             isShowNowPlaylistScreen = false
                         }
                     }
+                }
+
+                if (showYouTubeSessionExpiredDialog) {
+                    AlertDialog(
+                        onDismissRequest = viewModel::dismissYouTubeSessionExpired,
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    viewModel.dismissYouTubeSessionExpired()
+                                    // On a phone the player is a full-screen sheet and would hide the login page.
+                                    isShowNowPlaylistScreen = false
+                                    navController.navigate(LoginDestination) { launchSingleTop = true }
+                                },
+                            ) {
+                                Text(
+                                    stringResource(Res.string.youtube_session_expired_sign_in),
+                                    color = LocalContentColor.current,
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = viewModel::dismissYouTubeSessionExpired) {
+                                Text(
+                                    stringResource(Res.string.later),
+                                    color = LocalContentColor.current,
+                                )
+                            }
+                        },
+                        title = {
+                            Text(
+                                stringResource(Res.string.youtube_session_expired_title),
+                                style = typo().titleSmall,
+                            )
+                        },
+                        text = {
+                            Text(stringResource(Res.string.youtube_session_expired_message))
+                        },
+                    )
                 }
 
                 if (sleepTimerState.isDone) {
