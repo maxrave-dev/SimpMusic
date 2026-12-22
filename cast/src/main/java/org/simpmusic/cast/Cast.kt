@@ -23,6 +23,7 @@ import android.content.Context
 import androidx.media3.cast.CastPlayer
 import androidx.media3.common.Player
 import androidx.mediarouter.media.MediaRouteSelector
+import com.google.android.gms.cast.MediaStatus
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -102,6 +103,18 @@ internal fun castRouteSelector(): MediaRouteSelector? =
 fun isGoogleCastSessionActive(): Boolean =
     try {
         castContext?.sessionManager?.currentCastSession?.isConnected == true
+    } catch (e: Exception) {
+        false
+    }
+
+/** True when the receiver went idle because its last item played to the end, not because it was stopped, replaced or failed. */
+fun isCastPlaybackFinished(): Boolean =
+    try {
+        castContext?.sessionManager?.currentCastSession?.remoteMediaClient?.let { client ->
+            client.playerState == MediaStatus.PLAYER_STATE_IDLE &&
+                client.idleReason == MediaStatus.IDLE_REASON_FINISHED &&
+                !client.isLoadingNextItem
+        } ?: false
     } catch (e: Exception) {
         false
     }

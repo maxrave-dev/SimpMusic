@@ -43,6 +43,8 @@ fun wrapWithCastPlayer(
 
 fun isGoogleCastSessionActive(): Boolean = false
 
+fun isCastPlaybackFinished(): Boolean = false
+
 fun currentCastDeviceName(): String? = null
 
 @Composable
