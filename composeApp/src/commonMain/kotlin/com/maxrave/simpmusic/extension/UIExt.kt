@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.extension
 
 import androidx.compose.animation.animateColorAsState
@@ -92,7 +111,6 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -924,29 +942,3 @@ fun getStringBlocking(res: StringResource): String =
     runBlocking {
         getString(res)
     }
-
-/** Converts HSV (hue 0-360, saturation 0-1, value 0-1) to Compose Color. */
-fun hsvToColor(
-    hue: Float,
-    saturation: Float,
-    value: Float,
-): Color {
-    val c = value * saturation
-    val x = c * (1 - abs((hue / 60f) % 2f - 1f))
-    val m = value - c
-    val (r, g, b) =
-        when {
-            hue < 60f -> Triple(c, x, 0f)
-            hue < 120f -> Triple(x, c, 0f)
-            hue < 180f -> Triple(0f, c, x)
-            hue < 240f -> Triple(0f, x, c)
-            hue < 300f -> Triple(x, 0f, c)
-            else -> Triple(c, 0f, x)
-        }
-    return Color(
-        red = (r + m).coerceIn(0f, 1f),
-        green = (g + m).coerceIn(0f, 1f),
-        blue = (b + m).coerceIn(0f, 1f),
-        alpha = 1f,
-    )
-}

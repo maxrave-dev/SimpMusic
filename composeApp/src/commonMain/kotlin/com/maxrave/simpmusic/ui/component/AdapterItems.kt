@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -71,7 +91,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -122,6 +141,7 @@ import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
@@ -374,6 +394,16 @@ fun HomeContentCard(
                             // on playlist cards it holds the view count.
                             author = temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
                             thumbnails = temp.thumbnails.lastOrNull()?.url ?: "",
+                        ),
+                    shareCard =
+                        ShareCardItem(
+                            title = temp.title,
+                            subtitle =
+                                listOfNotNull(
+                                    stringResource(Res.string.playlist),
+                                    temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
+                                ).joinToString(" · "),
+                            artworkUrl = temp.thumbnails.lastOrNull()?.url,
                         ),
                 )
             }
@@ -1209,7 +1239,7 @@ fun HomeItemVideo(
 internal fun LiveBadge(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(Res.string.live_badge),
-        style = typo().bodySmall.copy(fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold),
+        style = typo().bodySmall.copy(fontSize = scaledSp(9), lineHeight = scaledSp(11), fontWeight = FontWeight.Bold),
         color = Color.White,
         maxLines = 1,
         modifier =

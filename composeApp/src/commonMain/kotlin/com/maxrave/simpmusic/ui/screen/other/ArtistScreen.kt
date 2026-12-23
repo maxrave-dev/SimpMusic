@@ -1,5 +1,43 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
+import simpmusic.composeapp.generated.resources.artist
+import simpmusic.composeapp.generated.resources.share_as_image
+import simpmusic.composeapp.generated.resources.share_link
+import simpmusic.composeapp.generated.resources.artist_you_top_song_plays
+import simpmusic.composeapp.generated.resources.artist_you_top_song
+import simpmusic.composeapp.generated.resources.artist_you_first
+import simpmusic.composeapp.generated.resources.artist_you_time
+import simpmusic.composeapp.generated.resources.artist_you_plays
+import simpmusic.composeapp.generated.resources.you_and_artist
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import com.maxrave.simpmusic.viewModel.ArtistYou
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatListeningTime
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatChartDay
+import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
+import com.maxrave.domain.data.entities.SongEntity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -197,6 +235,22 @@ fun ArtistScreen(
     var showHeaderVideo by rememberSaveable(channelId) { mutableStateOf(true) }
     val shareTitle = stringResource(Res.string.share)
     val artistLogo by viewModel.artistLogo.collectAsStateWithLifecycle()
+    var shareMenu by remember { mutableStateOf(false) }
+    var shareArtistImage by remember { mutableStateOf(false) }
+    if (shareArtistImage) {
+        (artistScreenState as? ArtistScreenState.Success)?.let { success ->
+            ShareItemSheet(
+                item =
+                    ShareCardItem(
+                        title = success.data.title.orEmpty(),
+                        subtitle = stringResource(Res.string.artist),
+                        artworkUrl = success.data.imageUrl?.toSquareThumbnailUrl(),
+                        circle = true,
+                    ),
+                onDismiss = { shareArtistImage = false },
+            )
+        }
+    }
 
     val playingTrack by remember {
         sharedViewModel.nowPlayingState.map { it?.track?.videoId }
@@ -605,10 +659,27 @@ fun ArtistScreen(
                                                 )
                                             }
                                         }
-                                        IconButton(
-                                            onClick = { shareUrl(shareTitle, "https://music.youtube.com/channel/$channelId") },
-                                        ) {
-                                            Icon(SimpIcons.IosShare, contentDescription = shareTitle, tint = Color.White)
+                                        // Two ways to share: the link, as before, or the artist as an image.
+                                        Box {
+                                            IconButton(onClick = { shareMenu = true }) {
+                                                Icon(SimpIcons.IosShare, contentDescription = shareTitle, tint = Color.White)
+                                            }
+                                            DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(Res.string.share_link), style = typo().labelSmall) },
+                                                    onClick = {
+                                                        shareMenu = false
+                                                        shareUrl(shareTitle, "https://music.youtube.com/channel/$channelId")
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(Res.string.share_as_image), style = typo().labelSmall) },
+                                                    onClick = {
+                                                        shareMenu = false
+                                                        shareArtistImage = true
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -870,18 +941,35 @@ private fun ArtistSections(
         // the artist's picture wearing the liked heart beside the count. Shown only once at least
         // one song is liked; opens the full list with the route's channelId, the id it was counted by.
         androidx.compose.animation.AnimatedVisibility(likedSongCount > 0) {
-            LikedSongsSection(
-                imageUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
-                count = likedSongCount,
-                artistName = state.data.title.orEmpty(),
-                onClick = {
-                    navController.navigate(
-                        LibraryDynamicPlaylistDestination(
-                            type = LibraryDynamicPlaylistType.ArtistLiked(channelId).toStringParams(),
-                        ),
+            FeatureTip("artist_liked") {
+                LikedSongsSection(
+                    imageUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
+                    count = likedSongCount,
+                    artistName = state.data.title.orEmpty(),
+                    onClick = {
+                        navController.navigate(
+                            LibraryDynamicPlaylistDestination(
+                                type = LibraryDynamicPlaylistType.ArtistLiked(channelId).toStringParams(),
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+
+        // "You and <artist>": this listener's own plays of the artist, on every device. Shown only
+        // while local tracking is on and the artist was played at least once.
+        val artistYou by viewModel.artistListening.collectAsStateWithLifecycle()
+        androidx.compose.animation.AnimatedVisibility(artistYou != null) {
+            artistYou?.let { you ->
+                FeatureTip("artist_you_and") {
+                    YouAndArtistSection(
+                        artistName = state.data.title.orEmpty(),
+                        you = you,
+                        onPlayTopSong = { song -> viewModel.playTopSong(song, song.title) },
                     )
-                },
-            )
+                }
+            }
         }
 
         // Popular Songs
@@ -1341,6 +1429,85 @@ private fun ArtistSections(
             )
         }
         EndOfPage()
+    }
+}
+
+/**
+ * "You and <artist>", after Prism's panel: plays, listening time, the day of the first play, and the
+ * most played song, which plays when tapped. Colours follow the sections around it, which draw white
+ * on the artwork-tinted page.
+ */
+@Composable
+private fun YouAndArtistSection(
+    artistName: String,
+    you: ArtistYou,
+    onPlayTopSong: (SongEntity) -> Unit,
+) {
+    val label = Color(0xC4FFFFFF)
+    Column {
+        Text(
+            text = stringResource(Res.string.you_and_artist, artistName),
+            style = typo().labelMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            ArtistYouFact(stringResource(Res.string.artist_you_plays), "${you.plays}", label, Modifier.weight(1f))
+            ArtistYouFact(stringResource(Res.string.artist_you_time), formatListeningTime(you.seconds), label, Modifier.weight(1f))
+        }
+        you.firstPlayed?.let { day ->
+            ArtistYouFact(
+                stringResource(Res.string.artist_you_first),
+                formatChartDay(day),
+                label,
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            )
+        }
+        you.topSong?.let { song ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clickable { onPlayTopSong(song) }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                AsyncImage(
+                    model = song.thumbnails,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).clip(ArtworkShape),
+                )
+                ArtistYouFact(
+                    stringResource(Res.string.artist_you_top_song),
+                    pluralStringResource(Res.plurals.artist_you_top_song_plays, you.topSongPlays, song.title, you.topSongPlays),
+                    label,
+                    Modifier.padding(start = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistYouFact(
+    title: String,
+    value: String,
+    labelColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(text = title.uppercase(), style = typo().bodySmall, color = labelColor, maxLines = 1)
+        Text(
+            text = value,
+            style = typo().titleSmall,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

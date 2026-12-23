@@ -1,0 +1,43 @@
+# SimpMusic 2.9.0
+
+## Mới
+- **Nguồn lời theo thứ tự của bạn**: Cài đặt → Lời bài hát → Lyrics sources liệt kê mọi nguồn lời theo thứ tự bạn chọn, và lời được lấy từ nguồn đầu tiên có bài đó. Khi bật Prefer word by word, bản lời chạy theo từng chữ ở nguồn phía dưới sẽ thay cho bản chỉ chạy theo dòng. ([#2957](https://github.com/maxrave-dev/SimpMusic/issues/2957), [#2691](https://github.com/maxrave-dev/SimpMusic/issues/2691))
+- **Tìm lời khác**: mục Find other lyrics trong menu bài hát hỏi mọi nguồn lời đang bật, và bản bạn chọn được giữ cho bài đó cho tới khi bạn quay về lời tự động. ([#3088](https://github.com/maxrave-dev/SimpMusic/issues/3088))
+- **Thêm nguồn lời**: KuGou và NetEase, cả hai có lời chạy theo từng chữ, cùng lrc.red. ([#3087](https://github.com/maxrave-dev/SimpMusic/issues/3087))
+- **Chặn bài và nghệ sĩ**: mục Block song or artist trong menu bài hát giữ bài hoặc nghệ sĩ đó khỏi radio, Endless queue và trang chủ. Playlist và album không bị ảnh hưởng. ([#2915](https://github.com/maxrave-dev/SimpMusic/issues/2915))
+- **Bỏ qua bài đã dislike**: bài bạn đã dislike trên YouTube được bỏ qua khi hàng đợi tới lượt, còn bài bạn tự chọn vẫn phát. Nút Dislike trong menu bài hát giờ cũng gỡ được lượt dislike. ([#3093](https://github.com/maxrave-dev/SimpMusic/issues/3093))
+- **Tắt tiếng thì tạm dừng**: tắt tiếng thiết bị là nhạc tạm dừng, bật tiếng lại là phát tiếp, trên Android, Desktop và iOS. ([#3094](https://github.com/maxrave-dev/SimpMusic/issues/3094))
+- **Nghe tiếp bài dài**: podcast và bài từ 10 phút trở lên phát tiếp từ chỗ bạn dừng, nhờ Resume podcasts and long tracks (bật sẵn). ([#3016](https://github.com/maxrave-dev/SimpMusic/issues/3016))
+- **Hẹn giờ ngủ theo số bài**: hẹn giờ ngủ có thể dừng sau một số bài hoặc ở cuối hàng đợi (cuối album nếu đang nghe album). ([#3095](https://github.com/maxrave-dev/SimpMusic/issues/3095))
+- **Lịch sử nhận diện bài hát**: bảng nhận diện bài hát giữ 200 bài tìm được gần nhất, sau nút lịch sử. Trên Android và iOS. ([#3096](https://github.com/maxrave-dev/SimpMusic/issues/3096))
+- **Preset EQ cho từng thiết bị phát**: lưu đường cong EQ thành preset, và mỗi đầu ra (tai nghe, loa, thiết bị Bluetooth) giữ đường cong riêng, tự áp lại mỗi khi phát qua đầu ra đó. ([#2885](https://github.com/maxrave-dev/SimpMusic/issues/2885))
+- **Thêm hiệu ứng âm thanh**: Cài đặt → Phát lại có thêm chorus và flanger, distortion, crossfeed cho tai nghe, chế độ ban đêm, mono và cân bằng trái/phải. ([#3100](https://github.com/maxrave-dev/SimpMusic/issues/3100))
+- **DNS bảo mật**: Cài đặt → Nội dung → Secure DNS phân giải tên miền qua HTTPS bằng Cloudflare, Google, AdGuard, Quad9 hoặc máy chủ riêng của bạn, không quay về DNS thường. ([#3101](https://github.com/maxrave-dev/SimpMusic/issues/3101))
+- **Chất lượng phát**: Cài đặt → Nội dung → Media quality chỉnh chất lượng âm thanh và video riêng cho Wi-Fi, dữ liệu di động và tải xuống, và có thể tải ảnh bìa nhỏ hơn khi dùng dữ liệu di động. ([#3035](https://github.com/maxrave-dev/SimpMusic/issues/3035), [#2757](https://github.com/maxrave-dev/SimpMusic/issues/2757))
+- **Chỉ nghe nhạc đã tải**: một công tắc giữ app không dùng internet, chỉ phát những bài đã tải. ([#3102](https://github.com/maxrave-dev/SimpMusic/issues/3102))
+- **Playlist đã tải tự thêm bài mới**: bài mới được thêm vào một playlist đã tải sẽ tự tải về, kiểm tra tối đa mỗi 6 tiếng (trên điện thoại thì chỉ khi dùng Wi-Fi). Bài chỉ được thêm, không bao giờ bị xoá. ([#3103](https://github.com/maxrave-dev/SimpMusic/issues/3103))
+- **Tạm dừng tất cả, Tiếp tục và Thử lại**: một thẻ ở đầu Thư viện → Download tạm dừng mọi lượt tải, cho tải tiếp và thử lại những bài bị lỗi. ([#3104](https://github.com/maxrave-dev/SimpMusic/issues/3104))
+- **Thể loại nghe nhiều và phiên nghe**: Thống kê hiện những thể loại bạn nghe nhiều nhất và gom các lượt nghe thành từng phiên nghe. Bảng thông tin của bài hát liệt kê thể loại của bài, bấm vào thể loại nào thì mở radio của thể loại đó. ([#3106](https://github.com/maxrave-dev/SimpMusic/issues/3106), [#3107](https://github.com/maxrave-dev/SimpMusic/issues/3107))
+- **Khoảng ngày tuỳ chọn**: menu khoảng thời gian trong Thống kê cho bạn chọn một khoảng ngày trên lịch. ([#3108](https://github.com/maxrave-dev/SimpMusic/issues/3108))
+- **Bạn và <nghệ sĩ>**: trang nghệ sĩ hiện số lượt nghe, thời gian nghe, lần nghe đầu tiên và bài bạn nghe nhiều nhất của nghệ sĩ đó. ([#3109](https://github.com/maxrave-dev/SimpMusic/issues/3109))
+- **Chia sẻ dạng ảnh**: bài hát, album, playlist, playlist trên máy và nghệ sĩ có thể chia sẻ dưới dạng một tấm ảnh, bên cạnh chia sẻ link. ([#3110](https://github.com/maxrave-dev/SimpMusic/issues/3110))
+- **Cỡ chữ**: Cài đặt → Giao diện → Text size chỉnh cỡ chữ trong toàn app: nhỏ, mặc định hoặc lớn. ([#3090](https://github.com/maxrave-dev/SimpMusic/issues/3090))
+- **Trợ giúp và góp ý**: mục Help & feedback trong menu ảnh đại diện ở trang chủ (dưới Notifications) và nhóm đầu tiên của Cài đặt dẫn tới Discord, GitHub issues và r/simpmusic_app của SimpMusic. ([#3122](https://github.com/maxrave-dev/SimpMusic/issues/3122))
+- **Phiên âm Latin thêm tám ngôn ngữ**: tiếng Bengal, Gujarat, Tamil, Telugu, Kannada, Malayalam, Hy Lạp và Gruzia. ([#3089](https://github.com/maxrave-dev/SimpMusic/issues/3089))
+- **Transcript YouTube cho video**: một công tắc luôn hiện transcript YouTube trước tiên khi đang phát video, và một công tắc cho phép dùng phụ đề YouTube tự tạo. ([#3091](https://github.com/maxrave-dev/SimpMusic/issues/3091))
+
+## Cải thiện
+- **Proxy**: proxy giờ áp dụng cho mọi kết nối của app, kể cả phát nhạc, tải xuống và hình ảnh, và đổi proxy không cần mở lại app. ([#2292](https://github.com/maxrave-dev/SimpMusic/issues/2292))
+- **Đang phát**: trình phát không còn vẽ lại liên tục từng khung hình khi đang mở, nên điện thoại không còn nóng. ([#2077](https://github.com/maxrave-dev/SimpMusic/issues/2077))
+- **Hiệu ứng crossfade**: khi chuyển bài có crossfade, dòng chữ hiện cả hai ảnh bìa với một vệt sáng chạy qua chữ, và thanh tua chạy lùi từ bài đang kết thúc về bài sắp phát. ([#3097](https://github.com/maxrave-dev/SimpMusic/issues/3097))
+- **Dòng lời sắp hát**: ở kiểu lời Apple Music, những dòng chưa hát vẫn dễ đọc trên ảnh bìa sáng màu. ([#3092](https://github.com/maxrave-dev/SimpMusic/issues/3092))
+- **Sao lưu trên iOS**: bản sao lưu tạo trên iOS được nén như trên Android, nên nhẹ hơn nhiều. ([#3099](https://github.com/maxrave-dev/SimpMusic/issues/3099))
+- **Phân tích âm thanh**: khi bật Help build lyrics database, mỗi bài bạn đã nghe còn gửi kèm độ lớn âm, độ dài, BPM, tông nhạc và thể loại lên SimpMusic Lyrics. ([#3113](https://github.com/maxrave-dev/SimpMusic/issues/3113))
+
+## Sửa lỗi
+- App văng ngay khi mở sau khi đặt proxy SOCKS bằng tên máy chủ. ([#3036](https://github.com/maxrave-dev/SimpMusic/issues/3036))
+- Hẹn giờ ngủ kết thúc bài sớm khi bài đang tạm dừng. ([#2819](https://github.com/maxrave-dev/SimpMusic/issues/2819))
+- Endless queue dừng lại ở cuối Yêu thích, Download và các danh sách khác do app tự tạo. ([#3111](https://github.com/maxrave-dev/SimpMusic/issues/3111))
+- iOS: bài hát không phát được, báo "Sign in to confirm you're not a bot". ([#3112](https://github.com/maxrave-dev/SimpMusic/issues/3112))
+- iOS: video dừng khi khoá màn hình, và phụ đề hiện cả mốc thời gian của từng chữ. ([#3105](https://github.com/maxrave-dev/SimpMusic/issues/3105))
+- Desktop: thu hẹp cửa sổ khi đang bật liquid glass làm app tắt. ([#3098](https://github.com/maxrave-dev/SimpMusic/issues/3098))

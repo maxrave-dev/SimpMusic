@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:Suppress("ktlint:standard:no-wildcard-imports")
 
 package com.maxrave.simpmusic.viewModel
@@ -40,6 +59,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
@@ -60,6 +80,7 @@ import simpmusic.composeapp.generated.resources.shuffle_not_available
 import simpmusic.composeapp.generated.resources.synced
 import simpmusic.composeapp.generated.resources.syncing
 import simpmusic.composeapp.generated.resources.view_count
+import com.maxrave.ktorext.network.AppNetwork
 
 class PlaylistViewModel(
     private val songRepository: SongRepository,
@@ -110,10 +131,15 @@ class PlaylistViewModel(
                                         launch {
                                             val listSongs = songRepository.getSongsByListVideoId(tracks.toListVideoId()).firstOrNull() ?: emptyList()
                                             if (state == STATE_DOWNLOADED && listSongs.isNotEmpty()) {
-                                                listSongs.filter { it.downloadState != STATE_DOWNLOADED }.let { notDownloaded ->
+                                                // A song waiting for Resume or Retry is the user's to restart, not this screen's.
+                                                val waiting = songRepository.getPendingDownloads().first().mapTo(HashSet()) { it.videoId }
+                                                listSongs.filter { it.downloadState != STATE_DOWNLOADED && it.videoId !in waiting }.let { notDownloaded ->
                                                     if (notDownloaded.isNotEmpty()) {
-                                                        downloadTracks(notDownloaded.map { it.videoId })
-                                                        updatePlaylistDownloadState(id, STATE_DOWNLOADING)
+                                                        // Downloaded music only holds every automatic download: the missing songs wait.
+                                                        if (!AppNetwork.current.offlineOnly) {
+                                                            downloadTracks(notDownloaded.map { it.videoId })
+                                                            updatePlaylistDownloadState(id, STATE_DOWNLOADING)
+                                                        }
                                                     } else {
                                                         updatePlaylistDownloadState(id, STATE_DOWNLOADED)
                                                     }

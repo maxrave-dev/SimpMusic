@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,7 +118,8 @@ fun CreateActions(
     val tint = MaterialTheme.colorScheme.onBackground
 
     val createButton: @Composable () -> Unit = {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        // The tip points at this button alone, not the pill it shares with Settings.
+        FeatureTip("home_create") { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             if (LocalLiquidGlassEnabled.current) {
                 IconButton(onClick = { showCreate = true }) {
                     Icon(SimpIcons.Add, contentDescription = stringResource(Res.string.create), tint = tint)
@@ -119,7 +140,7 @@ fun CreateActions(
             }
             // Listen Together moved into the sheet, so its live-room dot moved onto this button.
             if (room.inRoom) LiveRoomDot()
-        }
+        } }
     }
     val settingsButton: @Composable () -> Unit = {
         if (onSettings != null) {
@@ -232,7 +253,7 @@ private fun CreateSheet(
 }
 
 @Composable
-private fun CreateRow(
+internal fun CreateRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -265,7 +286,7 @@ private fun CreateRow(
 }
 
 @Composable
-private fun SheetHandle() {
+internal fun SheetHandle() {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(modifier = Modifier.height(5.dp))

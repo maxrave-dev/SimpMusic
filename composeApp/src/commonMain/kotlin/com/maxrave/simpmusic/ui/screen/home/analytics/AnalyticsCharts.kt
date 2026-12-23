@@ -1,9 +1,29 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.home.analytics
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,7 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
 import com.maxrave.domain.data.model.analytics.ListeningFingerprint
@@ -32,6 +56,11 @@ import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.analytics_genre_looking_up
+import simpmusic.composeapp.generated.resources.analytics_genre_coverage
+import org.jetbrains.compose.resources.pluralStringResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.maxrave.domain.data.model.analytics.GenreStats
 import simpmusic.composeapp.generated.resources.albums
 import simpmusic.composeapp.generated.resources.analytics_axis_concentration
 import simpmusic.composeapp.generated.resources.analytics_axis_consistency
@@ -383,6 +412,88 @@ fun DecadeChart(
         )
     }
 }
+
+/**
+ * The period's genres, drawn as [DecadeChart] draws decades, plus two notes: the share of plays a
+ * genre could be given (a play counts for every genre of its song, so the bars do not add up to the
+ * plays), and the songs still being looked up while the screen is open.
+ *
+ * Unlike a decade, a genre's name is the information, so the name column is as wide as the longest
+ * name on show (at most half the row) and the bars take what is left; only a name longer than half
+ * the row is cut.
+ */
+@Composable
+fun GenreChart(
+    stats: GenreStats,
+    lookingUp: Int,
+    modifier: Modifier = Modifier,
+) {
+    val max = (stats.rows.maxOfOrNull { it.plays } ?: 0).coerceAtLeast(1)
+    val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
+    val labelStyle = typo().bodySmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widestLabel =
+        remember(stats.rows, labelStyle, density) {
+            val px = stats.rows.maxOfOrNull { measurer.measure(it.label, labelStyle, maxLines = 1, softWrap = false).size.width } ?: 0
+            with(density) { px.toDp() } + LabelGap
+        }
+    BoxWithConstraints(modifier) {
+        val labelWidth = widestLabel.coerceAtMost(maxWidth / 2)
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            stats.rows.forEach { row ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = row.label,
+                        style = labelStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(labelWidth).padding(end = LabelGap),
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(16.dp)
+                            .clip(CircleShape)
+                            .background(trackColor),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((row.plays.toFloat() / max).coerceIn(0.02f, 1f))
+                                .height(16.dp)
+                                .clip(CircleShape)
+                                .background(if (row.plays == max) seed else seed.copy(alpha = 0.45f)),
+                        )
+                    }
+                    Text(
+                        "${row.plays}",
+                        style = typo().bodySmall,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 10.dp).width(40.dp),
+                    )
+                }
+            }
+            if (stats.rows.isNotEmpty()) {
+                Text(
+                    stringResource(Res.string.analytics_genre_coverage, "${stats.coveragePercent}%"),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            if (lookingUp > 0) {
+                Text(
+                    pluralStringResource(Res.plurals.analytics_genre_looking_up, lookingUp, lookingUp),
+                    style = typo().bodySmall,
+                    color = seed,
+                )
+            }
+        }
+    }
+}
+
+/** Space between a genre's name and its bar. */
+private val LabelGap = 8.dp
 
 /**
  * A change against the same span one period earlier, or null when there is nothing to compare to.

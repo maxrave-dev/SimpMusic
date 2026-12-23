@@ -1,9 +1,29 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -14,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.Font
 import simpmusic.composeapp.generated.resources.Res
@@ -36,6 +58,58 @@ fun poppinsFontFamily(): FontFamily =
  * readable at light theme. Everything else leaves it false and gets theme-aware colors.
  */
 val LocalForceDarkText = staticCompositionLocalOf { false }
+
+/** Settings › Interface › Text size, stored as the entry's name under [TEXT_SIZE_KEY]. */
+enum class TextSize(
+    val scale: Float,
+) {
+    SMALL(0.9f),
+    DEFAULT(1f),
+    LARGE(1.1f),
+}
+
+const val TEXT_SIZE_KEY = "text_size"
+
+fun String?.toTextSize(): TextSize = TextSize.entries.firstOrNull { it.name == this } ?: TextSize.DEFAULT
+
+/**
+ * How much larger or smaller than the default the app's text is, on top of the device's own font size.
+ * Provided by [AppTheme], and by the Desktop mini player window, which sits outside it. [typo] applies it;
+ * a size written without [typo] takes it through [scaledSp].
+ */
+val LocalTextScale = staticCompositionLocalOf { 1f }
+
+/** A text size of its own, not one of [typo]'s, that still follows the Text size setting. */
+@Composable
+@ReadOnlyComposable
+fun scaledSp(size: Number): TextUnit = (size.toFloat() * LocalTextScale.current).sp
+
+/** Every role, the few [typo] leaves at Material's own sizes (buttons' labelLarge among them) included. */
+private fun Typography.scaled(scale: Float): Typography =
+    if (scale == 1f) {
+        this
+    } else {
+        Typography(
+            displayLarge = displayLarge.scaled(scale),
+            displayMedium = displayMedium.scaled(scale),
+            displaySmall = displaySmall.scaled(scale),
+            headlineLarge = headlineLarge.scaled(scale),
+            headlineMedium = headlineMedium.scaled(scale),
+            headlineSmall = headlineSmall.scaled(scale),
+            titleLarge = titleLarge.scaled(scale),
+            titleMedium = titleMedium.scaled(scale),
+            titleSmall = titleSmall.scaled(scale),
+            bodyLarge = bodyLarge.scaled(scale),
+            bodyMedium = bodyMedium.scaled(scale),
+            bodySmall = bodySmall.scaled(scale),
+            labelLarge = labelLarge.scaled(scale),
+            labelMedium = labelMedium.scaled(scale),
+            labelSmall = labelSmall.scaled(scale),
+        )
+    }
+
+private fun TextStyle.scaled(scale: Float): TextStyle =
+    copy(fontSize = fontSize * scale, lineHeight = if (lineHeight.isSpecified) lineHeight * scale else lineHeight)
 
 @Composable
 fun typo(
@@ -165,5 +239,5 @@ fun typo(
                 ),
             // ...
         )
-    return typo
+    return typo.scaled(LocalTextScale.current)
 }

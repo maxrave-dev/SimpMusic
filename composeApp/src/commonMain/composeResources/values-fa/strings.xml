@@ -286,7 +286,6 @@
     <string name="update_playlist">به‌روزرسانی فهرست پخش از یوتیوب موزیک</string>
     <string name="backup_create_success">ایجاد پشتیبان با موفقیت انجام شد</string>
     <string name="backup_create_failed">ایجاد پشتیبان ناموفق بود</string>
-    <string name="main_lyrics_provider">تأمین‌کننده اصلی متن ترانه</string>
     <string name="use_ai_translation">استفاده از ترجمه متن ترانه با هوش مصنوعی</string>
     <string name="use_ai_translation_description">فعال کردن ترجمه متن ترانه با استفاده از هوش مصنوعی</string>
     <string name="translation_language">زبان ترجمه</string>

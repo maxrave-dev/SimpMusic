@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.service.rss
 
 import android.content.Context
@@ -9,15 +28,20 @@ import com.maxrave.domain.data.entities.NotificationEntity
 import com.maxrave.domain.extension.epochMillisToLocalDateTime
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.repository.CommonRepository
+import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import com.maxrave.simpmusic.service.test.notification.NotificationHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.xmlpull.v1.XmlPullParser
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -84,20 +108,18 @@ class RssFeedNotifyWork(
             }
         }
 
-    private fun fetchFeed(urlStr: String): String {
-        val connection =
-            (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 15_000
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "SimpMusic")
+    // Through the app's engine, so the proxy, Secure DNS and "Downloaded music only" apply here too.
+    // A non-2xx answer throws, as HttpURLConnection's input stream did, and doWork retries.
+    private suspend fun fetchFeed(urlStr: String): String =
+        HttpClient(getEngine()) {
+            expectSuccess = true
+            install(HttpTimeout) {
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 15_000
             }
-        return try {
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
+        }.use { client ->
+            client.get(urlStr) { header(HttpHeaders.UserAgent, "SimpMusic") }.bodyAsText()
         }
-    }
 
     private fun parseRss(xml: String): List<RssItem> {
         val parser = Xml.newPullParser()

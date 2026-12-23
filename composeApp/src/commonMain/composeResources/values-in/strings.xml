@@ -276,7 +276,6 @@
     <string name="update_playlist">Perbarui daftar putar dari YouTube Music</string>
     <string name="backup_create_success">Cadangan berhasil dibuat</string>
     <string name="backup_create_failed">Cadangan gagal dibuat</string>
-    <string name="main_lyrics_provider">Penyedia Lirik Utama</string>
     <string name="use_ai_translation">Gunakan Terjemahan Lirik AI</string>
     <string name="use_ai_translation_description">Aktifkan terjemahan lirik menggunakan AI</string>
     <string name="translation_language">Bahasa Terjemahan</string>

@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,12 +149,14 @@ fun LibraryTilingBox(
             container = container,
         ) { open(LibraryDynamicPlaylistType.Favorite) }
         if (showReplayMix) {
-            WideCard(
-                title = Res.string.replay_mix,
-                subtitle = replayMix?.let { stringResource(Res.string.replay_mix_subtitle) },
-                preview = replayMix,
-                container = container,
-            ) { open(LibraryDynamicPlaylistType.ReplayMix) }
+            FeatureTip("library_replay_mix") {
+                WideCard(
+                    title = Res.string.replay_mix,
+                    subtitle = replayMix?.let { stringResource(Res.string.replay_mix_subtitle) },
+                    preview = replayMix,
+                    container = container,
+                ) { open(LibraryDynamicPlaylistType.ReplayMix) }
+            }
         }
         if (getPlatform() == Platform.Android) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,14 +165,16 @@ fun LibraryTilingBox(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 downloadedCard(Modifier.weight(1f))
-                CollectionCard(
-                    title = Res.string.cached,
-                    preview = cached,
-                    countText = cached?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
-                    round = false,
-                    container = container,
-                    modifier = Modifier.weight(1f),
-                ) { open(LibraryDynamicPlaylistType.Cached) }
+                FeatureTip("library_cached", Modifier.weight(1f)) {
+                    CollectionCard(
+                        title = Res.string.cached,
+                        preview = cached,
+                        countText = cached?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
+                        round = false,
+                        container = container,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { open(LibraryDynamicPlaylistType.Cached) }
+                }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
@@ -119,6 +138,7 @@ import simpmusic.composeapp.generated.resources.wrapped_recap_subtitle
 import simpmusic.composeapp.generated.resources.your_top_albums
 import simpmusic.composeapp.generated.resources.your_top_artists
 import simpmusic.composeapp.generated.resources.your_top_tracks
+import com.maxrave.simpmusic.ui.component.DownloadStatusCard
 
 @Composable
 @ExperimentalMaterial3Api
@@ -149,6 +169,7 @@ fun LibraryDynamicPlaylistScreen(
     val mostPlayed by viewModel.listMostPlayedSong.collectAsStateWithLifecycle()
     var tempMostPlayed by remember { mutableStateOf(emptyList<SongEntity>()) }
     val downloaded by viewModel.listDownloadedSong.collectAsStateWithLifecycle()
+    val downloadStatus by viewModel.downloadStatus.collectAsStateWithLifecycle()
     var tempDownloaded by remember { mutableStateOf(emptyList<SongEntity>()) }
     val cached by viewModel.listCachedSong.collectAsStateWithLifecycle()
     var tempCached by remember { mutableStateOf(emptyList<SongEntity>()) }
@@ -189,7 +210,11 @@ fun LibraryDynamicPlaylistScreen(
         // A top list opened from an older period. This screen gets its own analytics view model,
         // which starts on the latest period, so without this every older period opened as the
         // newest one.
-        parsed.topListRange()?.let { (start, end) -> analyticsViewModel.showRange(start, end) }
+        // A list opened from a custom range carries no range name (dayRange is null) and counts to the
+        // last millisecond of its day, as Analytics does for that range.
+        parsed.topListRange()?.let { (start, end) ->
+            analyticsViewModel.showRange(start, end, wholeLastSecond = parsed.topListDayRange() == null)
+        }
     }
 
     // Keyed on the downloaded list as well: a download removed while searching has to leave the
@@ -394,7 +419,9 @@ fun LibraryDynamicPlaylistScreen(
                 else -> {}
             }
         } else {
-            items(
+            // Read before the status card below: this `when` relies on the `if` chain around it having
+            // ruled out the other types, which a statement in between can hide from the compiler.
+            val songs =
                 when (type) {
                     LibraryDynamicPlaylistType.Downloaded -> {
                         if (query.isNotEmpty() && showSearchBar) {
@@ -455,7 +482,21 @@ fun LibraryDynamicPlaylistScreen(
                             artistLiked
                         }
                     }
-                },
+                }
+            if (type == LibraryDynamicPlaylistType.Downloaded) {
+                item(key = "download_status") {
+                    DownloadStatusCard(
+                        active = downloadStatus.active,
+                        paused = downloadStatus.paused,
+                        failed = downloadStatus.failed,
+                        onPauseAll = viewModel::pauseAllDownloads,
+                        onResume = viewModel::resumeAllDownloads,
+                        onRetry = viewModel::retryFailedDownloads,
+                    )
+                }
+            }
+            items(
+                songs,
                 key = { it.hashCode() },
             ) { song ->
                 SongFullWidthItems(

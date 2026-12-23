@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.expect.ui
 
 import android.Manifest
@@ -62,16 +81,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.simpmusic.extension.findActivity
 import com.maxrave.simpmusic.recognition.Recognition
 import com.maxrave.simpmusic.recognition.SongRecognizer
+import com.maxrave.simpmusic.ui.component.RecognitionHistoryList
 import com.maxrave.simpmusic.ui.component.SurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
+import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.CloudOff
 import com.maxrave.simpmusic.ui.icon.GraphicEq
+import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.MicOff
 import com.maxrave.simpmusic.ui.icon.MusicNote
 import com.maxrave.simpmusic.ui.icon.MusicOff
@@ -81,14 +104,18 @@ import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.viewModel.RecognitionHistoryViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.clear
 import simpmusic.composeapp.generated.resources.login_sync_open_settings
 import simpmusic.composeapp.generated.resources.recognize_allow_mic
 import simpmusic.composeapp.generated.resources.recognize_failed
 import simpmusic.composeapp.generated.resources.recognize_failed_hint
 import simpmusic.composeapp.generated.resources.recognize_find
+import simpmusic.composeapp.generated.resources.recognize_history
 import simpmusic.composeapp.generated.resources.recognize_identifying
 import simpmusic.composeapp.generated.resources.recognize_listen_again
 import simpmusic.composeapp.generated.resources.recognize_listening
@@ -122,6 +149,11 @@ actual fun SongRecognitionSheet(
     // Bumped by Try again and Listen again; each value is one pass.
     var attempt by remember { mutableIntStateOf(0) }
     var recognition by remember { mutableStateOf<Recognition>(Recognition.Listening) }
+    // The last attempt that ran to an answer.
+    var answeredAttempt by remember { mutableIntStateOf(-1) }
+    var showHistory by remember { mutableStateOf(false) }
+    val historyViewModel: RecognitionHistoryViewModel = koinViewModel()
+    val history by historyViewModel.history.collectAsStateWithLifecycle()
 
     val micLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -138,11 +170,15 @@ actual fun SongRecognitionSheet(
 
     // ponytail: the pass lives in this composition, so closing the sheet stops the recording and a
     // rotation starts listening again; move it to a ViewModel if a result must survive rotation.
-    LaunchedEffect(micGranted, attempt) {
-        if (!micGranted) return@LaunchedEffect
+    // The history covers the page, so looking at it stops the recording; an answer already there is kept.
+    LaunchedEffect(micGranted, attempt, showHistory) {
+        if (!micGranted || showHistory || answeredAttempt == attempt) return@LaunchedEffect
         recognition = Recognition.Listening
         Telemetry.event("feature", "name" to "song_recognition")
-        recognition = SongRecognizer.recognize(onIdentifying = { recognition = Recognition.Identifying })
+        val answer = SongRecognizer.recognize(onIdentifying = { recognition = Recognition.Identifying })
+        recognition = answer
+        answeredAttempt = attempt
+        if (answer is Recognition.Found) historyViewModel.add(answer.title, answer.artist, answer.coverArt)
     }
 
     fun close(then: () -> Unit = {}) {
@@ -186,17 +222,41 @@ actual fun SongRecognitionSheet(
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = if (showHistory) 8.dp else 20.dp, end = 8.dp),
                 ) {
+                    if (showHistory) {
+                        IconButton(onClick = { showHistory = false }) {
+                            Icon(imageVector = SimpIcons.ArrowBackIosNew, contentDescription = null, tint = colors.content)
+                        }
+                    }
                     Text(
-                        text = stringResource(Res.string.recognize_song),
+                        text = stringResource(if (showHistory) Res.string.recognize_history else Res.string.recognize_song),
                         style = typo().titleMedium,
                         color = colors.content,
                         modifier = Modifier.weight(1f),
                     )
+                    if (!showHistory) {
+                        IconButton(onClick = { showHistory = true }) {
+                            Icon(imageVector = SimpIcons.History, contentDescription = null, tint = colors.content)
+                        }
+                    } else if (history.isNotEmpty()) {
+                        TextButton(onClick = { historyViewModel.clear() }) {
+                            Text(text = stringResource(Res.string.clear), color = LocalContentColor.current)
+                        }
+                    }
                     IconButton(onClick = { close() }) {
                         Icon(imageVector = SimpIcons.Close, contentDescription = null, tint = colors.content)
                     }
+                }
+                if (showHistory) {
+                    RecognitionHistoryList(
+                        songs = history,
+                        colors = colors,
+                        onFind = { query -> close { onFind(query) } },
+                        onRemove = historyViewModel::remove,
+                        modifier = Modifier.weight(1f),
+                    )
+                    return@Card
                 }
                 Column(
                     modifier =

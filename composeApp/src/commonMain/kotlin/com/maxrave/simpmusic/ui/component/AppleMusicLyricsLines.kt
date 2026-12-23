@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.core.animateDpAsState
@@ -8,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -18,10 +38,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlin.math.abs
 
@@ -71,11 +92,13 @@ private const val MIN_LINE_ALPHA = 0.25f
 // the top of the sheet would read as the active line by being the brightest thing on it.
 private const val PRE_ROLL_LINE_ALPHA = 0.6f
 
-// The unsung REMAINDER of the line currently being sung — "ce" in "dan|ce". It has to be clearly
-// grey against the white of what has already been sung, or the wipe carries no contrast and the
-// line never reads as lighting up. Classic's DimRichPendingColor is LightGray at 60%, far too
-// close to white for that.
-internal val AppleMusicPendingWordColor = Color(0xFF8E8E8E)
+// The words of a word-timed sheet still to be sung: every line but the current one, and the unsung
+// REMAINDER of that one, "ce" in "dan|ce". They have to sit clearly below the white of what has
+// already been sung, or the wipe carries no contrast and the line never reads as lighting up.
+//
+// See-through white rather than an opaque grey: on a black page the two look the same, but a page
+// tinted by a light sleeve can be exactly as bright as the grey, and the words vanished into it.
+internal val AppleMusicPendingWordColor = Color.White.copy(alpha = 0.55f)
 
 /**
  * Apple sets lyrics far larger than body copy — a line fills most of the width and wraps after a
@@ -83,7 +106,10 @@ internal val AppleMusicPendingWordColor = Color(0xFF8E8E8E)
  * The app's own headlineLarge is 23sp, sized for list headers rather than for this, so the size is
  * overridden here while the weight and font family still come from the theme.
  */
-internal val AppleMusicLyricFontSize = 28.sp
+internal val AppleMusicLyricFontSize: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(28)
+
 // Taken from AMLL's stylesheet (packages/core/src/styles/lyric-player.module.css) rather than
 // measured off a screenshot. Everything there is expressed in `em`, so it scales with whatever
 // font size the host picks — these are those ratios resolved against AppleMusicLyricFontSize.
@@ -93,7 +119,9 @@ internal val AppleMusicLyricFontSize = 28.sp
 //
 // Note which one is bigger: the leading INSIDE a wrapped line is tighter than the padding between
 // two lines, and that is what makes a wrapped lyric read as one thought instead of two.
-internal val AppleMusicLyricLineHeight = 34.sp
+internal val AppleMusicLyricLineHeight: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(34)
 internal val AppleMusicLyricGap = 20.dp
 
 // Sizing from .lyricSubLine { font-size: max(0.5em, 10px); line-height: 1.5em } plus the flex
@@ -103,8 +131,12 @@ internal val AppleMusicLyricGap = 20.dp
 // a pronunciation aid you glance at — whereas this row is the TRANSLATION, which the user turned
 // on specifically to read. At 0.3 it was unreadable even on the line being sung. It follows the
 // line's own colour instead: white-ish while sung, grey with the rest.
-internal val AppleMusicSubLineFontSize = 14.sp
-internal val AppleMusicSubLineHeight = 21.sp
+internal val AppleMusicSubLineFontSize: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(14)
+internal val AppleMusicSubLineHeight: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = scaledSp(21)
 internal val AppleMusicMainToSubGap = 12.dp
 
 // .lyricLineWrapper { border-radius: 0.25em } plus its :hover / :active background. There is no
@@ -136,10 +168,9 @@ internal val AppleMusicTranslatedColor = Color.White.copy(alpha = 0.78f)
 // reading is the one you stop needing once you know the song, so it recedes first.
 internal val AppleMusicRomanizedColor = Color.White.copy(alpha = 0.62f)
 
-// The line NOT being sung is grey, full stop — white at reduced opacity is still white on a dark
-// page, which is why every line looked equally lit no matter how the alpha was tuned. This is the
-// single biggest signal separating the sung line from the rest; blur and opacity only refine it.
-internal val AppleMusicInactiveLineColor = Color(0xFF9B9B9B)
+// The same for a sheet timed by the line. This is the single biggest signal separating the sung line
+// from the rest, so it stays well under full white; blur and opacity only refine it.
+internal val AppleMusicInactiveLineColor = Color.White.copy(alpha = 0.6f)
 
 // Passing this to a rich-synced line is what ENABLES AMLL's emphasis maths in AnimatedWord; the
 // alpha and radius here are placeholders, because that code computes both from the word's own

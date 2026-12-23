@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.foundation.background
@@ -52,7 +71,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -78,6 +96,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.UnfoldLess
 import com.maxrave.simpmusic.ui.icon.UnfoldMore
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -427,7 +446,7 @@ private fun LogTabs(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError,
                         ) {
-                            Text(errorCount.toString(), fontSize = 11.sp, color = LocalContentColor.current)
+                            Text(errorCount.toString(), fontSize = scaledSp(11), color = LocalContentColor.current)
                         }
                     }
                 }
@@ -492,8 +511,8 @@ private fun LogRow(
             Text(
                 clockTime(line.epochMillis),
                 fontFamily = mono,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
+                fontSize = scaledSp(12),
+                lineHeight = scaledSp(18),
                 color = onSurfaceVariant,
                 modifier = Modifier.width(108.dp),
             )
@@ -503,8 +522,8 @@ private fun LogRow(
             Text(
                 line.tag,
                 fontFamily = mono,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
+                fontSize = scaledSp(12),
+                lineHeight = scaledSp(18),
                 color = onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -514,8 +533,8 @@ private fun LogRow(
             Text(
                 line.message,
                 fontFamily = mono,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
+                fontSize = scaledSp(12.5f),
+                lineHeight = scaledSp(18),
                 color = onSurface,
                 maxLines = 8,
                 overflow = TextOverflow.Ellipsis,
@@ -524,17 +543,17 @@ private fun LogRow(
     } else {
         Column(rowModifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = 11.sp, color = onSurfaceVariant)
+                Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = scaledSp(11), color = onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
                 LevelBadge(line.level, mono)
                 Spacer(Modifier.width(8.dp))
-                Text(line.tag, fontFamily = mono, fontSize = 11.sp, color = onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(line.tag, fontFamily = mono, fontSize = scaledSp(11), color = onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 line.message,
                 fontFamily = mono,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
+                fontSize = scaledSp(12),
+                lineHeight = scaledSp(17),
                 color = onSurface,
                 maxLines = 8,
                 overflow = TextOverflow.Ellipsis,
@@ -564,7 +583,7 @@ private fun LevelBadge(
             .background(color.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(level.toString(), fontFamily = mono, fontSize = 10.sp, color = color)
+        Text(level.toString(), fontFamily = mono, fontSize = scaledSp(10), color = color)
     }
 }
 
@@ -605,14 +624,14 @@ private fun ErrorCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = 11.sp, color = onSurfaceVariant)
+            Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = scaledSp(11), color = onSurfaceVariant)
             RippleIconButton(SimpIcons.ContentCopy, tint = onSurfaceVariant, onClick = onCopy)
         }
         Text(
             line.message,
             fontFamily = mono,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
+            fontSize = scaledSp(12),
+            lineHeight = scaledSp(17),
             color = onSurface,
             modifier = Modifier.padding(end = 12.dp),
         )
@@ -638,8 +657,8 @@ private fun ErrorCard(
                     Text(
                         line.detail,
                         fontFamily = mono,
-                        fontSize = 10.5.sp,
-                        lineHeight = 15.5.sp,
+                        fontSize = scaledSp(10.5f),
+                        lineHeight = scaledSp(15.5f),
                         color = onSurfaceVariant,
                         softWrap = false,
                     )

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.mini_player
 
 import androidx.compose.runtime.Composable
@@ -21,7 +40,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.ui.theme.LocalSystemFont
+import com.maxrave.simpmusic.ui.theme.LocalTextScale
 import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
+import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.painterResource
@@ -128,10 +149,16 @@ fun MiniPlayerWindow(
                 )
         }
 
-        // A window of its own, outside AppTheme, so it reads the "Scroll long text" and "Use system font" settings itself.
+        // A window of its own, outside AppTheme, so it reads the "Scroll long text",
+        // "Use system font" and "Text size" settings itself.
         val titleMarquee by sharedViewModel.getTitleMarquee().collectAsState(true)
         val systemFont by sharedViewModel.getSystemFont().collectAsState(false)
-        CompositionLocalProvider(LocalTitleMarquee provides titleMarquee, LocalSystemFont provides systemFont) {
+        val textSize by sharedViewModel.getTextSize().collectAsState(TextSize.DEFAULT)
+        CompositionLocalProvider(
+            LocalTitleMarquee provides titleMarquee,
+            LocalSystemFont provides systemFont,
+            LocalTextScale provides textSize.scale,
+        ) {
             MiniPlayerRoot(
                 sharedViewModel = sharedViewModel,
                 onClose = onCloseRequest,

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.expect.ui
 
 import android.content.pm.PackageManager
@@ -23,23 +42,42 @@ private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWOR
 actual fun rememberLocalNetworkPermission(): LocalNetworkPermissionRequester {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // Nothing to do with the answer: the setting is saved either way.
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // The answer goes to whoever asked last; the plain requestIfNeeded(url) leaves it empty.
+    val pending = remember { arrayOfNulls<(Boolean) -> Unit>(1) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            pending[0]?.invoke(granted)
+            pending[0] = null
+        }
 
     return remember(context, launcher) {
         object : LocalNetworkPermissionRequester {
-            override fun requestIfNeeded(url: String) {
-                if (Build.VERSION.SDK_INT < 37 ||
+            private fun held(): Boolean =
+                Build.VERSION.SDK_INT < 37 ||
                     ContextCompat.checkSelfPermission(context, ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
-                ) {
-                    return
-                }
+
+            override fun requestIfNeeded(url: String) = requestIfNeeded(url) { }
+
+            override fun requestIfNeeded(
+                url: String,
+                onResult: (Boolean) -> Unit,
+            ) {
+                if (held()) return onResult(true)
                 scope.launch {
                     // Resolving a host name is network I/O, which Android refuses on the main thread.
                     if (withContext(Dispatchers.IO) { isLocalNetworkUrl(url) }) {
+                        pending[0] = onResult
                         launcher.launch(ACCESS_LOCAL_NETWORK)
+                    } else {
+                        onResult(true)
                     }
                 }
+            }
+
+            override fun requestForDiscovery(onResult: (Boolean) -> Unit) {
+                if (held()) return onResult(true)
+                pending[0] = onResult
+                launcher.launch(ACCESS_LOCAL_NETWORK)
             }
         }
     }

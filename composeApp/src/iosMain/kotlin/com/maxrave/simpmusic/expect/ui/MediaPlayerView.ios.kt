@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 package com.maxrave.simpmusic.expect.ui
 
@@ -15,9 +34,11 @@ import androidx.compose.ui.interop.UIKitViewController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.maxrave.data.player.AvPlayerAdapter
+import com.maxrave.data.player.IosStreamRelay
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.manager.DataStoreManager
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import platform.AVFoundation.*
@@ -27,10 +48,15 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 
+// Word-synced lines carry a <mm:ss.cc> time before each word; the subtitle shows the words alone,
+// as Android's and Desktop's video subtitles do.
+private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
+
 @Composable
 actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolean, onFirstFrame: () -> Unit) {
     val player = remember(url) {
-        AVPlayer(NSURL.URLWithString(url)!!).apply {
+        // The clip is set below, once IosStreamRelay has said which URL to open.
+        AVPlayer().apply {
             // Held at the end instead of paused there; the observer below starts the clip over, as
             // Android's REPEAT_MODE_ONE and Desktop's loop-file do.
             actionAtItemEnd = AVPlayerActionAtItemEndNone
@@ -52,20 +78,28 @@ actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolea
     } }
     val callback by rememberUpdatedState(onFirstFrame)
     LaunchedEffect(controller) {
-        player.play()
-        while (!controller.readyForDisplay) delay(50)
-        callback()
-    }
-    DisposableEffect(player) {
+        // Through IosStreamRelay while a proxy, Secure DNS or "Downloaded music only" is set, like the songs.
+        val item = AVPlayerItem.playerItemWithURL(NSURL.URLWithString(IosStreamRelay.wrap(url)) ?: return@LaunchedEffect)
+        player.replaceCurrentItemWithPlayerItem(item)
+        // Observes this item only: with no object it would hear every item in the app end.
         val loop =
             NSNotificationCenter.defaultCenter.addObserverForName(
-                AVPlayerItemDidPlayToEndTimeNotification, player.currentItem, NSOperationQueue.mainQueue,
+                AVPlayerItemDidPlayToEndTimeNotification, item, NSOperationQueue.mainQueue,
             ) { _ ->
                 player.seekToTime(CMTimeMakeWithSeconds(0.0, 1000))
                 player.play()
             }
-        onDispose {
+        try {
+            player.play()
+            while (!controller.readyForDisplay) delay(50)
+            callback()
+            awaitCancellation()
+        } finally {
             NSNotificationCenter.defaultCenter.removeObserver(loop)
+        }
+    }
+    DisposableEffect(player) {
+        onDispose {
             player.pause()
             player.replaceCurrentItemWithPlayerItem(null)
         }
@@ -116,8 +150,8 @@ actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, s
             val line = lyricsData?.lines?.lastOrNull { (it.startTimeMs.toLongOrNull() ?: Long.MAX_VALUE) <= time }
             val translation = translatedLyricsData?.lines?.lastOrNull { (it.startTimeMs.toLongOrNull() ?: Long.MAX_VALUE) <= time }
             Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                line?.let { Text(it.words, style = mainTextStyle, color = Color.White) }
-                translation?.let { Text(it.words, style = translatedTextStyle, color = Color.White) }
+                line?.let { Text(it.words.replace(RICH_SYNC_TIMESTAMP_REGEX, ""), style = mainTextStyle, color = Color.White) }
+                translation?.let { Text(it.words.replace(RICH_SYNC_TIMESTAMP_REGEX, ""), style = translatedTextStyle, color = Color.White) }
             }
         }
     }

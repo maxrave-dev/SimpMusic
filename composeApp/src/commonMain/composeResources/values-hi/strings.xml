@@ -278,7 +278,6 @@
     <string name="update_playlist">यूट्यूब म्यूजिक से प्लेलिस्ट अपडेट करें</string>
     <string name="backup_create_success">बैकअप सफलतापूर्वक बनाया गया</string>
     <string name="backup_create_failed">बैकअप बनाने में विफल</string>
-    <string name="main_lyrics_provider">मुख्य गीत प्रदाता</string>
     <string name="use_ai_translation">AI गीत अनुवाद का उपयोग करें</string>
     <string name="use_ai_translation_description">AI का उपयोग करके गीत अनुवाद सक्षम करें</string>
     <string name="translation_language">अनुवाद भाषा</string>

@@ -1,6 +1,27 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.cast
 
+import com.maxrave.data.player.GoogleCastRemoteRenderer
 import com.maxrave.data.player.IosCastDevice
+import com.maxrave.domain.mediaservice.player.RemoteOutputs
 import com.maxrave.data.player.IosCastHub
 import com.maxrave.data.player.IosCastRemote
 import com.maxrave.data.player.IosCastStatus
@@ -54,6 +75,13 @@ object CastEvents {
     /** [deviceName] while a session is connected, null when it ends. */
     fun sessionChanged(deviceName: String?) {
         IosCastHub.session.value = deviceName
+        val active = RemoteOutputs.active.value
+        val remote = IosCastHub.remote
+        when {
+            deviceName != null && remote != null && (active as? GoogleCastRemoteRenderer)?.name != deviceName ->
+                RemoteOutputs.active.value = GoogleCastRemoteRenderer(deviceName, remote)
+            deviceName == null && active is GoogleCastRemoteRenderer -> RemoteOutputs.active.value = null
+        }
     }
 
     fun statusChanged(
@@ -63,7 +91,9 @@ object CastEvents {
         durationMs: Long,
         finished: Boolean,
     ) {
-        IosCastHub.status.value = IosCastStatus(playing, buffering, positionMs, durationMs, finished)
+        val status = IosCastStatus(playing, buffering, positionMs, durationMs, finished)
+        IosCastHub.status.value = status
+        (RemoteOutputs.active.value as? GoogleCastRemoteRenderer)?.report(status)
     }
 }
 

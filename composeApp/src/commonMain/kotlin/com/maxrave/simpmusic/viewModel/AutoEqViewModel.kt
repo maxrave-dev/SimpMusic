@@ -1,9 +1,29 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.data.entities.AutoEqEntryEntity
-import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.data.player.EqualizerSettings
 import com.maxrave.domain.repository.AutoEqRepository
+import com.maxrave.domain.repository.EqualizerRepository
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +48,7 @@ enum class AutoEqStatus {
 
 class AutoEqViewModel(
     private val autoEqRepository: AutoEqRepository,
-    private val dataStoreManager: DataStoreManager,
+    private val equalizerRepository: EqualizerRepository,
 ) : BaseViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query
@@ -82,12 +102,12 @@ class AutoEqViewModel(
     /**
      * Fetch [entry]'s curve and hand it to the equalizer.
      *
-     * Preamp before bands, for the same reason a preset does it in that order: the two are separate
-     * keys, and the moment in between should be the new headroom under the old curve rather than a
-     * boosted curve still running on the old headroom.
+     * [target] is the output whose curve was on screen when the profile was picked: the download can take
+     * long enough for the headphones to be swapped.
      */
     fun apply(
         entry: AutoEqEntryEntity,
+        target: String?,
         onResult: (Boolean) -> Unit,
     ) {
         viewModelScope.launch {
@@ -98,9 +118,13 @@ class AutoEqViewModel(
                 onResult(false)
                 return@launch
             }
-            dataStoreManager.setEqualizerPreamp(curve.preampDb)
-            dataStoreManager.setEqualizerBands(curve.bandsDb)
-            dataStoreManager.setEqualizerAutoEqProfile(labelFor(entry), curve.bandsDb)
+            equalizerRepository.update(target) {
+                it.copy(
+                    bandsDb = curve.bandsDb,
+                    preampDb = curve.preampDb,
+                    autoEqProfile = EqualizerSettings.autoEqProfile(labelFor(entry), curve.bandsDb),
+                )
+            }
             // A first pick has just put this curve on disk, so the mark has to move with it.
             _cachedPaths.value = autoEqRepository.cachedCurvePaths()
             _status.value = AutoEqStatus.READY

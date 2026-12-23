@@ -181,6 +181,8 @@ dependencies {
 
     implementation(projects.composeApp)
     implementation(projects.data)
+    // The blog feed check goes through the app's network settings (getEngine).
+    implementation(projects.ktorExt)
 
     if (isFullBuild) {
         implementation(projects.crashlytics)

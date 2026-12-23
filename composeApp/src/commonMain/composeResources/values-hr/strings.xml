@@ -280,7 +280,6 @@
     <string name="update_playlist">Update playlist from YouTube Music</string>
     <string name="backup_create_success">Natragup create success</string>
     <string name="backup_create_failed">Natragup create failed</string>
-    <string name="main_lyrics_provider">Main Tekst pjesme Provider</string>
     <string name="use_ai_translation">Use AI Lyric Translation</string>
     <string name="use_ai_translation_description">Omogući lyrics translation using AI</string>
     <string name="translation_language">Translation Jezik</string>

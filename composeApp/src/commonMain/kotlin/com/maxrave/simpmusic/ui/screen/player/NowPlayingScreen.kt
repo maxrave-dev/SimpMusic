@@ -1,18 +1,34 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.maxrave.simpmusic.ui.screen.player
 
+import com.maxrave.simpmusic.ui.tips.TipLayer
+import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -70,12 +86,12 @@ import com.maxrave.simpmusic.extension.GradientAngle
 import com.maxrave.simpmusic.extension.GradientOffset
 import com.maxrave.simpmusic.extension.KeepScreenOn
 import com.maxrave.simpmusic.extension.getColorFromPalette
-import com.maxrave.simpmusic.extension.hsvToColor
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
 import com.maxrave.simpmusic.extension.rememberIsInPipMode
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
+import com.maxrave.simpmusic.ui.component.FindLyricsSheet
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsContent
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsSheet
 import com.maxrave.simpmusic.ui.component.CommentsBottomSheet
@@ -102,6 +118,9 @@ import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSpotify
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.ui.screen.player.content.PlayerBackdropColor
 import com.maxrave.simpmusic.ui.screen.player.content.fullscreenCanvas
+import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeCovers
+import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeLight
+import com.maxrave.simpmusic.ui.screen.player.content.rememberSliderHandover
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
@@ -160,15 +179,18 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        NowPlayingScreenContent(
-            sharedViewModel = sharedViewModel,
-            navController = navController,
-            isExpanded = sheetState.currentValue == SheetValue.Expanded,
-            dismissIcon = SimpIcons.KeyboardArrowDown,
-            onDismiss = {
-                hideSheet()
-            },
-        )
+        // The full-screen player is a tooltip layer of its own: its tips show over the page's.
+        TipLayer {
+            NowPlayingScreenContent(
+                sharedViewModel = sharedViewModel,
+                navController = navController,
+                isExpanded = sheetState.currentValue == SheetValue.Expanded,
+                dismissIcon = SimpIcons.KeyboardArrowDown,
+                onDismiss = {
+                    hideSheet()
+                },
+            )
+        }
     }
 }
 
@@ -409,6 +431,8 @@ fun NowPlayingScreenContent(
     // can outlast the song, and Save must still go to this one; saveable, because a rotation or a
     // theme change recreates the activity mid-typing.
     var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    // The same for Find other lyrics, with the first artist only: a source searched for all of them finds less.
+    var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     var showInfoBottomSheet by rememberSaveable {
         mutableStateOf(false)
@@ -494,35 +518,30 @@ fun NowPlayingScreenContent(
     var sliderValue by rememberSaveable {
         mutableFloatStateOf(0f)
     }
+    val sliderHandover = rememberSliderHandover()
     LaunchedEffect(key1 = timelineState, key2 = isSliding) {
         if (!isSliding) {
-            sliderValue =
+            val newValue =
                 if (timelineState.total > 0L) {
                     timelineState.current.toFloat() * 100 / timelineState.total.toFloat()
                 } else {
                     0f
                 }
+            sliderHandover.onStep(before = sliderValue / 100f, now = newValue / 100f, crossfading = timelineState.isCrossfading)
+            sliderValue = newValue
         }
     }
 
-    // Crossfade: RGB rainbow color cycling when transitioning between tracks
-    val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
-    val rainbowHue by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(1000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "rainbowHue",
-    )
-    val rainbowColor = hsvToColor(rainbowHue, 1f, 1f)
-    val sliderTrackColor by animateColorAsState(
-        targetValue = if (timelineState.isCrossfading) rainbowColor else Color.White,
-        animationSpec = tween(300),
-        label = "sliderCrossfadeColor",
-    )
+    val crossfadeLight = rememberCrossfadeLight { startColor.value }
+    val (outgoingCover, incomingCover) =
+        rememberCrossfadeCovers(crossfading = timelineState.isCrossfading, videoId = commentsVideoId) { offset ->
+            artworkQueue
+                .getOrNull(currentOrderIndex + offset)
+                ?.thumbnails
+                ?.maxByOrNull { it.width * it.height }
+                ?.url
+                ?: screenDataState.thumbnailURL.takeIf { offset == 0 }
+        }
 
     // Show ControlLayout Or Show Artist Badge
     var showHideControlLayout by rememberSaveable {
@@ -648,8 +667,11 @@ fun NowPlayingScreenContent(
             endColor = endColor,
             spotShadowColor = spotShadowColor,
             gradientOffset = gradientOffset,
-            sliderTrackColor = sliderTrackColor,
+            crossfadeLight = crossfadeLight,
+            outgoingCover = outgoingCover,
+            incomingCover = incomingCover,
             sliderValue = sliderValue,
+            sliderHandover = sliderHandover,
             currentLyricLineIndex = currentLyricLineIndex,
             showControlLayout = showHideControlLayout,
             controlLayoutAlpha = controlLayoutAlpha,
@@ -672,6 +694,7 @@ fun NowPlayingScreenContent(
             },
             onArtworkBitmap = { sharedViewModel.setBitmap(it) },
             onSliderChange = { newValue ->
+                sliderHandover.stop()
                 isSliding = true
                 sliderValue = newValue
             },
@@ -787,15 +810,18 @@ fun NowPlayingScreenContent(
                                     with(density) { windowSize.height.toDp() },
                                 ),
                     ) {
-                        FullscreenLyricsContent(
-                            sharedViewModel = sharedViewModel,
-                            navController = navController,
-                            color = startColor.value,
-                            state = state,
-                            actions = actions,
-                            nowPlayingStyle = nowPlayingStyle,
-                            onDismiss = closePage,
-                        )
+                        // A tip layer of its own: it covers the player, whose tips must wait.
+                        TipLayer {
+                            FullscreenLyricsContent(
+                                sharedViewModel = sharedViewModel,
+                                navController = navController,
+                                color = startColor.value,
+                                state = state,
+                                actions = actions,
+                                nowPlayingStyle = nowPlayingStyle,
+                                onDismiss = closePage,
+                            )
+                        }
                     }
                 }
             }
@@ -828,7 +854,11 @@ fun NowPlayingScreenContent(
             },
             song = null, // Auto set now playing
             setSleepTimerEnable = true,
-            changeMainLyricsProviderEnable = true,
+            changeLyricsSourcesEnable = true,
+            onFindLyrics =
+                nowPlayingState?.songEntity?.let { song ->
+                    { findLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.firstOrNull().orEmpty()) }
+                },
             // Offered only once every provider and the offline cache came back empty for this song.
             onAddLyrics =
                 nowPlayingState
@@ -845,7 +875,7 @@ fun NowPlayingScreenContent(
                     isDislikePending -> YouTubeDislikeState.DISLIKING
                     else -> YouTubeDislikeState.DISLIKE
                 },
-            onYouTubeDislike = { videoId -> sharedViewModel.addToYouTubeDisliked(videoId) },
+            onYouTubeDislike = { videoId -> sharedViewModel.toggleYouTubeDislike(videoId) },
         )
     }
 
@@ -876,6 +906,12 @@ fun NowPlayingScreenContent(
         InfoPlayerBottomSheet(
             onDismiss = {
                 showInfoBottomSheet = false
+            },
+            // A genre chip opens that genre's radio and closes Now Playing, like Queue and ⋯ here.
+            onOpenGenreRadio = { id ->
+                showInfoBottomSheet = false
+                navController.navigate(PlaylistDestination(playlistId = id))
+                onDismiss()
             },
         )
     }
@@ -914,6 +950,16 @@ fun NowPlayingScreenContent(
             artist = artist,
             onSave = { lyrics -> sharedViewModel.saveUserLyrics(videoId, lyrics) },
             onDismiss = { addLyricsFor = null },
+        )
+    }
+
+    findLyricsFor?.let { (videoId, title, artist) ->
+        FindLyricsSheet(
+            videoId = videoId,
+            songTitle = title,
+            artist = artist,
+            sharedViewModel = sharedViewModel,
+            onDismiss = { findLyricsFor = null },
         )
     }
 

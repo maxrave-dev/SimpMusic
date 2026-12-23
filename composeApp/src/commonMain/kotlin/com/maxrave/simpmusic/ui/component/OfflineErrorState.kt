@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,20 +39,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.simpmusic.ui.icon.CloudOff
 import com.maxrave.simpmusic.ui.icon.Download
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.home_offline_subtitle
 import simpmusic.composeapp.generated.resources.home_offline_title
 import simpmusic.composeapp.generated.resources.listen_to_downloaded
 import simpmusic.composeapp.generated.resources.retry
+import simpmusic.composeapp.generated.resources.offline_only
+import simpmusic.composeapp.generated.resources.offline_only_home_message
+import simpmusic.composeapp.generated.resources.turn_off
 
 /**
  * Spotify-style minimal offline / error state shown on the Home tab when
@@ -51,6 +84,9 @@ fun OfflineErrorState(
     contentPadding: PaddingValues = PaddingValues(),
     onRetry: () -> Unit,
     onOpenDownloaded: () -> Unit,
+    // Downloaded music only is on: the same layout, but the main action opens the downloads and the
+    // second one turns the mode off. [onRetry] then carries "Turn off".
+    offlineOnly: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -74,21 +110,21 @@ fun OfflineErrorState(
             )
             Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = stringResource(Res.string.home_offline_title),
+                text = stringResource(if (offlineOnly) Res.string.offline_only else Res.string.home_offline_title),
                 style = typo().titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = stringResource(Res.string.home_offline_subtitle),
+                text = stringResource(if (offlineOnly) Res.string.offline_only_home_message else Res.string.home_offline_subtitle),
                 style = typo().bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(28.dp))
             Button(
-                onClick = onRetry,
+                onClick = if (offlineOnly) onOpenDownloaded else onRetry,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
@@ -97,30 +133,57 @@ fun OfflineErrorState(
                 ),
             ) {
                 Text(
-                    text = stringResource(Res.string.retry),
+                    text = stringResource(if (offlineOnly) Res.string.listen_to_downloaded else Res.string.retry),
                     color = MaterialTheme.colorScheme.background,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             TextButton(
-                onClick = onOpenDownloaded,
+                onClick = if (offlineOnly) onRetry else onOpenDownloaded,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.onBackground,
                 ),
             ) {
-                Icon(
-                    imageVector = SimpIcons.Download,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+                if (!offlineOnly) {
+                    Icon(
+                        imageVector = SimpIcons.Download,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
                 Text(
-                    text = stringResource(Res.string.listen_to_downloaded),
+                    text = stringResource(if (offlineOnly) Res.string.turn_off else Res.string.listen_to_downloaded),
                     color = MaterialTheme.colorScheme.onBackground,
                 )
             }
         }
     }
+}
+
+/**
+ * Sign-in pages load the web in a WebView, which does not go through the app's network layer, so while
+ * "Downloaded music only" is on they are not opened: Home's own offline screen stands in, with its
+ * "Turn off" button.
+ */
+@Composable
+fun OfflineOnlyGate(
+    onOpenDownloaded: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val offlineOnly by remember { AppNetwork.settings.map { it.offlineOnly }.distinctUntilChanged() }
+        .collectAsState(AppNetwork.current.offlineOnly)
+    if (!offlineOnly) {
+        content()
+        return
+    }
+    val dataStoreManager = koinInject<DataStoreManager>()
+    val scope = rememberCoroutineScope()
+    OfflineErrorState(
+        offlineOnly = true,
+        onRetry = { scope.launch { dataStoreManager.putString(NetworkPrefs.OFFLINE_ONLY, DataStoreManager.Values.FALSE) } },
+        onOpenDownloaded = onOpenDownloaded,
+    )
 }

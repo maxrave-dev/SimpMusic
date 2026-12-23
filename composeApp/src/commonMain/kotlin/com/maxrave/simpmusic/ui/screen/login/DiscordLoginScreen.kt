@@ -1,5 +1,27 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.login
 
+import com.maxrave.simpmusic.ui.component.OfflineOnlyGate
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,28 +99,30 @@ fun DiscordLoginScreen(
                     ),
             )
             // WebView for Discord login
-            DiscordWebView(
-                state,
-                aboveContent = {
-                    if (devLoginSheet) {
-                        DevLogInBottomSheet(
-                            onDismiss = {
-                                devLoginSheet = false
-                            },
-                            onDone = { token ->
-                                devLoginSheet = false
-                                viewModel.saveDiscordToken(token)
-                                viewModel.makeToast(getStringBlocking(Res.string.login_success))
-                                navController.navigateUp()
-                            },
-                            type = DevLogInType.Discord,
-                        )
+            OfflineOnlyGate(onOpenDownloaded = { navController.navigate(LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams())) }) {
+                DiscordWebView(
+                    state,
+                    aboveContent = {
+                        if (devLoginSheet) {
+                            DevLogInBottomSheet(
+                                onDismiss = {
+                                    devLoginSheet = false
+                                },
+                                onDone = { token ->
+                                    devLoginSheet = false
+                                    viewModel.saveDiscordToken(token)
+                                    viewModel.makeToast(getStringBlocking(Res.string.login_success))
+                                    navController.navigateUp()
+                                },
+                                type = DevLogInType.Discord,
+                            )
+                        }
                     }
+                ) { token ->
+                    viewModel.saveDiscordToken(token)
+                    viewModel.makeToast(getStringBlocking(Res.string.login_success))
+                    navController.navigateUp()
                 }
-            ) { token ->
-                viewModel.saveDiscordToken(token)
-                viewModel.makeToast(getStringBlocking(Res.string.login_success))
-                navController.navigateUp()
             }
         }
         TopAppBar(

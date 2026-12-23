@@ -1,8 +1,32 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
 package com.maxrave.simpmusic.background
 
+import com.maxrave.domain.mediaservice.handler.DownloadHandler
+import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.ktorext.getEngine
 import com.eygraber.uri.Uri
+import com.maxrave.data.io.IOS_BACKUP_FOLDER
+import com.maxrave.data.io.documentsDirectory
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.FollowedArtistSingleAndAlbum
 import com.maxrave.domain.data.entities.NotificationEntity
@@ -16,13 +40,13 @@ import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.handleIosUrl
+import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.extension.isNewRelease
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.viewModel.MoreAlbumsViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
-import com.maxrave.simpmusic.viewModel.backupNative
+import com.maxrave.simpmusic.viewModel.writeBackupZip
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
@@ -43,13 +67,10 @@ import platform.BackgroundTasks.BGAppRefreshTaskRequest
 import platform.BackgroundTasks.BGTaskScheduler
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
-import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
-import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
-import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dateByAddingTimeInterval
 import platform.Foundation.timeIntervalSince1970
 import platform.UserNotifications.UNAuthorizationOptionAlert
@@ -101,11 +122,25 @@ object IosBackgroundWork {
                 scope.launch {
                     syncLibrary()
                     runDue()
+                    // Waited for, or iOS may suspend the app as soon as the task reports done. The
+                    // downloads it queues go on in the background URL session afterwards.
+                    runCatching { getKoin().get<SharedViewModel>().runPlaylistUpdatesIfDue() }.getOrNull()?.join()
+                    // A download is only in the background URL session once its stream URL is resolved:
+                    // until then it lives in this app's coroutines, which a suspension stops. So the task
+                    // waits for the downloads it set off (expirationHandler ends the wait if iOS cuts in).
+                    runCatching {
+                        getKoin().get<DownloadHandler>().downloadTask.first { tasks ->
+                            tasks.values.none { it == DownloadState.STATE_DOWNLOADING || it == DownloadState.STATE_PREPARING }
+                        }
+                    }
                 }
             refresh.expirationHandler = { job.cancel() }
             job.invokeOnCompletion { refresh.setTaskCompletedWithSuccess(it == null) }
         }
         UNUserNotificationCenter.currentNotificationCenter().delegate = notificationDelegate
+        // Starts the path monitor now: its first answer arrives later on the main queue, so a monitor
+        // started by the first foreground's Smart downloads check would still read "not on Wi-Fi".
+        isOnUnmeteredNetwork()
     }
 
     /** Every return to the foreground: Smart downloads (as MainActivity.onStart) and whatever is due. */
@@ -114,6 +149,7 @@ object IosBackgroundWork {
             UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
         ) { _, _ -> }
         runCatching { getKoin().get<SharedViewModel>().runSmartDownloadsIfDue() }
+        runCatching { getKoin().get<SharedViewModel>().runPlaylistUpdatesIfDue() }
         // ponytail: a fixed 5-minute gap between app-open rounds, MainActivity's rule; background
         // refreshes run one too, standing in for Android's 15-minute WorkManager job.
         if (nowMs() - lastLibrarySyncAt >= LIBRARY_SYNC_GAP_MS) {
@@ -262,7 +298,7 @@ object IosBackgroundWork {
         if (!notificationsAllowed()) return
         val commonRepository = getKoin().get<CommonRepository>()
         val xml =
-            HttpClient(Darwin).use { client ->
+            HttpClient(getEngine()).use { client ->
                 client.get(FEED_URL) { header("User-Agent", "SimpMusic") }.bodyAsText()
             }
         val nowMillis = nowMs()
@@ -334,15 +370,15 @@ object IosBackgroundWork {
             }
         val now = nowMs()
         if (now - dataStore.autoBackupLastTime.first() < interval) return
-        // Inside the app's own folder: the app's data (settings with sign-in cookies included) also lives
-        // under Documents, so Documents cannot be shown in the Files app the way Download/SimpMusic is on Android.
-        val folder = (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).firstOrNull() as? String ?: return) + "/SimpMusic/backups"
+        // Files › SimpMusic › backup, as Download/SimpMusic is on Android. Only the archive is written:
+        // backupNative would also open the export sheet, which is for the Backup button alone.
+        val folder = documentsDirectory() + "/" + IOS_BACKUP_FOLDER
         NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
         val formatter = NSDateFormatter()
         formatter.locale = NSLocale(localeIdentifier = "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd_HHmmss"
         val file = "$folder/simpmusic_backup_${formatter.stringFromDate(NSDate())}.zip"
-        backupNative(
+        writeBackupZip(
             koin.get<CommonRepository>(),
             Uri.parse(NSURL.fileURLWithPath(file).absoluteString ?: return),
             dataStore.backupDownloaded.first() == DataStoreManager.TRUE,

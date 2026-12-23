@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic
 
+import com.maxrave.ktorext.getEngine
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Box
@@ -8,7 +28,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.preferredFrameRate
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.YouTubeLocale
@@ -39,7 +58,6 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.utils.VersionManager
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
 import io.sentry.kotlin.multiplatform.Scope
 import io.sentry.kotlin.multiplatform.Sentry
 import com.maxrave.domain.data.player.PlayerError
@@ -52,16 +70,26 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.maxrave.data.dataStore.closeIosDataStores
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
+import com.maxrave.domain.mediaservice.handler.ToastType
+import com.maxrave.simpmusic.utils.ComposeResUtils
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import multiplatform.network.cmptoast.ToastGravity
+import multiplatform.network.cmptoast.showToast
+import org.jetbrains.compose.resources.getString
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.explicit_content_blocked
+import simpmusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import org.koin.core.context.loadKoinModules
 import platform.UIKit.UIDevice
+import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
 
 private var initialized = false
 
-/** Frame rate for frames that only redraw; see the comment where it is applied. */
-private const val REDRAW_FRAME_RATE = 60f
-
 private fun initializeIosApp() {
     if (initialized) return
+    // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
+    com.maxrave.data.io.migrateIosStorage()
     com.maxrave.simpmusic.viewModel.applyPendingIosRestore()
     Logger.enableFileLogging(fileDir() + "/logs")
     // Crash reporting with iOS's own DSN, empty (off) when local.properties has none.
@@ -96,10 +124,29 @@ private fun startIosKoin() {
         loadKoinModules(viewModelModule)
     }
     // Here rather than once at launch: restartIosApp builds a new handler each time it starts Koin again.
+    val handler = getKoin().get<MediaPlayerHandler>()
     if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
-        getKoin().get<MediaPlayerHandler>().pushPlayerError = ::reportPlayerError
+        handler.pushPlayerError = ::reportPlayerError
     }
+    handler.showToast = ::showPlayerToast
     VersionManager.initialize()
+}
+
+// The handler's toasts, worded as on Android and Desktop. The handler calls from its own threads and
+// the toast is UIKit, so it is shown from the main queue.
+private fun showPlayerToast(type: ToastType) {
+    MainScope().launch {
+        val message =
+            when (type) {
+                ToastType.ExplicitContent -> getString(Res.string.explicit_content_blocked)
+                ToastType.NotDownloaded -> ComposeResUtils.getResString(ComposeResUtils.StringType.OFFLINE_ONLY_NOT_DOWNLOADED)
+                is ToastType.PlayerError ->
+                    getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, type.error)
+                is ToastType.SponsorBlockSkip ->
+                    ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category)
+            }
+        showToast(message, ToastGravity.Bottom)
+    }
 }
 
 // As Android's crashlytics pushPlayerError: the stack trace when the player gave one; otherwise the old
@@ -156,8 +203,9 @@ fun MainViewController(): platform.UIKit.UIViewController {
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
-                    add(KtorNetworkFetcherFactory(HttpClient(Darwin)))
+                    add(KtorNetworkFetcherFactory(HttpClient(getEngine())))
                 }.diskCachePolicy(CachePolicy.ENABLED)
                 .networkCachePolicy(CachePolicy.ENABLED)
                 .diskCache(
@@ -202,12 +250,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
             preferencesReady = true
         }
         if (preferencesReady) {
-            // Compose renders at the screen's maximum (120 Hz on ProMotion) and keeps that rate until a
-            // layer votes otherwise. Playback never stops animating something that only redraws (the
-            // mini player's progress, scrolling titles, the wavy ring), so the whole window was
-            // re-rendered 120 times a second for as long as music played. Every layer inherits 60 from
-            // here; a layer that moves (scrolling, screen transitions) still votes 120 for its frames.
-            Box(Modifier.fillMaxSize().preferredFrameRate(REDRAW_FRAME_RATE), propagateMinConstraints = true) { App() }
+            App()
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }

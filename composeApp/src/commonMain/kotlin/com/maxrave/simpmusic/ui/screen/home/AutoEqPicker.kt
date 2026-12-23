@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.home
 
 import androidx.compose.foundation.clickable
@@ -58,10 +77,14 @@ private val MENU_LIST_MAX_HEIGHT = 280.dp
  * it: the two rows answer two different questions — what the music should sound like, and what
  * this pair of headphones gets wrong — and nothing about them should feel like different kinds of
  * control. There are several thousand headphones, so this one carries a filter.
+ *
+ * [target] is the output whose curve is on screen, see [AutoEqViewModel.apply].
  */
 @Composable
 fun AutoEqPicker(
     label: String?,
+    target: String?,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     viewModel: AutoEqViewModel = koinViewModel(),
 ) {
@@ -78,13 +101,17 @@ fun AutoEqPicker(
     LaunchedEffect(open) {
         if (open) viewModel.onOpen()
     }
+    // With the output unknown there is nowhere for a pick to go. One already loading keeps its target.
+    LaunchedEffect(enabled) {
+        if (!enabled) open = false
+    }
 
     Box(modifier = modifier) {
         Row(
             modifier =
                 Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { open = true }
+                    .clickable(enabled = enabled) { open = true }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -158,6 +185,7 @@ fun AutoEqPicker(
                                         Modifier
                                             .fillMaxWidth()
                                             .clickable(
+                                                enabled = enabled,
                                                 // Keyed to the row, because the list is rebuilt on
                                                 // every keystroke and an unkeyed remember here
                                                 // would hand a row the previous one's slot.
@@ -165,7 +193,7 @@ fun AutoEqPicker(
                                                 indication = null,
                                             ) {
                                                 failed = false
-                                                viewModel.apply(entry) { ok ->
+                                                viewModel.apply(entry, target) { ok ->
                                                     if (ok) open = false else failed = true
                                                 }
                                             }.padding(vertical = 8.dp),

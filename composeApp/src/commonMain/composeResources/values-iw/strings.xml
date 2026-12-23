@@ -281,7 +281,6 @@
     <string name="update_playlist">עדכן פלייליסט מ-YouTube Music</string>
     <string name="backup_create_success">הגיבוי נוצר בהצלחה</string>
     <string name="backup_create_failed">יצירת הגיבוי נכשלה</string>
-    <string name="main_lyrics_provider">ספק מילים ראשי</string>
     <string name="use_ai_translation">השתמש בבינה מלאכותית לתרגום מילים</string>
     <string name="use_ai_translation_description">הפעל תרגום מילים לשירים בעזרת בינה מלאכותית</string>
     <string name="translation_language">שפת התרגום</string>

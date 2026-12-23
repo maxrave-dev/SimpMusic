@@ -1,5 +1,27 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.login
 
+import com.maxrave.simpmusic.ui.component.OfflineOnlyGate
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -218,33 +240,35 @@ fun LoginScreen(
                 }
             } else {
                 // WebView for YouTube Music login, unchanged on Android.
-                PlatformWebView(
-                    state,
-                    Config.LOG_IN_URL,
-                    aboveContent = {
-                        manualLogin()
-                    },
-                    clearCookies = true,
-                ) { url ->
-                    Logger.d("LogInScreen", "Current URL: $url")
-                    if (url == Config.YOUTUBE_MUSIC_MAIN_URL) {
-                        coroutineScope.launch {
-                            val success =
-                                createWebViewCookieManager()
-                                    .getCookie(url)
-                                    .takeIf {
-                                        it.isNotEmpty()
-                                    }?.let {
-                                        settingsViewModel.addAccount(it)
-                                    } ?: false
+                OfflineOnlyGate(onOpenDownloaded = { navController.navigate(LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams())) }) {
+                    PlatformWebView(
+                        state,
+                        Config.LOG_IN_URL,
+                        aboveContent = {
+                            manualLogin()
+                        },
+                        clearCookies = true,
+                    ) { url ->
+                        Logger.d("LogInScreen", "Current URL: $url")
+                        if (url == Config.YOUTUBE_MUSIC_MAIN_URL) {
+                            coroutineScope.launch {
+                                val success =
+                                    createWebViewCookieManager()
+                                        .getCookie(url)
+                                        .takeIf {
+                                            it.isNotEmpty()
+                                        }?.let {
+                                            settingsViewModel.addAccount(it)
+                                        } ?: false
 
-                            createWebViewCookieManager().removeAllCookies()
+                                createWebViewCookieManager().removeAllCookies()
 
-                            if (success) {
-                                viewModel.makeToast(getString(Res.string.login_success))
-                                navController.navigateUp()
-                            } else {
-                                viewModel.makeToast(getString(Res.string.login_failed))
+                                if (success) {
+                                    viewModel.makeToast(getString(Res.string.login_success))
+                                    navController.navigateUp()
+                                } else {
+                                    viewModel.makeToast(getString(Res.string.login_failed))
+                                }
                             }
                         }
                     }
