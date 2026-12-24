@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import coil3.toBitmap
 import com.maxrave.simpmusic.extension.toResizedBitmap
+import com.maxrave.simpmusic.utils.WindowsImageScaling
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -44,7 +45,7 @@ actual fun ImageBitmap.toPngByteArray(): ByteArray? {
 }
 
 actual fun coil3.Image.toImageBitmap(): ImageBitmap =
-    this.toBitmap().asComposeImageBitmap()
+    ((this as? WindowsImageScaling.ScaledImage)?.source ?: this).toBitmap().asComposeImageBitmap()
 
 // Skia bitmaps live in memory and can always be read, so a plain resize is enough here.
 actual fun ImageBitmap.toReadableBitmap(

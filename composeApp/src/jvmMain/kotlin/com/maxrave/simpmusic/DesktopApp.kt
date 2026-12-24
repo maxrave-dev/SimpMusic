@@ -67,6 +67,7 @@ import com.maxrave.simpmusic.ui.theme.isDarkTheme
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.utils.WindowsImageScaling
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.utils.TelemetrySink
 import io.sentry.metrics.SentryMetricsParameters
@@ -572,6 +573,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         ImageLoader
                             .Builder(context)
                             .components {
+                                if (desktopOsName().startsWith("Windows", ignoreCase = true)) {
+                                    add(WindowsImageScaling)
+                                }
                                 add(NetworkFirstInterceptor { imageLoader })
                                 add(
                                     OkHttpNetworkFetcherFactory(
