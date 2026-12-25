@@ -32,7 +32,6 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -41,39 +40,6 @@ import com.materialkolor.rememberDynamicColorScheme
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.simpmusic.expect.ui.SystemBarAppearanceEffect
 import com.maxrave.simpmusic.expect.ui.platformDynamicColorScheme
-
-/**
- * Semantic colors that sit outside the Material 3 ColorScheme.
- * Read them via [LocalAppColors] inside composables.
- */
-@Immutable
-data class AppColors(
-    val favorite: Color,
-    val lyricActive: Color,
-    val shimmerBackground: Color,
-    val shimmerLine: Color,
-    val overlay: Color,
-    val overlayHeavy: Color,
-)
-
-private val DarkAppColors =
-    AppColors(
-        favorite = favoriteColor,
-        lyricActive = lyricActiveColor,
-        shimmerBackground = shimmerBackground,
-        shimmerLine = shimmerLine,
-        overlay = overlay,
-        overlayHeavy = blackMoreOverlay,
-    )
-
-// Overlays stay dark in both themes: they cover artwork, where content is always light.
-private val LightAppColors =
-    DarkAppColors.copy(
-        shimmerBackground = shimmerBackgroundLight,
-        shimmerLine = shimmerLineLight,
-    )
-
-val LocalAppColors = staticCompositionLocalOf { DarkAppColors }
 
 /** The one corner every rounded artwork takes — covers, thumbnails, sleeves — as Spotify's 4dp. */
 val ArtworkShape = RoundedCornerShape(4.dp)
@@ -231,7 +197,6 @@ fun AppTheme(
                 CompositionLocalProvider(
                     LocalRippleConfiguration provides SoftRippleConfiguration,
                     LocalContentColor provides colorScheme.onSurfaceVariant,
-                    LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
                     LocalIsDarkTheme provides isDark,
                     LocalForcedDarkColorScheme provides forcedDarkScheme,
                     LocalAppColorScheme provides colorScheme,
@@ -305,7 +270,6 @@ fun ForceDarkContent(content: @Composable () -> Unit) {
                 LocalForceDarkText provides true,
                 LocalIsDarkTheme provides true,
                 LocalContentColor provides darkScheme.onSurfaceVariant,
-                LocalAppColors provides DarkAppColors,
                 content = content,
             )
         },
@@ -341,7 +305,6 @@ fun SheetTheme(content: @Composable () -> Unit) {
                 LocalSheetOverDarkScreen provides true,
                 LocalIsDarkTheme provides appIsDark,
                 LocalContentColor provides appScheme.onSurfaceVariant,
-                LocalAppColors provides if (appIsDark) DarkAppColors else LightAppColors,
                 content = content,
             )
         },

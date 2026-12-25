@@ -24,10 +24,7 @@ import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.MarqueeDefaults
@@ -102,7 +99,6 @@ import com.maxrave.domain.data.model.ui.ScreenSizeInfo
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.theme.LocalAppColors
 import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -117,40 +113,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-
-fun Modifier.shimmer(): Modifier =
-    composed {
-        val appColors = LocalAppColors.current
-        var size by remember {
-            mutableStateOf(IntSize.Zero)
-        }
-        val transition = rememberInfiniteTransition(label = "Shimmer")
-        val startOffsetX by transition.animateFloat(
-            initialValue = -2 * size.width.toFloat(),
-            targetValue = 2 * size.width.toFloat(),
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(1000),
-                ),
-            label = "Shimmer",
-        )
-
-        background(
-            brush =
-                Brush.linearGradient(
-                    colors =
-                        listOf(
-                            appColors.shimmerBackground,
-                            appColors.shimmerLine,
-                            appColors.shimmerBackground,
-                        ),
-                    start = Offset(startOffsetX, 0f),
-                    end = Offset(startOffsetX + size.width.toFloat(), size.height.toFloat()),
-                ),
-        ).onGloballyPositioned {
-            size = it.size
-        }
-    }
 
 class GreyScaleModifier : DrawModifier {
     override fun ContentDrawScope.draw() {
@@ -182,6 +144,10 @@ fun Modifier.greyScale() = this.then(GreyScaleModifier())
  * text stays put and is cut at its edge (#196). Same parameters and defaults as [basicMarquee], so
  * every call site swaps the name and nothing else. `composed` so it works wherever a Modifier is
  * built, composable scope or not.
+ *
+ * However many [iterations] are asked for, the text rests at its start after three: one long title
+ * that never stops keeps the whole screen drawing for as long as it shows. Another text, or the
+ * screen opened again, starts it over.
  */
 fun Modifier.titleMarquee(
     iterations: Int = MarqueeDefaults.Iterations,
@@ -193,7 +159,7 @@ fun Modifier.titleMarquee(
 ): Modifier =
     composed {
         if (LocalTitleMarquee.current) {
-            Modifier.basicMarquee(iterations, animationMode, repeatDelayMillis, initialDelayMillis, spacing, velocity)
+            Modifier.basicMarquee(minOf(iterations, MarqueeDefaults.Iterations), animationMode, repeatDelayMillis, initialDelayMillis, spacing, velocity)
         } else {
             Modifier
         }
