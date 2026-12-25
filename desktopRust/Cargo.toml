@@ -1,0 +1,101 @@
+[package]
+name = "simpmusic-desktop-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+default-run = "simpmusic-desktop-rust"
+
+[lib]
+name = "simpmusic_desktop"
+
+[[bin]]
+name = "simpmusic-desktop-rust"
+path = "src/main.rs"
+
+[[bin]]
+name = "simpmusic-gallery"
+path = "src/bin/gallery.rs"
+required-features = ["capture"]
+
+[dependencies]
+anyhow = "1"
+# gpui-base (behaviour without looks) comes with the kit; the styled component layer stays off.
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre"] }
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+intl_pluralrules = "=7.0.2"
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+jiff = "1.1"
+material-colors = { version = "=0.5.0", features = ["quantize"] }
+memmap2 = "0.9"
+pulldown-cmark = { version = "0.13", default-features = false }
+raw-window-handle = "0.6"
+regex = "1"
+unic-langid = "=0.9.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+# Its GTK backend stays off: Linux talks to the tray over D-Bus and needs no library for it.
+tray-icon = { version = "=0.28.0", default-features = false, features = ["ksni"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+
+[build-dependencies]
+roxmltree = "=0.21.3"
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
+# What GPUI itself uses on each system, for the few calls it does not offer (src/platform, src/ui/notify.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSColor", "NSColorSpace", "NSResponder", "NSView", "NSWindow", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSBundle", "NSNotification", "NSOperation", "NSString", "block2"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "CATransaction", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["block2", "UNNotificationSettings", "UNUserNotificationCenter"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { version = "=0.3.0", features = ["x11", "wayland"] }
+x11rb = "0.13"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-registry = "0.6"
+
+[features]
+# Draws windows to images. Only the tests and the gallery carry it, never the app people run.
+capture = ["gpui-kit/test-support", "gpui_platform/test-support"]
+
+[[test]]
+name = "rendering"
+path = "tests/rendering.rs"
+harness = false
+test = false
+required-features = ["capture"]
+
+[profile.dev]
+debug = false
+
+[profile.release]
+# The names stay: a crash report without them says nothing.
+strip = "debuginfo"
+
+# Our fork of Sonora's GPUI 0.3.0 (Apache-2.0): backdrop blur, layer blur, edge fades, layer scale and
+# corner clipping, which upstream GPUI does not have. Every crate of that workspace, one revision.
+[patch.crates-io]
+gpui = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui-macros = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_platform = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_platform_apple = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_platform_linux = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_platform_macos = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_platform_windows = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_renderer_d3d11 = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_renderer_wgpu = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_scheduler = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_shared_string = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_util = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_http_client = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_refineable = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }
+gpui_sum_tree = { git = "https://github.com/maxrave-dev/gpui", rev = "135d415dd4698f145864942637783cc78848e6da" }

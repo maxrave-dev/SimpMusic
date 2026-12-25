@@ -127,7 +127,6 @@ import com.eygraber.uri.Uri
 import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
-import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
@@ -136,8 +135,6 @@ import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
-import com.maxrave.domain.mediaservice.handler.PlaylistType
-import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
@@ -168,7 +165,7 @@ import com.maxrave.simpmusic.ui.component.HelpFeedbackSheet
 import com.maxrave.simpmusic.ui.component.HomeDiscoverSection
 import com.maxrave.simpmusic.ui.component.HomeItem
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
-import com.maxrave.simpmusic.ui.component.HomeShimmer
+import com.maxrave.simpmusic.ui.component.HomeSectionHeader
 import com.maxrave.simpmusic.ui.component.ItemArtistChart
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
@@ -183,6 +180,7 @@ import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
+import com.maxrave.simpmusic.ui.component.playRadio
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Help
 import com.maxrave.simpmusic.ui.icon.Notifications
@@ -807,7 +805,7 @@ fun HomeScreen(
                 )
             },
         ) {
-            Crossfade(targetState = loading && !offlineOnly, label = "Home Shimmer") { loading ->
+            Crossfade(targetState = loading && !offlineOnly, label = "Home loading") { loading ->
                 if (!loading) {
                     if (homeData.isEmpty() || offlineOnly) {
                         OfflineErrorState(
@@ -908,46 +906,14 @@ fun HomeScreen(
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
-                                    if (item.title == stringResource(Res.string.quick_picks)) {
-                                        AnimatedVisibility(
-                                            visible =
-                                                homeData.find {
-                                                    it.title ==
-                                                        stringResource(
-                                                            Res.string.quick_picks,
-                                                        )
-                                                } != null,
-                                        ) {
-                                            QuickPicks(
-                                                homeItem =
-                                                    (
-                                                        homeData.find {
-                                                            it.title ==
-                                                                stringResource(
-                                                                    Res.string.quick_picks,
-                                                                )
-                                                        } ?: return@AnimatedVisibility
-                                                    ).let { content ->
-                                                        content.copy(
-                                                            contents =
-                                                                content.contents.mapNotNull { ct ->
-                                                                    ct?.copy(
-                                                                        artists =
-                                                                            ct.artists?.let { art ->
-                                                                                if (art.size > 1) {
-                                                                                    art.dropLast(1)
-                                                                                } else {
-                                                                                    art
-                                                                                }
-                                                                            },
-                                                                    )
-                                                                },
-                                                        )
-                                                    },
-                                                navController = navController,
-                                                viewModel = viewModel,
-                                            )
-                                        }
+                                    val rows = item.songRows()
+                                    if (rows != null) {
+                                        SongRowsShelf(
+                                            homeItem = item,
+                                            rows = rows,
+                                            navController = navController,
+                                            viewModel = viewModel,
+                                        )
                                     } else if (item.isSongCardShelf()) {
                                         HomeDiscoverSection(
                                             data = item,
@@ -1078,16 +1044,7 @@ fun HomeScreen(
                             ),
                     )
                 } else {
-                    Column {
-                        Spacer(
-                            Modifier.height(
-                                with(LocalDensity.current) {
-                                    topAppBarHeightPx.toDp()
-                                } + 8.dp,
-                            ),
-                        )
-                        HomeShimmer()
-                    }
+                    CenterLoadingBox(Modifier.fillMaxSize())
                 }
             }
         }
@@ -1412,8 +1369,15 @@ private fun AccountAvatar(
 // column stretched across the whole screen, so every row there is capped instead.
 private val LandscapeGridItemMaxWidth = 400.dp
 
+// How many rows the songs of a shelf stand in, when YouTube stacks them (numItemsPerColumn: Quick picks, Song mixes,
+// Heard in Shorts); null for a shelf of cards. Read off the shelf, never off its title, which YouTube translates.
+private fun HomeItem.songRows(): Int? =
+    itemsPerColumn
+        ?.takeIf { it > 1 && contents.isNotEmpty() && contents.all { song -> !song?.videoId.isNullOrEmpty() } }
+        ?.coerceAtMost(contents.size)
+
 // A card shelf of songs only that leads to no page of its own ("Your daily discover"). List shelves
-// (Quick picks, Heard in Shorts) carry itemsPerColumn and keep their own look; a shelf with a More
+// (songRows) carry itemsPerColumn and keep their own look; a shelf with a More
 // page (Listen again can be all songs) keeps its cards; videos draw as wide cards, so never match.
 private fun HomeItem.isSongCardShelf(): Boolean =
     itemsPerColumn == null &&
@@ -1423,8 +1387,9 @@ private fun HomeItem.isSongCardShelf(): Boolean =
 
 @ExperimentalFoundationApi
 @Composable
-fun QuickPicks(
+fun SongRowsShelf(
     homeItem: HomeItem,
+    rows: Int,
     navController: NavController,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
@@ -1446,72 +1411,61 @@ fun QuickPicks(
         )
     }
 
+    val compact = getPlatform() == Platform.Android
     // Quick picks draws its own header, and its 8dp around the block and 5dp around the title are
     // gaps no other shelf has: on Android they stood it 8dp further off the shelf above than the rest.
-    val compact = getPlatform() == Platform.Android
+    val isQuickPicks = homeItem.title == stringResource(Res.string.quick_picks)
     Column(
         Modifier
-            .padding(vertical = if (compact) 0.dp else 8.dp)
+            .padding(vertical = if (compact || !isQuickPicks) 0.dp else 8.dp)
             .onGloballyPositioned { coordinates ->
                 with(density) {
                     widthDp = (coordinates.size.width).toDp()
                 }
             },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(Res.string.let_s_start_with_a_radio),
-                    style = typo().bodySmall,
-                )
-                Text(
-                    text = stringResource(Res.string.quick_picks),
-                    style = typo().headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = if (compact) 0.dp else 5.dp),
-                )
+        if (isQuickPicks) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(Res.string.let_s_start_with_a_radio),
+                        style = typo().bodySmall,
+                    )
+                    Text(
+                        text = stringResource(Res.string.quick_picks),
+                        style = typo().headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = if (compact) 0.dp else 5.dp),
+                    )
+                }
+                if (homeItem.playAllEndpoint != null) {
+                    SectionHeaderButton(
+                        text = stringResource(Res.string.play_all),
+                        onClick = { viewModel.playAll(homeItem) },
+                    )
+                }
             }
-            if (homeItem.playAllEndpoint != null) {
-                SectionHeaderButton(
-                    text = stringResource(Res.string.play_all),
-                    onClick = { viewModel.playAll(homeItem) },
-                )
-            }
+        } else {
+            HomeSectionHeader(data = homeItem, navController = navController, onPlayAll = { viewModel.playAll(homeItem) })
         }
         LazyHorizontalGrid(
-            rows = GridCells.Fixed(4),
-            // Four 64dp rows; 56dp on Android, where Home packs tighter (QuickPicksItem pads to match).
+            rows = GridCells.Fixed(rows),
+            // Rows of 64dp; 56dp on Android, where Home packs tighter (QuickPicksItem pads to match).
             modifier =
                 Modifier
-                    .height(if (compact) 224.dp else 256.dp)
+                    .height((if (compact) 56.dp else 64.dp) * rows)
                     .mouseDragScroll(lazyListState, snapperFlingBehavior),
             state = lazyListState,
             flingBehavior = snapperFlingBehavior,
         ) {
-            items(homeItem.contents, key = { it.hashCode() }) {
+            items(homeItem.contents) {
                 if (it != null) {
                     QuickPicksItem(
-                        onClick = {
-                            val firstQueue: Track = it.toTrack()
-                            viewModel.setQueueData(
-                                QueueData.Data(
-                                    listTracks = arrayListOf(firstQueue),
-                                    firstPlayedTrack = firstQueue,
-                                    playlistId = "RDAMVM${it.videoId}",
-                                    playlistName = "\"${it.title}\" Radio",
-                                    playlistType = PlaylistType.RADIO,
-                                    continuation = null,
-                                ),
-                            )
-                            viewModel.loadMediaItem(
-                                firstQueue,
-                                type = Config.SONG_CLICK,
-                            )
-                        },
+                        onClick = { it.playRadio(viewModel) },
                         onLongClick = {
                             track = it.toTrack()
                             bottomSheetShow = true

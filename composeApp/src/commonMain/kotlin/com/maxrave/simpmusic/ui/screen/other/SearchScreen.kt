@@ -143,7 +143,6 @@ import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
-import com.maxrave.simpmusic.ui.component.ShimmerSearchItem
 import com.maxrave.simpmusic.ui.component.SimpMusicChartButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
@@ -807,19 +806,7 @@ fun SearchScreen(
                             Crossfade(targetState = uiState) { uiState ->
                                 when (uiState) {
                                     is SearchScreenUIState.Loading -> {
-                                        // Loading state — same top inset as the results list, or
-                                        // the first shimmer row hides behind the bar and chips.
-                                        LazyColumn(
-                                            contentPadding =
-                                                PaddingValues(
-                                                    top = searchBarHeight,
-                                                    bottom = 10.dp,
-                                                ),
-                                        ) {
-                                            items(10) {
-                                                ShimmerSearchItem()
-                                            }
-                                        }
+                                        CenterLoadingBox(Modifier.fillMaxSize().padding(top = searchBarHeight))
                                     }
 
                                     is SearchScreenUIState.Success -> {

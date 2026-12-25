@@ -40,6 +40,7 @@ include(
     ":vivoAndroidApp",
     ":composeApp",
     ":desktopApp",
+    ":desktopServer",
     ":common",
     ":data",
     ":domain",
