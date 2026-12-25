@@ -1,0 +1,26 @@
+name: Build Android TV APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: "microsoft"
+          cache: 'gradle'
+      - name: Build debug APK (FOSS)
+        run: ./gradlew :tvApp:assembleDebug -PisFullBuild=false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-debug-apk
+          path: tvApp/build/outputs/apk/debug/*.apk
