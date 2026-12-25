@@ -136,6 +136,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Logger.d("MainActivity", "onNewIntent: $intent")
+        if (dispatchVoiceSearch(this, intent)) return
         viewModel.setIntent(
             GenericIntent(
                 action = intent.action,
@@ -165,7 +166,13 @@ class MainActivity : AppCompatActivity() {
             startMusicService()
         }
         Logger.d("MainActivity", "onCreate: ")
-        val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
+        val voiceSearchHandled = savedInstanceState == null && dispatchVoiceSearch(this, intent)
+        val data =
+            if (voiceSearchHandled) {
+                null
+            } else {
+                (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
+            }
         if (data != null) {
             viewModel.setIntent(
                 GenericIntent(
