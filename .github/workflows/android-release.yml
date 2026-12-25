@@ -181,9 +181,16 @@ jobs:
           name: app-foss-release
           path: androidApp/build/outputs/apk/release/*.apk
 
-  build-desktop-packages:
-    name: Build desktop packages (AppImage + Mac zip + Windows msix)
-    runs-on: ubuntu-22.04
+  # The Desktop app: desktopRust/ with desktopServer/ behind it. One Mac makes the packages of every system, with the
+  # script that makes them on ours. Same names, same Conveyor key and same package identity as the Compose app's, so
+  # they install over what people have.
+  build-desktop-release:
+    name: Build desktop packages (AppImage + Windows installer + both dmg)
+    permissions:
+      contents: read
+    # As build-ios-release: what macOS draws around a window goes by the SDK the app was linked with.
+    runs-on: xcode-27
+    timeout-minutes: 240
     defaults:
       run:
         shell: bash
@@ -199,13 +206,21 @@ jobs:
           distribution: "microsoft"
           cache: 'gradle'
 
-      - name: Install libfuse2
-        # Needed by appimagetool when wrapping the Linux app. Nothing else is
-        # required here: mpvSetupAll only downloads and untars the prebuilt
-        # native slices, so no 7-Zip, patchelf or dwarfs toolchain on the runner.
+      - name: Select Xcode
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libfuse2
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+
+      # The version is the one desktopRust/rust-toolchain.toml names. The Intel server is started once before it is
+      # packed, which takes Rosetta. mksquashfs makes the AppImage.
+      - name: Install Rust, Rosetta and squashfs
+        run: |
+          command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          (cd desktopRust && rustup toolchain install)
+          arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+          command -v mksquashfs >/dev/null || brew install squashfs
 
       - name: Update build product flavor
         run: |
@@ -215,10 +230,8 @@ jobs:
       - name: Update Sentry Secrets
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN_JVM }}
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
-          echo 'SENTRY_DSN=${{ secrets.SENTRY_DSN_JVM }}' > ./local.properties
-          echo "SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}" >> ./local.properties
+          echo "SENTRY_DSN=$SENTRY_DSN" > ./local.properties
 
       - name: Update Last.fm secrets
         env:
@@ -226,9 +239,9 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
         run: |
-          echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" >> ./local.properties
-          echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> ./local.properties
-          echo "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" >> ./local.properties
+          echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> ./local.properties
+          echo "LASTFM_SECRET=$LASTFM_SECRET" >> ./local.properties
+          echo "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID" >> ./local.properties
 
       - name: Generate aboutLibraries.json
         run: ./gradlew exportLibraryDefinitions
@@ -239,176 +252,50 @@ jobs:
           path: mpv-natives
           key: mpv-natives-${{ hashFiles('composeApp/build.gradle.kts') }}
 
-      - name: Populate mpv-natives for all OSes
-        # Conveyor is invoked by its own action further down, NOT through Gradle,
-        # so the dependsOn(":composeApp:mpvSetupAll") wired into the conveyor*
-        # tasks never fires on this path — the natives have to be staged here
-        # explicitly or the installers ship without libmpv.
-        run: ./gradlew :composeApp:mpvSetupAll --no-configuration-cache
-
-      - name: Generate Conveyor config
-        # Run writeConveyorConfig BEFORE Conveyor so the parser only reads
-        # the static generated.conveyor.conf and never tastes Gradle stdout
-        # (which can contain plugin println output and break HOCON parsing).
-        run: ./gradlew :desktopApp:writeConveyorConfig --no-configuration-cache
-
-      # Linux first: `make linux-app` emits the unpacked tree under output/
-      # that our packageConveyorAppImage task wraps into a portable AppImage.
-      # Conveyor 22.0 dropped native AppImage support, hence the wrap.
-      - name: Run Conveyor (linux-app)
-        uses: hydraulic-software/conveyor/actions/build@v22.0
+      # What desktopRust/build.sh fetches once: crates, the Windows SDK, Ubuntu's libraries, the JDKs and Conveyor.
+      - name: Cache what the script fetches
+        uses: actions/cache@v4
         with:
-          command: -Kapp.machines=linux.amd64.glibc make linux-app
-          agree_to_license: 1
-          signing_key: ${{ secrets.CONVEYOR_SIGNING_KEY }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktopRust/target/packaging/windows-sdk-*
+            desktopRust/target/packaging/xwin
+            desktopRust/target/packaging/debs
+            desktopRust/target/packaging/jmods-*
+            desktopRust/target/packaging/appimage-runtime
+            desktopRust/target/packaging/conveyor-*.zip
+          key: desktop-rust-${{ hashFiles('desktopRust/Cargo.lock', 'desktopRust/build.sh', 'desktopRust/packaging/cross/ubuntu-22.04.txt') }}
+          restore-keys: desktop-rust-
 
-      - name: Wrap Linux app tree → AppImage
-        run: ./gradlew :desktopApp:packageConveyorAppImage --no-configuration-cache
+      - name: Build the packages
+        env:
+          CONVEYOR_SIGNING_KEY: ${{ secrets.CONVEYOR_SIGNING_KEY }}
+        run: |
+          # Without it the script signs with a key made for this build, and Windows would not update what people have.
+          [ -n "$CONVEYOR_SIGNING_KEY" ] || { echo "::error::CONVEYOR_SIGNING_KEY is not set"; exit 1; }
+          desktopRust/build.sh
 
-      # `make site` builds every machine that has non-empty targets +
-      # `.appinstaller`, `.exe` wrapper, and the download.html landing
-      # page. Conveyor wipes output/ at the start, so it does NOT clobber
-      # the AppImage we already wrapped (that lives under
-      # desktopApp/build/appimage/).
-      #
-      # `-Kapp.machines=...` restricts the site build to Mac + Windows.
-      # Linux is excluded because we already produced the AppImage in
-      # the previous step. Without this restriction, `make site` re-
-      # enters Conveyor's Linux tarball pipeline as an intermediate even
-      # when `linux.amd64.targets = []`, and that intermediate fails the
-      # build with "Linux Tarball Contents for Intel" before the Mac /
-      # Windows artifacts get a chance to run.
-      - name: Run Conveyor (make site, Mac + Windows only)
-        uses: hydraulic-software/conveyor/actions/build@v22.0
-        with:
-          command: '-Kapp.machines=[mac.amd64,mac.aarch64,windows.amd64] make site'
-          agree_to_license: 1
-          signing_key: ${{ secrets.CONVEYOR_SIGNING_KEY }}
-
-      - name: Stage AppImage into output/ for upload
-        run: cp desktopApp/build/appimage/conveyor/SimpMusic-*.AppImage output/
-
-      - name: Show built artifacts
-        run: ls -lh output/
-
-      - name: Upload AppImage to run artifacts
+      - name: Upload AppImage
         uses: actions/upload-artifact@v4
         with:
           name: desktop-appimage
-          path: output/SimpMusic-*.AppImage
-
-      - name: Upload macOS zips to run artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-mac-zips
-          path: output/*-mac-*.zip
+          path: desktopRust/dist/SimpMusic-x86_64.AppImage
           if-no-files-found: error
-
-      # Bundle Windows installer = install.bat + simpmusic.crt + msix.
-      # Conveyor's default .exe wrapper + .appinstaller fetch URLs from
-      # `site.base-url` (GitHub Releases /latest/download/) which 404 for
-      # unreleased builds, so we ship our own scripts/windows/install.bat
-      # that trusts the cert and sideloads the msix offline — no network
-      # round-trip, double-click works, UAC self-elevates.
-      #
-      # Only x64 is shipped — windows.aarch64 is dropped because
-      # androidx.sqlite-bundled lacks a Windows ARM64 native (see
-      # conveyor.conf for full context). ARM Windows users get the x64
-      # msix running under Prism emulation, which works correctly.
-      - name: Bundle Windows offline installer
-        run: |
-          set -euo pipefail
-          if [ ! -f output/simpmusic.crt ]; then
-            echo "::error::output/simpmusic.crt missing — Conveyor signing must have failed"
-            exit 1
-          fi
-          msix=$(ls output/simpmusic-*.x64.msix 2>/dev/null | head -1)
-          if [ -z "$msix" ]; then
-            echo "::error::No simpmusic-*.x64.msix found in output/"
-            exit 1
-          fi
-          mkdir -p installers/
-          stage="$(mktemp -d)"
-          cp scripts/windows/install.bat "$stage/"
-          cp output/simpmusic.crt        "$stage/"
-          cp "$msix"                      "$stage/"
-          ( cd "$stage" && zip -q -j \
-            "${GITHUB_WORKSPACE}/installers/SimpMusic-Windows-installer.zip" \
-            install.bat simpmusic.crt "$(basename "$msix")" )
-          rm -rf "$stage"
-          ls -lh installers/
 
       - name: Upload Windows offline installer
         uses: actions/upload-artifact@v4
         with:
           name: desktop-windows
-          path: installers/SimpMusic-Windows-installer.zip
-
-  wrap-mac-dmg:
-    name: Wrap macOS .zip → .dmg (installer UX)
-    runs-on: macos-latest
-    needs: build-desktop-packages
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Install create-dmg + ImageMagick
-        # create-dmg = sindresorhus brew formula. ImageMagick is used to
-        # downscale the 2800x1600 source background to a sharp 1400x800
-        # bitmap using a Lanczos filter (matches the DMG window size).
-        run: brew install create-dmg imagemagick
-
-      - name: Read app version
-        id: version
-        run: |
-          VERSION=$(grep '^version-name' gradle/libs.versions.toml | head -1 | cut -d'"' -f2)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "App version: $VERSION"
-
-      - name: Download Mac .zip artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: desktop-mac-zips
-          path: mac-zips
-
-      - name: Prepare background (Lanczos resize 2800x1600 → 1400x800)
-        run: |
-          mkdir -p build/dmg
-          magick composeApp/icon/dmg-background.png \
-            -filter Lanczos -resize 1400x800 \
-            build/dmg/dmg-bg-1400x800.png
-
-      - name: Wrap each Mac .zip into a polished .dmg
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          shopt -s nullglob
-          for zip in mac-zips/simpmusic-*-mac-*.zip; do
-            arch="$(basename "$zip" | sed -nE 's/.*-mac-([a-z0-9]+)\.zip/\1/p')"
-            [[ -z "$arch" ]] && { echo "Cannot infer arch from $zip" >&2; exit 1; }
-            workdir="$(mktemp -d)"
-            unzip -q "$zip" -d "$workdir"
-            app="$(find "$workdir" -maxdepth 2 -type d -name '*.app' | head -1)"
-            [[ -d "$app" ]] || { echo "No .app inside $zip" >&2; exit 1; }
-            out="dist/SimpMusic-${VERSION}-mac-${arch}.dmg"
-            scripts/wrap-mac-dmg.sh \
-              "$app" \
-              build/dmg/dmg-bg-1400x800.png \
-              composeApp/icon/circle_app_icon.icns \
-              "$out"
-            rm -rf "$workdir"
-          done
-          ls -lh dist/
+          path: desktopRust/dist/SimpMusic-Windows-installer.zip
+          if-no-files-found: error
 
       - name: Upload Mac .dmg artifacts
         uses: actions/upload-artifact@v4
         with:
           name: desktop-mac-dmg
-          path: dist/*.dmg
+          path: desktopRust/dist/SimpMusic-*-mac-*.dmg
+          if-no-files-found: error
 
   # Full build only, unsigned IPA (users sign it themselves). Same steps as ios-ipa.yml, which builds dev.
   #
