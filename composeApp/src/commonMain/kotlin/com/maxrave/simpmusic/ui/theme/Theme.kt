@@ -134,6 +134,42 @@ private fun ColorScheme.withNeutralLightSurfaces(): ColorScheme =
         inverseOnSurface = Color(0xFFF1F1F1),
     )
 
+internal const val HITESH_DARK = "HITESH_DARK"
+internal const val HITESH_LIGHT = "HITESH_LIGHT"
+
+internal fun String.isHiteshTheme() = this == HITESH_DARK || this == HITESH_LIGHT
+
+internal val LocalHiteshTheme = staticCompositionLocalOf { false }
+
+internal val hiteshSeed = Color(0xFF008653)
+
+internal fun ColorScheme.withHiteshColors(dark: Boolean): ColorScheme =
+    copy(
+        background = if (dark) Color(0xFF123524) else Color(0xFFE3FFF0),
+        onBackground = if (dark) Color(0xFFE6FFF0) else Color(0xFF0C3324),
+        surface = if (dark) Color(0xFF123524) else Color(0xFFE3FFF0),
+        onSurface = if (dark) Color(0xFFE6FFF0) else Color(0xFF0C3324),
+        surfaceVariant = if (dark) Color(0xFF305541) else Color(0xFFBDEBD4),
+        onSurfaceVariant = if (dark) Color(0xFFBADAC9) else Color(0xFF345947),
+        surfaceBright = if (dark) Color(0xFF365E4A) else Color(0xFFF6FFFA),
+        surfaceDim = if (dark) Color(0xFF0B291D) else Color(0xFFB5DFC9),
+        surfaceContainerLowest = if (dark) Color(0xFF081F16) else Color(0xFFF7FFFB),
+        surfaceContainerLow = if (dark) Color(0xFF173D2C) else Color(0xFFD8F9E8),
+        surfaceContainer = if (dark) Color(0xFF1C4533) else Color(0xFFCDF5DF),
+        surfaceContainerHigh = if (dark) Color(0xFF254E3B) else Color(0xFFC4EFD8),
+        surfaceContainerHighest = if (dark) Color(0xFF305541) else Color(0xFFBAE8CF),
+        primary = if (dark) Color(0xFF83E5AE) else Color(0xFF00683E),
+        onPrimary = if (dark) Color(0xFF00391F) else Color(0xFFFFFFFF),
+        primaryContainer = if (dark) Color(0xFF075331) else Color(0xFF98F3BE),
+        onPrimaryContainer = if (dark) Color(0xFFAFFFD0) else Color(0xFF00391F),
+        outline = if (dark) Color(0xFF91B5A1) else Color(0xFF547864),
+        outlineVariant = if (dark) Color(0xFF426852) else Color(0xFF97C6AC),
+        inverseSurface = if (dark) Color(0xFFD9F6E6) else Color(0xFF123524),
+        inverseOnSurface = if (dark) Color(0xFF123524) else Color(0xFFE6FFF0),
+        inversePrimary = if (dark) Color(0xFF00683E) else Color(0xFF83E5AE),
+        surfaceTint = if (dark) Color(0xFF83E5AE) else Color(0xFF00683E),
+    )
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AppTheme(
@@ -149,9 +185,10 @@ fun AppTheme(
         () -> Unit,
 ) {
     val isDark = isDarkTheme(themeMode)
+    val hitesh = themeMode.isHiteshTheme()
     val isAmoled = themeMode == DataStoreManager.THEME_MODE_AMOLED
     val wallpaperScheme =
-        if (themeColorSource == DataStoreManager.THEME_COLOR_WALLPAPER) {
+        if (!hitesh && themeColorSource == DataStoreManager.THEME_COLOR_WALLPAPER) {
             platformDynamicColorScheme(isDark)?.let { scheme ->
                 if (isAmoled) scheme.copy(background = Color.Black, surface = Color.Black) else scheme
             }
@@ -159,13 +196,11 @@ fun AppTheme(
             null
         }
     val seedColor =
-        if (themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM) {
-            customThemeColor ?: seed
-        } else {
-            seed
+        when {
+            hitesh -> hiteshSeed
+            themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM -> customThemeColor ?: seed
+            else -> seed
         }
-    // Light pins the neutrals to a neutral-grey ramp (the seed otherwise tints them warm/cream);
-    // dark keeps the generated neutrals as they are.
     val colorScheme =
         wallpaperScheme
             ?: rememberDynamicColorScheme(
@@ -174,7 +209,13 @@ fun AppTheme(
                 // AMOLED theme: MaterialKolor pins background/surface to #000 and onBackground/onSurface to #FFF.
                 isAmoled = isAmoled,
                 style = PaletteStyle.TonalSpot,
-                modifyColorScheme = { cs -> if (isDark) cs else cs.withNeutralLightSurfaces() },
+                modifyColorScheme = { cs ->
+                    when {
+                        hitesh -> cs.withHiteshColors(isDark)
+                        isDark -> cs
+                        else -> cs.withNeutralLightSurfaces()
+                    }
+                },
             )
     // Immersive screens stay dark even at light theme (see [ForceDarkContent]). Resolve their scheme
     // once here instead of letting every such subtree build a palette of its own.
@@ -186,6 +227,7 @@ fun AppTheme(
                 seedColor = seedColor,
                 isDark = true,
                 style = PaletteStyle.TonalSpot,
+                modifyColorScheme = { if (hitesh) it.withHiteshColors(true) else it },
             )
         }
     SystemBarAppearanceEffect(isDark)
@@ -203,6 +245,7 @@ fun AppTheme(
                     LocalAppIsDark provides isDark,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalTitleMarquee provides titleMarquee,
+                    LocalHiteshTheme provides hitesh,
                     LocalIsAmoled provides isAmoled,
                     content = content,
                 )
@@ -322,7 +365,7 @@ fun SheetTheme(content: @Composable () -> Unit) {
 @Composable
 fun isDarkTheme(themeMode: String): Boolean =
     when (themeMode) {
-        DataStoreManager.THEME_MODE_LIGHT -> false
+        HITESH_LIGHT, DataStoreManager.THEME_MODE_LIGHT -> false
         DataStoreManager.THEME_MODE_SYSTEM -> isSystemInDarkTheme()
         DataStoreManager.THEME_MODE_AMOLED -> true
         else -> true

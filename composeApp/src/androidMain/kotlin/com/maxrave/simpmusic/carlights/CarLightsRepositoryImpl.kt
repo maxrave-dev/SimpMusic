@@ -19,6 +19,11 @@
 
 package com.maxrave.simpmusic.carlights
 
+import com.maxrave.simpmusic.ui.theme.HITESH_DARK
+import com.maxrave.simpmusic.ui.theme.HITESH_LIGHT
+import com.maxrave.simpmusic.ui.theme.hiteshSeed
+import com.maxrave.simpmusic.ui.theme.isHiteshTheme
+import com.maxrave.simpmusic.ui.theme.withHiteshColors
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
@@ -200,12 +205,15 @@ internal class CarLightsRepositoryImpl(
     ): Pair<Int, Int> {
         val isDark =
             when (mode) {
-                DataStoreManager.THEME_MODE_LIGHT -> false
-                DataStoreManager.THEME_MODE_DARK, DataStoreManager.THEME_MODE_AMOLED -> true
+                HITESH_LIGHT, DataStoreManager.THEME_MODE_LIGHT -> false
+                HITESH_DARK, DataStoreManager.THEME_MODE_DARK, DataStoreManager.THEME_MODE_AMOLED -> true
                 else -> systemDark
             }
         val scheme =
-            if (source == DataStoreManager.THEME_COLOR_WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (mode.isHiteshTheme()) {
+                dynamicColorScheme(seedColor = hiteshSeed, isDark = isDark, style = PaletteStyle.TonalSpot)
+                    .withHiteshColors(isDark)
+            } else if (source == DataStoreManager.THEME_COLOR_WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (isDark) dynamicDarkColorScheme(appContext) else dynamicLightColorScheme(appContext)
             } else {
                 val seedColor = if (source == DataStoreManager.THEME_COLOR_CUSTOM) parseThemeColorHex(customHex) ?: seed else seed

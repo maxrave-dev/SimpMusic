@@ -19,6 +19,9 @@
 
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.theme.HITESH_DARK
+import com.maxrave.simpmusic.ui.theme.HITESH_LIGHT
+import com.maxrave.simpmusic.ui.theme.isHiteshTheme
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.android_auto_summary_none
 import simpmusic.composeapp.generated.resources.android_auto
@@ -585,6 +588,8 @@ import simpmusic.composeapp.generated.resources.theme_color_default
 import simpmusic.composeapp.generated.resources.theme_color_wallpaper
 import simpmusic.composeapp.generated.resources.theme_mode_dark
 import simpmusic.composeapp.generated.resources.theme_mode_amoled
+import simpmusic.composeapp.generated.resources.theme_mode_hitesh_dark
+import simpmusic.composeapp.generated.resources.theme_mode_hitesh_light
 import simpmusic.composeapp.generated.resources.theme_mode_light
 import simpmusic.composeapp.generated.resources.theme_mode_system
 import simpmusic.composeapp.generated.resources.third_party_libraries
@@ -1034,6 +1039,8 @@ fun SettingScreen(
                                 DataStoreManager.THEME_MODE_DARK to stringResource(Res.string.theme_mode_dark),
                                 DataStoreManager.THEME_MODE_LIGHT to stringResource(Res.string.theme_mode_light),
                                 DataStoreManager.THEME_MODE_AMOLED to stringResource(Res.string.theme_mode_amoled),
+                                HITESH_DARK to stringResource(Res.string.theme_mode_hitesh_dark),
+                                HITESH_LIGHT to stringResource(Res.string.theme_mode_hitesh_light),
                             )
                         SettingItem(
                             title = stringResource(Res.string.theme),
@@ -1289,47 +1296,49 @@ fun SettingScreen(
                                 )
                             },
                         )
-                        val colorSourceLabels =
-                            buildList {
-                                add(DataStoreManager.THEME_COLOR_DEFAULT to stringResource(Res.string.theme_color_default))
-                                if (isWallpaperDynamicColorSupported()) {
-                                    add(DataStoreManager.THEME_COLOR_WALLPAPER to stringResource(Res.string.theme_color_wallpaper))
+                        if (!themeMode.isHiteshTheme()) {
+                            val colorSourceLabels =
+                                buildList {
+                                    add(DataStoreManager.THEME_COLOR_DEFAULT to stringResource(Res.string.theme_color_default))
+                                    if (isWallpaperDynamicColorSupported()) {
+                                        add(DataStoreManager.THEME_COLOR_WALLPAPER to stringResource(Res.string.theme_color_wallpaper))
+                                    }
+                                    add(DataStoreManager.THEME_COLOR_CUSTOM to stringResource(Res.string.theme_color_custom))
                                 }
-                                add(DataStoreManager.THEME_COLOR_CUSTOM to stringResource(Res.string.theme_color_custom))
-                            }
-                        SettingItem(
-                            title = stringResource(Res.string.theme_color),
-                            subtitle = colorSourceLabels.firstOrNull { it.first == themeColorSource }?.second ?: "",
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = runBlocking { getString(Res.string.theme_color) },
-                                        selectOne =
-                                            SettingAlertState.SelectData(
-                                                listSelect = colorSourceLabels.map { (it.first == themeColorSource) to it.second },
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.change) } to { state ->
-                                                val selected = state.selectOne?.getSelected()
-                                                colorSourceLabels.firstOrNull { it.second == selected }?.first?.let {
-                                                    sharedViewModel.setThemeColorSource(it)
-                                                    if (it == DataStoreManager.THEME_COLOR_CUSTOM) {
-                                                        showColorPickerDialog = true
-                                                    }
-                                                }
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            },
-                        )
-                        if (themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM) {
                             SettingItem(
-                                title = stringResource(Res.string.custom_color),
-                                subtitle = "#${customThemeColorHex.takeLast(6)}",
-                                smallSubtitle = true,
-                                onClick = { showColorPickerDialog = true },
+                                title = stringResource(Res.string.theme_color),
+                                subtitle = colorSourceLabels.firstOrNull { it.first == themeColorSource }?.second ?: "",
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.theme_color) },
+                                            selectOne =
+                                                SettingAlertState.SelectData(
+                                                    listSelect = colorSourceLabels.map { (it.first == themeColorSource) to it.second },
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    val selected = state.selectOne?.getSelected()
+                                                    colorSourceLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                        sharedViewModel.setThemeColorSource(it)
+                                                        if (it == DataStoreManager.THEME_COLOR_CUSTOM) {
+                                                            showColorPickerDialog = true
+                                                        }
+                                                    }
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
                             )
+                            if (themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM) {
+                                SettingItem(
+                                    title = stringResource(Res.string.custom_color),
+                                    subtitle = "#${customThemeColorHex.takeLast(6)}",
+                                    smallSubtitle = true,
+                                    onClick = { showColorPickerDialog = true },
+                                )
+                            }
                         }
                         SettingItem(
                             title = stringResource(Res.string.enable_liquid_glass_effect),

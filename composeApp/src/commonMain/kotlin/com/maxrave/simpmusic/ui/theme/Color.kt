@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
@@ -44,7 +45,12 @@ val desktopWindowLight = Color(0xFFFFFFFF)
 // Under the AMOLED theme the panels go pure black with the window, like every other page.
 val desktopPanelDark: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalIsAmoled.current) Color.Black else Color(0xFF121212)
+    get() =
+        when {
+            LocalIsAmoled.current -> Color.Black
+            LocalHiteshTheme.current -> MaterialTheme.colorScheme.surfaceContainer
+            else -> Color(0xFF121212)
+        }
 
 // ===== Legacy — do not add new usages =====
 
