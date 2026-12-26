@@ -1,0 +1,134 @@
+name: Build Desktop packages (AppImage, Windows, macOS)
+
+# The Desktop app in Rust for every push to dev. Same steps as build-desktop-release in android-release.yml, which
+# builds main.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'dev'
+    paths-ignore:
+      - 'README.md'
+      - 'fastlane/**'
+      - 'assets/**'
+      - '.github/**/*.md'
+      - '.github/FUNDING.yml'
+      - '.github/ISSUE_TEMPLATE/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-desktop-packages:
+    name: Build desktop packages (AppImage + Windows installer + both dmg)
+    permissions:
+      contents: read
+    # As ios-ipa.yml: what macOS draws around a window goes by the SDK the app was linked with.
+    runs-on: xcode-27
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: "microsoft"
+          cache: 'gradle'
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+
+      # The version is the one desktopRust/rust-toolchain.toml names. The Intel server is started once before it is
+      # packed, which takes Rosetta. mksquashfs makes the AppImage.
+      - name: Install Rust, Rosetta and squashfs
+        run: |
+          command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          (cd desktopRust && rustup toolchain install)
+          arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+          command -v mksquashfs >/dev/null || brew install squashfs
+
+      - name: Update build product flavor
+        run: |
+          echo "" >> ./gradle.properties
+          echo "isFullBuild=true" >> ./gradle.properties
+
+      - name: Update Sentry Secrets
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN_JVM }}
+        run: |
+          echo "SENTRY_DSN=$SENTRY_DSN" > ./local.properties
+
+      - name: Update Last.fm secrets
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+        run: |
+          echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> ./local.properties
+          echo "LASTFM_SECRET=$LASTFM_SECRET" >> ./local.properties
+          echo "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID" >> ./local.properties
+
+      - name: Generate aboutLibraries.json
+        run: ./gradlew exportLibraryDefinitions
+
+      - name: Cache mpv-natives
+        uses: actions/cache@v4
+        with:
+          path: mpv-natives
+          key: mpv-natives-${{ hashFiles('composeApp/build.gradle.kts') }}
+
+      # What desktopRust/build.sh fetches once: crates, the Windows SDK, Ubuntu's libraries, the JDKs and Conveyor.
+      - name: Cache what the script fetches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktopRust/target/packaging/windows-sdk-*
+            desktopRust/target/packaging/xwin
+            desktopRust/target/packaging/debs
+            desktopRust/target/packaging/jmods-*
+            desktopRust/target/packaging/appimage-runtime
+            desktopRust/target/packaging/conveyor-*.zip
+          key: desktop-rust-${{ hashFiles('desktopRust/Cargo.lock', 'desktopRust/build.sh', 'desktopRust/packaging/cross/ubuntu-22.04.txt') }}
+          restore-keys: desktop-rust-
+
+      - name: Build the packages
+        env:
+          CONVEYOR_SIGNING_KEY: ${{ secrets.CONVEYOR_SIGNING_KEY }}
+        run: |
+          # Without it the script signs with a key made for this build, and Windows would not update what people have.
+          [ -n "$CONVEYOR_SIGNING_KEY" ] || { echo "::error::CONVEYOR_SIGNING_KEY is not set"; exit 1; }
+          desktopRust/build.sh
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-appimage
+          path: desktopRust/dist/SimpMusic-x86_64.AppImage
+          if-no-files-found: error
+
+      - name: Upload Windows offline installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: desktopRust/dist/SimpMusic-Windows-installer.zip
+          if-no-files-found: error
+
+      - name: Upload Mac .dmg artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-mac-dmg
+          path: desktopRust/dist/SimpMusic-*-mac-*.dmg
+          if-no-files-found: error
