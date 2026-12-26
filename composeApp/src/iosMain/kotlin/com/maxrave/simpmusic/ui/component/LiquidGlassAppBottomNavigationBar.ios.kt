@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,12 +42,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,8 +68,20 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.maxrave.domain.data.player.GenericMediaItem
+import com.maxrave.domain.utils.connectArtists
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.NativeChromeTabId
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.isNativeChromeActive
+import com.maxrave.simpmusic.nativeChromeSuppressed
+import com.maxrave.simpmusic.onNativeExpandBar
+import com.maxrave.simpmusic.onNativeNextTrack
+import com.maxrave.simpmusic.onNativeOpenNowPlaying
+import com.maxrave.simpmusic.onNativePreviousTrack
+import com.maxrave.simpmusic.onNativeStopPlayer
+import com.maxrave.simpmusic.onNativeTabSelected
+import com.maxrave.simpmusic.onNativeTogglePlayPause
+import com.maxrave.simpmusic.pushNativeChromeState
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
@@ -75,6 +90,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.screen.MiniPlayer
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlin.reflect.KClass
 
 private const val TAG = "LiquidGlassAppBottomNavigationBar"
@@ -103,10 +119,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
     liquidGlass: Boolean,
     reloadDestinationIfNeeded: (KClass<*>) -> Unit,
 ) {
-    val layer = rememberGraphicsLayer()
-    val searchFabInteraction = rememberGlassInteraction()
-    // Only the glass reads what is behind it.
-    val luminance = rememberGlassLuminance(layer, enabled = liquidGlass)
+    // On iOS 26+, always render the real Apple SwiftUI Liquid Glass host chrome (default ON).
+    val useNativeChrome = isNativeChromeActive()
 
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()
     // MiniPlayer visibility: derived, never stored.
@@ -245,6 +259,167 @@ actual fun LiquidGlassAppBottomNavigationBar(
     val density = LocalDensity.current
     val homeIndicatorInset = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
     val bottomGap = (homeIndicatorInset - 13.dp).coerceAtLeast(8.dp)
+
+    if (useNativeChrome) {
+        val controllerState by viewModel.controllerState.collectAsStateWithLifecycle()
+        val isDarkTheme = LocalIsDarkTheme.current
+        val isSuppressed = nativeChromeSuppressed
+        val song = nowPlayingData?.songEntity
+        val latestProgress = remember { DoubleArray(1) }
+        val selectedTabId =
+            when (selectedIndex) {
+                BottomNavScreen.Home.ordinal -> NativeChromeTabId.HOME
+                BottomNavScreen.MixForYou.ordinal -> NativeChromeTabId.MIX_FOR_YOU
+                BottomNavScreen.Analytics.ordinal -> NativeChromeTabId.ANALYTICS
+                BottomNavScreen.Library.ordinal -> NativeChromeTabId.LIBRARY
+                BottomNavScreen.Search.ordinal -> NativeChromeTabId.SEARCH
+                else -> NativeChromeTabId.HOME
+            }
+        val availableTabsMask =
+            NativeChromeTabId.MASK_HOME or
+                NativeChromeTabId.MASK_LIBRARY or
+                NativeChromeTabId.MASK_SEARCH or
+                (if (showMixForYouTab) NativeChromeTabId.MASK_MIX_FOR_YOU else 0) or
+                (if (showAnalyticsTab) NativeChromeTabId.MASK_ANALYTICS else 0)
+
+        val currentSelectTab by rememberUpdatedState { tabId: Int ->
+            val targetOrdinal =
+                when (tabId) {
+                    NativeChromeTabId.HOME -> BottomNavScreen.Home.ordinal
+                    NativeChromeTabId.MIX_FOR_YOU -> BottomNavScreen.MixForYou.ordinal
+                    NativeChromeTabId.ANALYTICS -> BottomNavScreen.Analytics.ordinal
+                    NativeChromeTabId.LIBRARY -> BottomNavScreen.Library.ordinal
+                    NativeChromeTabId.SEARCH -> BottomNavScreen.Search.ordinal
+                    else -> BottomNavScreen.Home.ordinal
+                }
+            selectTab(targetOrdinal)
+        }
+        val currentOpenNowPlaying by rememberUpdatedState(onOpenNowPlaying)
+        val currentTogglePlayPause by rememberUpdatedState<() -> Unit> { viewModel.onUIEvent(UIEvent.PlayPause) }
+        val currentNextTrack by rememberUpdatedState<() -> Unit> { viewModel.onUIEvent(UIEvent.Next) }
+        val currentPreviousTrack by rememberUpdatedState<() -> Unit> { viewModel.onUIEvent(UIEvent.Previous) }
+        val currentExpandBar by rememberUpdatedState { isExpanded = true }
+        val currentStopPlayer by rememberUpdatedState {
+            viewModel.stopPlayer()
+            viewModel.isServiceRunning = false
+        }
+
+        val title = song?.title.orEmpty()
+        val artist = song?.artistName?.connectArtists().orEmpty()
+        val artworkUrl = song?.thumbnails.orEmpty()
+        val isPlaying = controllerState.isPlaying
+
+        val latestVisible by rememberUpdatedState(!isSuppressed)
+        val latestExpanded by rememberUpdatedState(isExpanded)
+        val latestSelectedTabId by rememberUpdatedState(selectedTabId)
+        val latestTabsMask by rememberUpdatedState(availableTabsMask)
+        val latestShowMini by rememberUpdatedState(isShowMiniPlayer)
+        val latestTitle by rememberUpdatedState(title)
+        val latestArtist by rememberUpdatedState(artist)
+        val latestArtwork by rememberUpdatedState(artworkUrl)
+        val latestIsPlaying by rememberUpdatedState(isPlaying)
+        val latestIsDark by rememberUpdatedState(isDarkTheme)
+
+        DisposableEffect(Unit) {
+            onNativeTabSelected = { currentSelectTab(it) }
+            onNativeOpenNowPlaying = { currentOpenNowPlaying() }
+            onNativeTogglePlayPause = { currentTogglePlayPause() }
+            onNativeNextTrack = { currentNextTrack() }
+            onNativePreviousTrack = { currentPreviousTrack() }
+            onNativeExpandBar = { currentExpandBar() }
+            onNativeStopPlayer = { currentStopPlayer() }
+            onDispose {
+                onNativeTabSelected = null
+                onNativeOpenNowPlaying = null
+                onNativeTogglePlayPause = null
+                onNativeNextTrack = null
+                onNativePreviousTrack = null
+                onNativeExpandBar = null
+                onNativeStopPlayer = null
+                pushNativeChromeState(
+                    isVisible = false,
+                    isExpanded = true,
+                    selectedTabId = NativeChromeTabId.HOME,
+                    availableTabsMask = NativeChromeTabId.MASK_HOME or NativeChromeTabId.MASK_LIBRARY or NativeChromeTabId.MASK_SEARCH,
+                    showMiniPlayer = false,
+                    title = "",
+                    artist = "",
+                    artworkUrl = "",
+                    isPlaying = false,
+                    progress = 0.0,
+                    isDarkTheme = latestIsDark,
+                )
+            }
+        }
+
+        // Collect progress ticks without recomposing the navigation bar composable.
+        LaunchedEffect(Unit) {
+            viewModel.timeline.collect { timeline ->
+                val p =
+                    if (timeline.total > 0L && timeline.current >= 0L) {
+                        (timeline.current.toDouble() / timeline.total.toDouble()).coerceIn(0.0, 1.0)
+                    } else {
+                        0.0
+                    }
+                latestProgress[0] = p
+                pushNativeChromeState(
+                    isVisible = latestVisible,
+                    isExpanded = latestExpanded,
+                    selectedTabId = latestSelectedTabId,
+                    availableTabsMask = latestTabsMask,
+                    showMiniPlayer = latestShowMini,
+                    title = latestTitle,
+                    artist = latestArtist,
+                    artworkUrl = latestArtwork,
+                    isPlaying = latestIsPlaying,
+                    progress = p,
+                    isDarkTheme = latestIsDark,
+                )
+            }
+        }
+
+        LaunchedEffect(
+            isSuppressed,
+            isExpanded,
+            selectedTabId,
+            availableTabsMask,
+            isShowMiniPlayer,
+            title,
+            artist,
+            artworkUrl,
+            isPlaying,
+            isDarkTheme,
+        ) {
+            pushNativeChromeState(
+                isVisible = !isSuppressed,
+                isExpanded = isExpanded,
+                selectedTabId = selectedTabId,
+                availableTabsMask = availableTabsMask,
+                showMiniPlayer = isShowMiniPlayer,
+                title = title,
+                artist = artist,
+                artworkUrl = artworkUrl,
+                isPlaying = isPlaying,
+                progress = latestProgress[0],
+                isDarkTheme = isDarkTheme,
+            )
+        }
+
+        // Reserve the native SwiftUI Liquid Glass bar footprint so scrolled content clears it cleanly.
+        val reservedHeight =
+            if (isShowMiniPlayer) {
+                BarHeight + 10.dp + 56.dp + homeIndicatorInset
+            } else {
+                BarHeight + homeIndicatorInset
+            }
+        Spacer(modifier = Modifier.fillMaxWidth().height(reservedHeight))
+        return
+    }
+
+    val layer = rememberGraphicsLayer()
+    val searchFabInteraction = rememberGlassInteraction()
+    // Only Compose's simulated glass (iOS 16-25 fallback) reads what is behind it.
+    val luminance = rememberGlassLuminance(layer, enabled = liquidGlass)
     BoxWithConstraints(
         modifier =
             Modifier

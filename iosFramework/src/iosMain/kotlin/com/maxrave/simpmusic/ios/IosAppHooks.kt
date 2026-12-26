@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.ios
 
 import com.maxrave.simpmusic.MetricsBridge
+import com.maxrave.simpmusic.NativeChromeBridge
 import com.maxrave.simpmusic.WebViewLinkBridge
 import com.maxrave.simpmusic.cast.CastBridge
 
@@ -39,6 +40,24 @@ fun iosSetCastBridge(bridge: CastBridge) = com.maxrave.simpmusic.iosSetCastBridg
 fun iosSetMetricsBridge(bridge: MetricsBridge) = com.maxrave.simpmusic.iosSetMetricsBridge(bridge)
 
 fun iosSetWebViewLinkBridge(bridge: WebViewLinkBridge) = com.maxrave.simpmusic.iosSetWebViewLinkBridge(bridge)
+
+fun iosSetNativeChromeBridge(bridge: NativeChromeBridge) = com.maxrave.simpmusic.iosSetNativeChromeBridge(bridge)
+
+fun iosNativeSelectTab(tabId: Int) = com.maxrave.simpmusic.iosNativeSelectTab(tabId)
+
+fun iosNativeOpenNowPlaying() = com.maxrave.simpmusic.iosNativeOpenNowPlaying()
+
+fun iosNativeTogglePlayPause() = com.maxrave.simpmusic.iosNativeTogglePlayPause()
+
+fun iosNativeNextTrack() = com.maxrave.simpmusic.iosNativeNextTrack()
+
+fun iosNativePreviousTrack() = com.maxrave.simpmusic.iosNativePreviousTrack()
+
+fun iosNativeExpandBar() = com.maxrave.simpmusic.iosNativeExpandBar()
+
+fun iosNativeStopPlayer() = com.maxrave.simpmusic.iosNativeStopPlayer()
+
+fun iosNativeScrollToTop() = com.maxrave.simpmusic.iosNativeScrollToTop()
 
 /** What Swift's GoogleCast listeners report (CastBridge.swift); composeApp's own object is not exported. */
 object CastEvents {

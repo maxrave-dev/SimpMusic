@@ -12,9 +12,25 @@ name: Build iOS IPA (unsigned)
 
 on:
   workflow_dispatch:
+    inputs:
+      rebuild_kotlin:
+        description: 'Force rebuilding Kotlin framework (ignore framework cache)'
+        required: false
+        type: boolean
+        default: false
+      runner:
+        description: 'ARM64 macOS runner pool (xcode-27 matches upstream and finishes in ~16m)'
+        required: false
+        type: choice
+        default: xcode-27
+        options:
+          - xcode-27
+          - macos-26
+          - macos-15
   push:
     branches:
       - 'dev'
+      - 'main'
     paths-ignore:
       - 'README.md'
       - 'fastlane/**'
@@ -33,28 +49,34 @@ on:
       - '.github/ISSUE_TEMPLATE/**'
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-ipa:
     name: Build unsigned IPA
-    runs-on: xcode-27
-    timeout-minutes: 120
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 1
           submodules: 'recursive'
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: 21
-          distribution: "microsoft"
-          cache: 'gradle'
 
       - name: Select Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcode_app=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$xcode_app" ]; then
+            echo "::error::No Xcode 26 or 27 found on this runner. Installed:"
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          echo "Using $xcode_app"
+          sudo xcode-select -s "$xcode_app"
           xcodebuild -version
 
       - name: Read versions
@@ -63,12 +85,34 @@ jobs:
           echo "kotlin=$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["kotlin"])')" >> "$GITHUB_OUTPUT"
           echo "app=$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["version-name"])')" >> "$GITHUB_OUTPUT"
           echo "xcode=$(xcodebuild -version | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "core=$(git -C core rev-parse HEAD 2>/dev/null || echo unknown)" >> "$GITHUB_OUTPUT"
 
-      # The Kotlin/Native toolchain and the per-library release caches live here; without it every run
-      # downloads the toolchain and rebuilds every library's cache. The key follows the dependencies, so
-      # a dependency bump saves a fresh copy, restored from the closest older one.
-      - name: Cache Kotlin/Native
-        uses: actions/cache@v4
+      # Cache the compiled ComposeApp.framework + Compose resources keyed on Kotlin/core/Compose sources.
+      # When only Swift or Xcode files change, this hits and skips the ~25 min Kotlin build completely (~2 min IPA).
+      - name: Restore built Kotlin framework
+        id: fw-cache
+        if: inputs.rebuild_kotlin != true
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            iosFramework/build/bin/iosArm64/releaseFramework/ComposeApp.framework
+            composeApp/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources
+          key: ios-fw-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.kotlin }}-${{ steps.versions.outputs.xcode }}-${{ steps.versions.outputs.core }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'composeApp/src/**', 'iosFramework/src/**', 'scripts/build-ios-framework.py') }}
+
+      - name: Set up JDK 21
+        if: steps.fw-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v5
+        with:
+          java-version: 21
+          distribution: "microsoft"
+          cache: 'gradle'
+
+      # The Kotlin/Native toolchain and per-library release caches live in ~/.konan.
+      # Split into restore + immediate save so an Xcode failure never throws away a finished Kotlin build.
+      - name: Restore Kotlin/Native cache
+        id: konan-cache
+        if: steps.fw-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v5
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.kotlin }}-${{ steps.versions.outputs.xcode }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts') }}
@@ -76,17 +120,20 @@ jobs:
             konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.kotlin }}-${{ steps.versions.outputs.xcode }}-
 
       - name: Update build product flavor
+        if: steps.fw-cache.outputs.cache-hit != 'true'
         run: |
           echo "" >> ./gradle.properties
           echo "isFullBuild=true" >> ./gradle.properties
 
       - name: Update Sentry Secrets
+        if: steps.fw-cache.outputs.cache-hit != 'true'
         env:
           SENTRY_DSN_IOS: ${{ secrets.SENTRY_DSN_IOS }}
         run: |
           echo "SENTRY_DSN_IOS=$SENTRY_DSN_IOS" > ./local.properties
 
       - name: Update Last.fm secrets
+        if: steps.fw-cache.outputs.cache-hit != 'true'
         env:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
@@ -97,17 +144,64 @@ jobs:
           echo "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID" >> ./local.properties
 
       # Built here rather than by Xcode's build phase (SKIP_KOTLIN_BUILD below), so the heap and the
-      # release cache can be set for this runner.
+      # release cache can be set for this runner. Intel runners have 14 GB RAM / 4 CPUs; arm64 runners
+      # have 7 GB RAM / 3 CPUs, so tune heap and workers accordingly while staying --no-daemon to keep
+      # clang/LLVM memory headroom free.
       - name: Build Kotlin framework (Release)
-        run: >-
-          python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64
-          -Pkotlin.native.binary.enableReleaseBinaryCache=true
-          "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
-          --max-workers=2
+        id: kotlin-build
+        if: steps.fw-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ "${{ runner.arch }}" = "X64" ]; then
+            HEAP="-Xmx6g"
+            WORKERS="2"
+          else
+            HEAP="-Xmx4g"
+            WORKERS="2"
+          fi
+          python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64 \
+            -Pkotlin.native.binary.enableReleaseBinaryCache=true \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            "-Dorg.gradle.jvmargs=${HEAP} -XX:+UseParallelGC" \
+            --no-daemon \
+            --max-workers="$WORKERS"
+
+      # Save both caches immediately after Kotlin succeeds (even if Xcode archive fails later).
+      - name: Save Kotlin/Native cache
+        if: steps.fw-cache.outputs.cache-hit != 'true' && steps.konan-cache.outputs.cache-hit != 'true' && steps.kotlin-build.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan-cache.outputs.cache-primary-key }}
+
+      - name: Save built Kotlin framework
+        if: steps.fw-cache.outputs.cache-hit != 'true' && steps.kotlin-build.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            iosFramework/build/bin/iosArm64/releaseFramework/ComposeApp.framework
+            composeApp/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources
+          key: ios-fw-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.kotlin }}-${{ steps.versions.outputs.xcode }}-${{ steps.versions.outputs.core }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'composeApp/src/**', 'iosFramework/src/**', 'scripts/build-ios-framework.py') }}
+
+      - name: Verify ComposeApp.framework
+        run: |
+          set -euo pipefail
+          fw="iosFramework/build/bin/iosArm64/releaseFramework/ComposeApp.framework"
+          if [ ! -d "$fw" ]; then
+            found=$(find iosFramework/build -maxdepth 6 \( -name '*.framework' -o -name 'ComposeApp' \) 2>/dev/null | head -n 20 | tr '\n' ' ' || true)
+            echo "::error::Missing $fw — found: ${found:-none}"
+            exit 1
+          fi
+          echo "::notice::ComposeApp.framework contents: $(ls -1 "$fw" | tr '\n' ' ')"
+          echo "::notice::ComposeApp arch: $(lipo -info "$fw/ComposeApp" 2>&1 || true)"
+          test -f "$fw/Modules/module.modulemap" || { echo "::error::Missing $fw/Modules/module.modulemap"; exit 1; }
+          test -f "$fw/Headers/ComposeApp.h" || { echo "::error::Missing $fw/Headers/ComposeApp.h"; exit 1; }
+          du -sh "$fw"
 
       - name: Archive app (unsigned)
         run: |
-          xcodebuild archive \
+          set -euo pipefail
+          mkdir -p build/ios
+          if ! xcodebuild archive \
             -project iosApp/SimpMusic.xcodeproj \
             -scheme SimpMusic \
             -configuration Release \
@@ -117,7 +211,20 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            SKIP_KOTLIN_BUILD=YES
+            KOTLIN_TARGET=iosArm64 \
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO \
+            SKIP_KOTLIN_BUILD=YES 2>&1 | tee build/ios/archive.log; then
+            {
+              echo "### xcodebuild archive failed"
+              echo '```'
+              grep -E "error:|BUILD FAILED|fatal error:|Undefined symbols|ld: |No such module|cannot find" build/ios/archive.log | tail -n 80 || tail -n 80 build/ios/archive.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|fatal error:|No such module" build/ios/archive.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done || true
+            exit 65
+          fi
 
       - name: Package IPA
         id: ipa
@@ -151,3 +258,16 @@ jobs:
           name: ios-ipa
           path: dist/${{ steps.ipa.outputs.name }}
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="v${{ steps.versions.outputs.app }}-ios-${GITHUB_SHA::7}"
+          ipa="dist/${{ steps.ipa.outputs.name }}"
+          gh release create "$tag" "$ipa" \
+            --title "SimpMusic iOS v${{ steps.versions.outputs.app }} (${GITHUB_SHA::7})" \
+            --notes "Unsigned iOS IPA built with native SwiftUI Liquid Glass shell (iOS 26+)." \
+            --latest

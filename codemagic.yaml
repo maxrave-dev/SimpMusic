@@ -1,0 +1,114 @@
+workflows:
+  ios-unsigned-ipa:
+    name: SimpMusic iOS (unsigned IPA)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      java: 21
+    cache:
+      cache_paths:
+        - ~/.konan
+        - ~/.gradle/caches
+        - ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: dev
+          include: true
+          source: true
+        - pattern: main
+          include: true
+          source: true
+    scripts:
+      - name: Initialize submodules
+        script: |
+          set -euo pipefail
+          git submodule update --init --recursive
+
+      - name: Verify Xcode 26+
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          major=$(xcodebuild -version | head -n 1 | awk '{print $2}' | cut -d. -f1)
+          if [ "$major" -lt 26 ]; then
+            echo "Xcode 26+ required for iOS 26 Liquid Glass SDK (found $major)" >&2
+            exit 1
+          fi
+
+      - name: Configure Gradle & optional secrets
+        script: |
+          set -euo pipefail
+          echo "" >> ./gradle.properties
+          echo "isFullBuild=true" >> ./gradle.properties
+          {
+            echo "SENTRY_DSN_IOS=${SENTRY_DSN_IOS:-}"
+            echo "LASTFM_API_KEY=${LASTFM_API_KEY:-}"
+            echo "LASTFM_SECRET=${LASTFM_SECRET:-}"
+            echo "DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}"
+          } > ./local.properties
+
+      - name: Build Kotlin framework (Release)
+        script: |
+          set -euo pipefail
+          python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64 \
+            -Pkotlin.native.binary.enableReleaseBinaryCache=true \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC" \
+            --no-daemon \
+            --max-workers=2
+
+      - name: Verify ComposeApp.framework
+        script: |
+          set -euo pipefail
+          fw="iosFramework/build/bin/iosArm64/releaseFramework/ComposeApp.framework"
+          test -d "$fw" || { echo "Missing $fw" >&2; exit 1; }
+          test -f "$fw/Modules/module.modulemap" || { echo "Missing $fw/Modules/module.modulemap" >&2; exit 1; }
+          test -f "$fw/Headers/ComposeApp.h" || { echo "Missing $fw/Headers/ComposeApp.h" >&2; exit 1; }
+          lipo -info "$fw/ComposeApp"
+          du -sh "$fw"
+
+      - name: Archive app (unsigned)
+        script: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project iosApp/SimpMusic.xcodeproj \
+            -scheme SimpMusic \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/ios/SimpMusic.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            KOTLIN_TARGET=iosArm64 \
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            SKIP_KOTLIN_BUILD=YES
+
+      - name: Package IPA
+        script: |
+          set -euo pipefail
+          app=$(find build/ios/SimpMusic.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -type d | head -n 1)
+          test -n "$app" || { echo "No .app in the archive" >&2; exit 1; }
+          ver=$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["version-name"])')
+          sha="${CM_COMMIT:0:7}"
+          name="SimpMusic-${ver}-${sha:-local}-unsigned.ipa"
+          rm -rf build/ios/Payload && mkdir -p build/ios/Payload dist
+          cp -R "$app" build/ios/Payload/
+          signed="build/ios/Payload/$(basename "$app")"
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+            '<plist version="1.0"><dict/></plist>' > build/ios/empty.entitlements
+          for fw in "$signed"/Frameworks/*.framework; do
+            [ -d "$fw" ] || continue
+            codesign --force --sign - "$fw"
+          done
+          codesign --force --sign - --entitlements build/ios/empty.entitlements "$signed"
+          codesign --verify --deep --strict "$signed"
+          (cd build/ios && zip -qry "../../dist/$name" Payload)
+          unzip -tq "dist/$name"
+          ls -lh "dist/$name"
+    artifacts:
+      - dist/*.ipa

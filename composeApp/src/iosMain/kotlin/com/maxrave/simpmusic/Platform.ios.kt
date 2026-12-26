@@ -22,3 +22,9 @@ package com.maxrave.simpmusic
 actual fun getPlatform(): Platform = Platform.iOS
 
 internal actual fun desktopOsName(): String = "jvm"
+
+internal actual fun isNativeLiquidGlassActive(): Boolean = isNativeChromeActive()
+
+internal actual fun setNativeChromeHiddenByOverlay(hidden: Boolean) {
+    setNativeChromeSuppressed(hidden)
+}

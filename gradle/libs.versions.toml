@@ -1,7 +1,7 @@
 [versions]
 # App version
-version-name = "2.9.0"
-version-code = "66"
+version-name = "3.0.0"
+version-code = "67"
 
 android = "9.5.3"
 kotlin = "2.5.0"

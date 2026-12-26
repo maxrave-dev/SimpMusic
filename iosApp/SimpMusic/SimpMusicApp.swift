@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         GoogleCastBridge.setUp()
         IosAppHooksKt.iosSetMetricsBridge(bridge: SentryMetricsBridge())
         IosAppHooksKt.iosSetWebViewLinkBridge(bridge: InAppWebViewLinkBridge())
+        if #available(iOS 26.0, *) {
+            NativeChromeBridgeImpl.register()
+        }
         return true
     }
 
@@ -120,8 +123,15 @@ struct SimpMusicApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ComposeRoot().ignoresSafeArea()
-                .onOpenURL { IosDeepLinksKt.handleIosUrl(url: $0.absoluteString) }
+            ZStack(alignment: .bottom) {
+                ComposeRoot().ignoresSafeArea()
+                StatusBarTapOverlay().ignoresSafeArea()
+                if #available(iOS 26.0, *) {
+                    NativeLiquidGlassOverlay(model: NativeChromeModel.shared, progressModel: MiniProgressModel.shared)
+                        .ignoresSafeArea(.keyboard, edges: .bottom)
+                }
+            }
+            .onOpenURL { IosDeepLinksKt.handleIosUrl(url: $0.absoluteString) }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { IosAppHooksKt.iosAppDidBecomeActive() }
@@ -144,4 +154,41 @@ struct ComposeRoot: UIViewControllerRepresentable {
         return controller
     }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
+}
+
+/// Restores iOS's native "tap the status bar to scroll to top" gesture for Compose screens.
+/// Uses UIKit `hitTest` so only taps strictly inside the top status-bar safe area are observed;
+/// every touch below the status bar returns `nil` and reaches Compose with zero delay.
+struct StatusBarTapOverlay: UIViewRepresentable {
+    func makeUIView(context: Context) -> StatusBarTapView {
+        StatusBarTapView()
+    }
+
+    func updateUIView(_ uiView: StatusBarTapView, context: Context) {}
+}
+
+final class StatusBarTapView: UIView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+        tap.cancelsTouchesInView = false
+        addGestureRecognizer(tap)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let topInset = max(safeAreaInsets.top, window?.safeAreaInsets.top ?? 0)
+        guard topInset > 0, point.y >= 0, point.y < topInset, bounds.contains(point) else {
+            return nil
+        }
+        return self
+    }
+
+    @objc private func handleTap() {
+        IosAppHooksKt.iosNativeScrollToTop()
+    }
 }
