@@ -144,6 +144,7 @@ pub(in crate::ui) fn open(report: Report, cx: &mut App) {
             title: Some(CrashNotice::WINDOW_TITLE.into()),
             ..TitlebarOptions::default()
         }),
+        app_id: Some(crate::platform::APP_ID.into()),
         ..WindowOptions::default()
     };
     let opening = gpui_kit::open_window(options, cx, move |window, cx| {

@@ -83,6 +83,7 @@ pub fn open(cx: &mut App) {
             window_background: WindowBackgroundAppearance::Transparent,
             // It rounds itself, but Windows 10 would put a square line and shadow around it.
             frame_radius: cfg!(windows).then(|| px(12.)),
+            app_id: Some(crate::platform::APP_ID.into()),
             ..Default::default()
         },
         cx,

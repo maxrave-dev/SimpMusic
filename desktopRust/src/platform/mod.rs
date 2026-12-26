@@ -51,8 +51,10 @@ pub use instance::{Start, claim, directory, link};
 #[cfg(target_os = "macos")]
 pub(crate) use native::{SystemLine, voice_over, window_of};
 
-/// How the desktop environments know the app; the .desktop file names it too.
-pub const APP_ID: &str = "SimpMusic";
+/// How the desktop environments know the app: the name of its .desktop file, which names it too (packaging/linux.sh).
+/// AppImageLauncher adds an entry of its own for every AppImage, and GNOME takes any of those with this class unless
+/// ours is called exactly like it.
+pub const APP_ID: &str = "com-maxrave-simpmusic-MainKt";
 
 struct Desktop {
     window: AnyWindowHandle,

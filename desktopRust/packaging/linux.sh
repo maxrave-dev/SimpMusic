@@ -49,7 +49,7 @@ Exec=simpmusic %u
 Icon=simpmusic
 Terminal=false
 Categories=Audio;AudioVideo;
-StartupWMClass=SimpMusic
+StartupWMClass=com-maxrave-simpmusic-MainKt
 MimeType=x-scheme-handler/simpmusic;x-scheme-handler/wordbyword;
 DESKTOP
 
@@ -71,8 +71,8 @@ DESKTOP_DIR="$HOME/.local/share/applications"
 ENTRY=com-maxrave-simpmusic-MainKt.desktop
 mkdir -p "$DESKTOP_DIR"
 {
-    grep -v '^Exec=' "$HERE/simpmusic.desktop"
-    printf 'Exec="%s" %%u\n' "${APPIMAGE:-$SELF}"
+    grep -v -e '^Exec=' -e '^Icon=' "$HERE/simpmusic.desktop"
+    printf 'Icon=%s\nExec="%s" %%u\n' "$ICON_DIR/simpmusic.png" "${APPIMAGE:-$SELF}"
 } > "$DESKTOP_DIR/$ENTRY"
 update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
 xdg-mime default "$ENTRY" x-scheme-handler/simpmusic x-scheme-handler/wordbyword 2>/dev/null || true
