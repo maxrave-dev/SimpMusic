@@ -34,3 +34,9 @@ sealed class Platform {
 expect fun getPlatform(): Platform
 
 internal expect fun desktopOsName(): String
+
+/** True when the host shell renders real native Apple iOS 26+ Liquid Glass chrome. */
+internal expect fun isNativeLiquidGlassActive(): Boolean
+
+/** Temporarily hides native floating chrome while full-screen overlays (Now Playing, video) are open. */
+internal expect fun setNativeChromeHiddenByOverlay(hidden: Boolean)

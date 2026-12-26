@@ -150,8 +150,6 @@ import com.maxrave.simpmusic.utils.normalizedRoomCode
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -209,7 +207,10 @@ fun App(
     // Every time the app comes on screen; the ViewModel stops asking once it has an answer.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.checkYouTubeSession() }
 
-    val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val nativeLiquidGlass = remember { isNativeLiquidGlassActive() }
+    val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(
+        if (nativeLiquidGlass) TRUE else DataStoreManager.FALSE,
+    )
     val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
     val liquidGlassTint by viewModel.getLiquidGlassTint().collectAsStateWithLifecycle(LiquidGlassLook.DEFAULT)
     // Keyed on the stored value only: the Settings slider writes LiquidGlassLook live while dragged,
@@ -282,9 +283,6 @@ fun App(
     LaunchedEffect(isShowNowPlaylistScreen) {
         if (isShowNowPlaylistScreen) userStarted = true
     }
-
-    val hazeState =
-        rememberHazeState()
 
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
@@ -603,13 +601,23 @@ fun App(
     }
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
+    val useNativePhoneGlass = nativeLiquidGlass && !isTablet
+    // On iOS 26+ phones, always default to real Apple SwiftUI Liquid Glass even if DataStore stores FALSE.
+    val effectiveLiquidGlass = if (useNativePhoneGlass) true else isLiquidGlassEnabled == TRUE
+
+    LaunchedEffect(useNativePhoneGlass, isShowNowPlaylistScreen, isInFullscreen, isNavBarVisible) {
+        if (useNativePhoneGlass) {
+            setNativeChromeHiddenByOverlay(isShowNowPlaylistScreen || isInFullscreen || !isNavBarVisible)
+        }
+    }
 
     AppTheme(
         themeMode = themeMode,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),
-        // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
-        liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
+        // On iOS 26+ phones, real Apple Liquid Glass runs natively in SwiftUI, so disable simulated
+        // Compose glass inside the canvas to avoid offscreen backdrop recording and keep 60/120 fps.
+        liquidGlassEnabled = if (useNativePhoneGlass) false else isLiquidGlassEnabled == TRUE,
         titleMarquee = titleMarquee,
         systemFont = systemFont,
         textSize = textSize,
@@ -696,7 +704,7 @@ fun App(
                                     isScrolledToTop = isScrolledToTop,
                                     showAnalyticsTab = showAnalyticsTab,
                                     showMixForYouTab = showMixForYouTab,
-                                    liquidGlass = isLiquidGlassEnabled == TRUE,
+                                    liquidGlass = effectiveLiquidGlass,
                                 ) { klass ->
                                     viewModel.reloadDestination(klass)
                                 }
@@ -718,7 +726,7 @@ fun App(
                     Modifier
                         .fillMaxSize()
                         .then(
-                            if (isLiquidGlassEnabled == TRUE && !isTablet) {
+                            if (effectiveLiquidGlass && !useNativePhoneGlass && !isTablet) {
                                 Modifier.layerBackdrop(backdrop)
                             } else {
                                 Modifier
@@ -859,14 +867,15 @@ fun App(
                                                 } else {
                                                     Modifier
                                                 },
-                                            ).hazeSource(hazeState),
+                                            ),
                                     ) {
                                         CompositionLocalProvider(
                                             LocalAppDialogOpen provides appDialogOpen,
                                             LocalNowPlayingOpen provides isShowNowPlaylistScreen,
                                             LocalUserStarted provides userStarted,
                                             // Glass action sheets opened from these screens refract it.
-                                            LocalAppBackdrop provides backdrop,
+                                            // Null on iOS 26+ phones where layerBackdrop is skipped for 60/120 fps.
+                                            LocalAppBackdrop provides if (useNativePhoneGlass) null else backdrop,
                                             LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
                                         ) {
                                             AppNavigationGraph(

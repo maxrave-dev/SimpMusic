@@ -192,9 +192,10 @@ private class AppViewModels : ViewModelStoreOwner {
 @OptIn(coil3.annotation.ExperimentalCoilApi::class, ExperimentalComposeUiApi::class)
 fun MainViewController(): platform.UIKit.UIViewController {
     initializeIosApp()
-    // Liquid glass flickers on real iPhones with parallel rendering on: the render thread plays back the
-    // layer the glass samples while the main thread is re-recording it, and draws an empty frame (CMP-11201).
-    return ComposeUIViewController(configure = { parallelRendering = false }) {
+    // On iOS 26+ with real native SwiftUI Liquid Glass, Compose skips layerBackdrop recording so
+    // parallelRendering can safely run Skiko Metal rendering on a dedicated thread for smooth 60/120 fps.
+    // On iOS 16-25 (Compose simulated glass fallback), keep it false to avoid CMP-11201 flickering.
+    return ComposeUIViewController(configure = { parallelRendering = isNativeChromeActive() }) {
     setSingletonImageLoaderFactory { context ->
         // Same loader as Desktop (DesktopApp.kt): 24-hour TTL with a stale-cache fallback offline,
         // and a 512 MB disk cache, kept in Library/Caches so iOS may purge it under storage pressure.
@@ -214,7 +215,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
                         .directory(imageCacheDirectory().toPath())
                         .maxSizeBytes(512L * 1024 * 1024)
                         .build(),
-                ).crossfade(true)
+                ).crossfade(false)
                 .preferEndFirstIntrinsicSize(true)
                 .build()
         imageLoader

@@ -34,13 +34,18 @@ val coreDir = File(rootDir, "core")
 val serviceDir = File(rootDir, "core/service")
 val mediaDir = File(rootDir, "core/media")
 
+val enableIos = providers.gradleProperty("enableIos").orNull?.toBoolean() == true
+
 rootProject.name = "SimpMusic"
+if (!enableIos) {
+    include(
+        ":androidApp",
+        ":vivoAndroidApp",
+        ":desktopApp",
+    )
+}
 include(
-    ":androidApp",
-    ":vivoAndroidApp",
     ":composeApp",
-    ":desktopApp",
-    ":desktopServer",
     ":common",
     ":data",
     ":domain",
@@ -71,7 +76,7 @@ include(
 )
 
 // The iOS app's framework (see iosFramework/build.gradle.kts), opt-in like composeApp's iOS targets.
-if (providers.gradleProperty("enableIos").orNull?.toBoolean() == true) include(":iosFramework")
+if (enableIos) include(":iosFramework")
 
 // core modules
 project(":common").projectDir = File(coreDir, "common")

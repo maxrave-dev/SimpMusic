@@ -13,6 +13,7 @@
 		000000000000000000000019 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* Sentry */; };
 		000000000000000000000032 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* CastBridge.swift */; };
 		000000000000000000000034 /* GoogleCastStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000035 /* GoogleCastStatic */; };
+		000000000000000000000041 /* LiquidGlassChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* LiquidGlassChrome.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +22,7 @@
 		000000000000000000000009 /* ComposeApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ComposeApp.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/ComposeApp.framework"; sourceTree = SOURCE_ROOT; };
 		000000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000033 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
+		000000000000000000000042 /* LiquidGlassChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassChrome.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +53,7 @@
 			children = (
 				000000000000000000000007 /* SimpMusicApp.swift */,
 				000000000000000000000033 /* CastBridge.swift */,
+				000000000000000000000042 /* LiquidGlassChrome.swift */,
 				000000000000000000000016 /* Assets.xcassets */,
 			);
 			path = SimpMusic;
@@ -188,6 +191,7 @@
 			files = (
 				000000000000000000000008 /* SimpMusicApp.swift in Sources */,
 				000000000000000000000032 /* CastBridge.swift in Sources */,
+				000000000000000000000041 /* LiquidGlassChrome.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

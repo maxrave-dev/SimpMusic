@@ -176,15 +176,12 @@ import kotlin.math.roundToLong
 private const val TAG = "MiniPlayer"
 
 /**
- * The mini player animates while music plays (the wavy ring for as long as it does, titles for their
- * first rounds), and on iOS each of those frames re-renders the whole window, its glass blurs
+ * The mini player animates for as long as music plays (progress retargeted every tick, the wavy ring,
+ * scrolling titles), and on iOS each of those frames re-renders the whole window, its glass blurs
  * included. Voting 30 halves those frames whenever the mini player is the only thing moving; anything
  * else that moves (a scroll, a transition) still votes its own rate.
  */
 private const val MINI_PLAYER_FRAME_RATE = 30f
-
-/** The progress moves on this often, about a pixel of the glass card's line. Every tick of the player redrew it. */
-private const val PROGRESS_STEP_MS = 200L
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -240,13 +237,22 @@ fun MiniPlayer(
         remember {
             mutableStateOf(false)
         }
-    var progress by remember { mutableFloatStateOf(0f) }
+    val (progress, setProgress) =
+        remember {
+            mutableFloatStateOf(0f)
+        }
     val (isCrossfading, setIsCrossfading) =
         remember {
             mutableStateOf(false)
         }
 
     val coroutineScope = rememberCoroutineScope()
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "",
+    )
 
     val offsetX = remember { Animatable(initialValue = 0f) }
     val offsetY = remember { Animatable(0f) }
@@ -278,11 +284,11 @@ fun MiniPlayer(
                     loading = timeline.loading
                     val prog =
                         if (timeline.total > 0L && timeline.current >= 0L) {
-                            (timeline.current - timeline.current % PROGRESS_STEP_MS).toFloat() / timeline.total
+                            timeline.current.toFloat() / timeline.total
                         } else {
                             0f
                         }
-                    progress = prog
+                    setProgress(prog)
                 }
             }
         job1.join()
@@ -314,7 +320,7 @@ fun MiniPlayer(
                 ),
             modifier =
                 modifier
-                    .preferredFrameRate(MINI_PLAYER_FRAME_RATE)
+                    .preferredFrameRate(if (getPlatform() == Platform.iOS) 60f else MINI_PLAYER_FRAME_RATE)
                     .then(
                         if (isLiquidGlassEnabled == DataStoreManager.TRUE) {
                             Modifier.liquidGlass(backdrop, layer, luminance, RoundedCornerShape(16.dp))
@@ -419,12 +425,6 @@ fun MiniPlayer(
                             ) {
                                 if (isFlat) {
                                     // Progress rides a ring around the artwork: wavy while playing, flat when paused.
-                                    // Animated here alone: the glass card's line would redraw every frame with it.
-                                    val animatedProgress by animateFloatAsState(
-                                        targetValue = progress,
-                                        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-                                        label = "",
-                                    )
                                     val ringStroke = Stroke(width = with(LocalDensity.current) { 3.dp.toPx() }, cap = StrokeCap.Round)
                                     CircularWavyProgressIndicator(
                                         progress = { animatedProgress },
@@ -601,7 +601,7 @@ fun MiniPlayer(
                     ) {
                         LeftToRight {
                             LinearProgressIndicator(
-                                progress = { progress },
+                                progress = { animatedProgress },
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()

@@ -74,8 +74,6 @@
   - Entry point for Android app
 - **vivoAndroidApp/** builds the same app under `com.spotify.music` for vivo's Origin Island. It has no code of its own: its source set points at androidApp's sources, resources and manifest. Its `build.gradle.kts` mirrors androidApp's, so keep the two in step.
 
-- **desktopServer/** and **desktopRust/** are the Desktop app that ships (since 2026-12-26): a Rust UI (GPUI) in `desktopRust/`, not a Gradle module, and a headless Kotlin/JVM server in `desktopServer/` that wraps `core`. **desktopApp/** (the Compose Desktop app) stays in the repo and runs from Gradle, but no workflow packages it any more. See "Desktop app in Rust" in the changelog and `desktopRust/README.md`.
-
 #### 3. **core/**
 Contains core modules organized by functionality:
 
@@ -1414,18 +1412,6 @@ if (getPlatform() == Platform.Android) {
   - **Feature tips** (`ui/tips/`): one coordinator, 31 tips, seen flags as DataStore keys. Duolingo-style coach mark: a full-window popup, black scrim (0.4 on light surfaces, 0.6 on dark ones, read from `LocalIsDarkTheme` at the anchor), a clear cut-out at the control (a circle for square controls), a white bubble with a caret; a tap anywhere or Back closes it and marks it seen. Wrap exactly the control a tip describes (`FeatureTip(id)`), and pass `enabled = false` while that control does nothing.
   - Android Auto Home cards showed the localized "Song" label as the artist: `RelatedPage` now finds the artist group whatever the label's language.
 
-- **Desktop app in Rust (2026-12-26, branch `feat/desktop-rust`)**: the Desktop UI was rewritten in Rust on GPUI (`desktopRust/`), talking over 127.0.0.1 to a headless Kotlin server (`desktopServer/`) that wraps the same `core` modules. Same data folder, same look and behaviour as the Compose Desktop app, for far less memory. Only one of the two runs at a time. `desktopRust/README.md` says where things are, how to run it and how to package it.
-  - **Layers.** `core` keeps domain and data. `desktopServer` is presentation, what the ViewModels are in the Compose app: `route/` a file per page, `bridge/` what lives as long as the server, `http/` the gate and the types that cross, and `Main.kt` alone knows Koin. `desktopRust/src/api` is the only place that names an address of the server. `LayersTest.kt` and `tests/design_boundary.rs` fail when that slips. **A rule both apps need goes into `core`, never into the server.**
-  - **The wire is one file**, `desktopServer/src/test/resources/wire.json`: `:desktopServer:test` writes it and `src/api/contract.rs` reads it, so a type changed on one side only fails a test.
-  - **The port**: loopback only, and every request carries a random token of that run (`Authorization: Bearer`), which the server hands over on its first line of output.
-  - **Strings come from `composeApp`'s `strings.xml`** at build time (`t!()`), icons from `ui/icon/*.kt` through `tools/gen_icons.py`. Six strings (`play`, `pause`, `next`, `previous`, `repeat`, `recently_played`) are only read there.
-  - **The engine is our fork**, github.com/maxrave-dev/gpui, pinned by commit in `Cargo.toml`. Its Windows shaders are compiled on Windows and kept in `packaging/cross/shaders`; `build.sh` stops when they no longer match.
-  - **Packages**: `desktopRust/build.sh` makes all four on one Apple Silicon Mac, still through Conveyor, under the same file names and package identity as before. On GitHub the job `build-desktop-release` of `android-release.yml` runs it on `main` and `desktop-package.yml` runs the same steps on every push to `dev`; keep the two in step.
-  - **Changes in `core` that every platform gets**: another queue now ends what still fills the one before (`restoreJob`/`loadJob`, all three handlers), HTTP caches of lyrics and Spotify keep 32 answers instead of all, and Home takes the account's name only from Home itself. For the server alone: `databaseCacheKb`, `MpvVideoFrameSource.publishesFrames`, and the video read beside the audio.
-- **Three hopping dots replace the shimmer and the M3 Expressive loader (2026-12-26)**: `CenterLoadingBox` draws them on every platform, and `LoadingIndicator` in the Rust app: each dot hops for 0.8 s, 0.16 s after the one before, and the wave rests for a second. `Shimmer.kt`, `Modifier.shimmer` and `AppColors` are gone. Circular and linear progress indicators stay as they are.
-- **Home stands songs in rows whenever YouTube does (2026-12-26)**: a shelf with `numItemsPerColumn` whose items all have a videoId (`HomeItem.songRows()`) is drawn as a grid of that many rows, whatever its title: Quick picks, Song mixes, Heard in Shorts. Measured on 98 shelves in five countries: the field is there exactly when the items are list rows.
-- **Long titles scroll three times and then rest (2026-12-26)**: `titleMarquee` caps the iterations, and the mini player's progress moves in steps of 200 ms, since either one kept the whole screen drawing for as long as music played.
-
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:
@@ -1450,6 +1436,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-12-26
+**Last updated**: 2026-12-21
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors

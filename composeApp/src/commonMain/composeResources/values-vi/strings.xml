@@ -805,12 +805,6 @@
     <string name="close_miniplayer">Đóng trình phát thu nhỏ</string>
     <string name="open_miniplayer">Mở trình phát thu nhỏ</string>
     <string name="quit_app">Thoát ứng dụng</string>
-    <string name="play">Phát</string>
-    <string name="pause">Tạm dừng</string>
-    <string name="next">Bài tiếp theo</string>
-    <string name="previous">Bài trước</string>
-    <string name="repeat">Lặp lại</string>
-    <string name="recently_played">Nghe gần đây</string>
     <string name="local_tracking_title">Theo dõi lịch sử nghe cục bộ</string>
     <string name="local_tracking_description">Ghi lại lịch sử nghe nhạc vào cơ sở dữ liệu cục bộ</string>
     <string name="blog_notification_title">Thông báo về các bài blog mới</string>

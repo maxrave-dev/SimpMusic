@@ -143,10 +143,12 @@ import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
+import com.maxrave.simpmusic.ui.component.ShimmerSearchItem
 import com.maxrave.simpmusic.ui.component.SimpMusicChartButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
+import com.maxrave.simpmusic.ui.component.HandleStatusBarScrollToTop
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.ArrowOutward
@@ -242,6 +244,12 @@ fun SearchScreen(
     val historyState = rememberLazyListState()
     val moodGridState = rememberLazyGridState()
     val resultsState = rememberLazyListState()
+    when (searchUIType) {
+        SearchUIType.EMPTY -> HandleStatusBarScrollToTop(moodGridState)
+        SearchUIType.SEARCH_HISTORY -> HandleStatusBarScrollToTop(historyState)
+        SearchUIType.SEARCH_SUGGESTIONS -> HandleStatusBarScrollToTop(suggestionsState)
+        SearchUIType.SEARCH_RESULTS -> HandleStatusBarScrollToTop(resultsState)
+    }
     var searchBarHeightPx by remember { mutableIntStateOf(0) }
     val searchBarHeight = with(LocalDensity.current) { searchBarHeightPx.toDp() }
     val isContentAtTop by remember {
@@ -806,7 +814,19 @@ fun SearchScreen(
                             Crossfade(targetState = uiState) { uiState ->
                                 when (uiState) {
                                     is SearchScreenUIState.Loading -> {
-                                        CenterLoadingBox(Modifier.fillMaxSize().padding(top = searchBarHeight))
+                                        // Loading state — same top inset as the results list, or
+                                        // the first shimmer row hides behind the bar and chips.
+                                        LazyColumn(
+                                            contentPadding =
+                                                PaddingValues(
+                                                    top = searchBarHeight,
+                                                    bottom = 10.dp,
+                                                ),
+                                        ) {
+                                            items(10) {
+                                                ShimmerSearchItem()
+                                            }
+                                        }
                                     }
 
                                     is SearchScreenUIState.Success -> {

@@ -31,6 +31,21 @@ import androidx.compose.ui.graphics.Color
  */
 val seed = Color(0xFF8ECAE6)
 
+// ===== Semantic colors (not derivable from the color scheme) =====
+
+/** Liked/favorite state (heart buttons, favorite tiles). */
+val favoriteColor = Color(0xFFFF4081)
+
+/** Currently playing lyric line. */
+val lyricActiveColor = Color(0xFFFFFF00)
+
+val shimmerBackground = Color(0x7E383737)
+val shimmerLine = Color(0xFF4D4848)
+
+// Light-theme counterparts of the shimmer tokens.
+val shimmerBackgroundLight = Color(0x7EDCD8D8)
+val shimmerLineLight = Color(0xFFCFC8C8)
+
 val overlay = Color(0x32242424)
 val blackMoreOverlay = Color(0x8f242424)
 

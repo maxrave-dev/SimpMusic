@@ -74,9 +74,6 @@
 ## Rules for NewPipeExtractor
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
 -keep class dev.maxrave.pipepipe.extractor.timeago.patterns.** { *; }
-# Protobuf lite finds fields by name through reflection. With them renamed, BravePipe fails to read the
-# language of an audio track and returns no audio at all, so the song plays silent (#3168).
--keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
 -keep class org.mozilla.javascript.** { *; }
 -dontwarn org.mozilla.javascript.tools.**
 # Please add these rules to your existing keep rules in order to suppress warning

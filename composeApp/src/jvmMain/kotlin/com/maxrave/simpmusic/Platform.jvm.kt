@@ -23,3 +23,7 @@ package com.maxrave.simpmusic
 actual fun getPlatform(): Platform = Platform.Desktop
 
 internal actual fun desktopOsName(): String = System.getProperty("os.name") ?: "jvm"
+
+internal actual fun isNativeLiquidGlassActive(): Boolean = false
+
+internal actual fun setNativeChromeHiddenByOverlay(hidden: Boolean) {}
