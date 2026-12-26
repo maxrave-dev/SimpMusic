@@ -244,6 +244,12 @@ class PlaylistViewModel(
                                 _tracks.value = data.first.tracks
                                 _continuation.value = data.second
                                 if (data.second.isNullOrEmpty()) _tracksListState.value = ListState.PAGINATION_EXHAUST
+                                // Saved like a playlist's tracks, since the multi-select actions only find stored songs.
+                                data.first.tracks.forEach { track ->
+                                    songRepository
+                                        .insertSong(track.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME))
+                                        .firstOrNull()
+                                }
                                 // insertRadioPlaylist replaces the whole row, so a saved radio keeps its
                                 // heart only if the fresh row carries it over. The row it leaves is what the
                                 // heart reads and what Favorite Playlists lists: title, artwork and id.
