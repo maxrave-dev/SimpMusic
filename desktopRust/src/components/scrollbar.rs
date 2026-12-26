@@ -102,6 +102,10 @@ impl RenderOnce for Scrollbar {
         let color = Hsla::from(rgb(NEUTRAL_GRAY));
         let axis = self.axis;
         let mut handle = self.handle;
+        #[cfg(feature = "hot")]
+        if axis.is_vertical() {
+            crate::hot::scrolled(&self.id, &handle.scrolls, window);
+        }
         let track = window
             .use_keyed_state((self.id.clone(), "track"), cx, |_, _| Anchor::default())
             .read(cx)

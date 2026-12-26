@@ -145,6 +145,11 @@ impl Launch {
         let Some(client) = session::client(cx) else {
             return;
         };
+        #[cfg(feature = "hot")]
+        if crate::hot::in_place() {
+            self.decided = true;
+            return cx.notify();
+        }
         let facts = api::home::launch(&client);
         self.reading = cx.spawn(async move |launch, cx| {
             // Nothing is said when it cannot be read: these are only requests.

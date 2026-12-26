@@ -58,13 +58,18 @@ pub fn run() {
     if dialogs::crash::shown_here() {
         return;
     }
-    dialogs::crash::install();
+    // There the terminal says it, and the next change brings the window back.
+    if cfg!(not(feature = "hot")) {
+        dialogs::crash::install();
+    }
     let inbox = Inbox::default();
     let link = platform::link(
         std::env::args_os()
             .skip(1)
             .filter_map(|arg| arg.into_string().ok()),
     );
+    // hot.rs is the one that runs, whatever window it has.
+    #[cfg(not(feature = "hot"))]
     let Some(_running) = platform::begin(&inbox, link.as_deref()) else {
         return;
     };
@@ -90,44 +95,45 @@ pub fn run() {
             ready(())
         })
         .detach();
-        let opening = gpui_kit::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(1500.), px(892.)),
-                    cx,
-                ))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some(crate::t!(app_name).into()),
-                    // The bar over the cards stands where the system's would.
-                    appears_transparent: true,
-                    traffic_light_position: Some(point(
-                        px(window_bar::LIGHTS.0),
-                        px(window_bar::LIGHTS.1),
-                    )),
-                }),
-                app_owns_titlebar_drag: true,
-                // Below it the bar has no room for its buttons.
-                window_min_size: Some(size(px(750.), px(480.))),
-                window_decorations: Some(WindowDecorations::Client),
-                // With its title bar the window would lose its corners and its shadow there.
-                frame_radius: cfg!(not(target_os = "macos")).then(|| px(12.)),
-                app_id: Some(platform::APP_ID.into()),
-                // The other systems take it from the app's own files.
-                icon: cfg!(target_os = "linux").then(|| Arc::new(platform::app_icon(128))),
-                ..Default::default()
-            },
-            cx,
-            {
-                let inbox = inbox.clone();
-                move |window, cx| {
-                    let shell = cx.new(|cx| Shell::new(inbox, window, cx));
-                    platform::attach(window, cx);
-                    shell.update(cx, Shell::as_last_time);
-                    shell
-                }
-            },
-        );
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(1500.), px(892.)),
+                cx,
+            ))),
+            titlebar: Some(TitlebarOptions {
+                title: Some(crate::t!(app_name).into()),
+                // The bar over the cards stands where the system's would.
+                appears_transparent: true,
+                traffic_light_position: Some(point(
+                    px(window_bar::LIGHTS.0),
+                    px(window_bar::LIGHTS.1),
+                )),
+            }),
+            app_owns_titlebar_drag: true,
+            // Below it the bar has no room for its buttons.
+            window_min_size: Some(size(px(750.), px(480.))),
+            window_decorations: Some(WindowDecorations::Client),
+            // With its title bar the window would lose its corners and its shadow there.
+            frame_radius: cfg!(not(target_os = "macos")).then(|| px(12.)),
+            app_id: Some(platform::APP_ID.into()),
+            // The other systems take it from the app's own files.
+            icon: cfg!(target_os = "linux").then(|| Arc::new(platform::app_icon(128))),
+            ..Default::default()
+        };
+        #[cfg(feature = "hot")]
+        let options = crate::hot::place(options);
+        let opening = gpui_kit::open_window(options, cx, {
+            let inbox = inbox.clone();
+            move |window, cx| {
+                #[cfg(feature = "hot")]
+                crate::hot::attach(inbox.clone(), window, cx);
+                let shell = cx.new(|cx| Shell::new(inbox, window, cx));
+                platform::attach(window, cx);
+                shell.update(cx, Shell::as_last_time);
+                shell
+            }
+        });
         cx.spawn(async move |cx| match opening.await {
             Ok(_) => cx.update(platform::integrate),
             Err(error) => {
@@ -346,6 +352,8 @@ impl Shell {
             }
             Message::Ready(client) => {
                 let reconnected = self.client.is_some();
+                #[cfg(feature = "hot")]
+                let reconnected = reconnected || crate::hot::in_place();
                 cx.global_mut::<Session>().client = Some(client.clone());
                 self.client = Some(client.clone());
                 dialogs::crash::connected(client.clone());
@@ -469,6 +477,8 @@ impl Shell {
                     }
                 }
                 self.open_urls(cx);
+                #[cfg(feature = "hot")]
+                crate::hot::come_back(cx);
             }
             Message::Event(Event::Restore { link }) => {
                 platform::restore(cx);

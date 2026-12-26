@@ -107,6 +107,11 @@ impl<T> Inbox<T> {
     pub async fn next(&self) -> T {
         poll_fn(|cx| self.poll_next(cx)).await
     }
+    /// What is there already.
+    #[cfg(feature = "hot")]
+    pub fn take(&self) -> Option<T> {
+        self.0.lock().unwrap().0.pop_front()
+    }
     fn poll_next(&self, cx: &mut Context) -> Poll<T> {
         let mut inner = self.0.lock().unwrap();
         if let Some(message) = inner.0.pop_front() {
@@ -515,14 +520,16 @@ fn decode_response<T: DeserializeOwned>(mut response: Response<Body>) -> Result<
 }
 
 fn local_agent(timeout: Option<Duration>) -> Agent {
-    Agent::config_builder()
+    let config = Agent::config_builder()
         .proxy(None)
         .max_redirects(0)
         .http_status_as_error(false)
         .timeout_global(timeout)
-        .timeout_connect(Some(Duration::from_secs(4)))
-        .build()
-        .into()
+        .timeout_connect(Some(Duration::from_secs(4)));
+    // The tests run beside each other and would throw away one another's answers.
+    #[cfg(all(feature = "hot", not(test)))]
+    let config = config.middleware(crate::hot::answers);
+    config.build().into()
 }
 
 #[derive(Clone)]

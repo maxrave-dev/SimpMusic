@@ -23,6 +23,8 @@ pub mod api;
 pub mod artwork;
 pub mod components;
 pub mod effects;
+#[cfg(feature = "hot")]
+mod hot;
 pub mod i18n;
 pub mod icons;
 pub mod last_start;
@@ -34,3 +36,10 @@ pub mod server;
 pub mod theme;
 pub mod ui;
 pub mod version;
+
+/// run.sh --hot has this library built straight into a program: one crate less to write out and link after each change.
+#[cfg(feature = "hot")]
+#[allow(dead_code)]
+fn main() {
+    hot::run();
+}

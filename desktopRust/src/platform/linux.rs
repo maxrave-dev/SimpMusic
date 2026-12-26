@@ -28,11 +28,28 @@ use x11rb::{
 };
 
 /// The window's id on X11. GPUI hears from the X server what another connection does to it.
-fn window_of(window: &Window) -> Option<u32> {
+pub(crate) fn window_of(window: &Window) -> Option<u32> {
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
         RawWindowHandle::Xcb(handle) => Some(handle.window.get()),
         _ => None,
     }
+}
+
+#[cfg(feature = "hot")]
+pub(crate) fn set_opacity(window: u32, opacity: f64) -> Result<()> {
+    use x11rb::protocol::xproto::{AtomEnum, PropMode};
+    let (x, _) = x11rb::connect(None)?;
+    let name = x.intern_atom(false, b"_NET_WM_WINDOW_OPACITY")?.reply()?;
+    let opacity = [(opacity * f64::from(u32::MAX)) as u32];
+    x.change_property32(
+        PropMode::REPLACE,
+        window,
+        name.atom,
+        AtomEnum::CARDINAL,
+        &opacity,
+    )?;
+    x.flush()?;
+    Ok(())
 }
 
 fn unmap(window: u32) -> Result<()> {

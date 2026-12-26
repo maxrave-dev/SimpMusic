@@ -3,6 +3,7 @@
 The Desktop UI in Rust (GPUI), talking to the headless Kotlin server in `desktopServer/`.
 
 - Run: `desktopRust/run.sh` (options are listed at the top of the script). It works on a copy of your data in `~/Library/SimpMusicRustTest` (`~/.local/share/SimpMusicRustTest` on Linux). A machine without a `prebuilt/` binary builds the app, so it needs Rust from rustup.rs; on Linux the script names the packages that are missing.
+- Hot reload, on macOS and Linux: `desktopRust/run.sh --hot` (below).
 - Quit the installed SimpMusic first: only one of the two can run at a time.
 - Closing the window hides it and music goes on; the tray (or menu bar) icon, the Dock and a second start bring it back. Quit from the tray icon, or with ⌘Q.
 - `SIMPMUSIC_MPV`, `SIMPMUSIC_SERVER_LIB` and `JAVA_HOME` override what the script finds. Put your own cargo paths in `desktopRust/toolchain.local.sh` (not committed).
@@ -10,6 +11,17 @@ The Desktop UI in Rust (GPUI), talking to the headless Kotlin server in `desktop
 - Capture every gallery page in Dark, Light and AMOLED without opening a window: `desktopRust/run.sh --gallery --shots /path/to/gallery`. Captures are PNGs at 2×.
 - Run the off-screen rendering tests from `desktopRust/`: `cargo test --features capture --test rendering -- --ignored`. If you use `toolchain.local.sh`, source it first so the test images go under `$CARGO_TARGET_DIR/ui`.
 - Regenerate or check the Compose icon assets with `python3 tools/gen_icons.py` or `python3 tools/gen_icons.py --check`, respectively. Compose XML strings and plural templates are read at build time; they are not maintained separately.
+
+## Hot reload
+
+`desktopRust/run.sh --hot` builds the app and stays. Save a file under `src/` or `assets/`, or Compose's strings, and it builds again and puts a new window in the place of the old one, some seconds later. The first build compiles every library, which takes minutes and about 4 GB in cargo's target folder.
+
+- The server is not touched, so music goes on. The new window opens where the old one stood, on the same page at the same scroll position, with Now Playing, the lyrics and the mini player as they were (or stays closed, if it was), and leaves the focus with your editor if it was there. An open menu, sheet or dialog is gone, and so are the pages of the other tabs, the scroll position of the pages one goes back to, and what was chosen within a page.
+- Code that does not build leaves the window as it is, and the terminal says why. A new window that has not come up after 20 seconds is given up, and the old one stays. A window that crashes comes back with the next change.
+- After a change to Kotlin (`desktopServer/`, `core/`) quit and run it again.
+- macOS checks every new program the first time it runs, about a second. It does not for a terminal that is switched on in System Settings › Privacy & Security › Developer Tools (`sudo spctl developer-mode enable-terminal` puts Terminal on that list); restart the terminal afterwards.
+
+`src/hot.rs` is all of it, behind the feature `hot`, which no package carries. The process that stays holds the lock and the server; each window is a process of its own that leaves `kept.json` for the next, and stays all but invisible until its page and pictures are there, or for a few seconds at most.
 
 ## Where things are
 

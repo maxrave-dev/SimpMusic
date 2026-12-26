@@ -381,6 +381,11 @@ impl Artwork {
         .ok()
     }
 
+    #[cfg(feature = "hot")]
+    pub(crate) fn is_loading(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
     /// Nothing more will come for this picture at this size: it is here, or it cannot be had.
     pub(crate) fn settled(&self, url: &str, width: u32, height: u32) -> bool {
         let key = format!("{width}x{height} {url}");

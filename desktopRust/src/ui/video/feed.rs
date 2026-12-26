@@ -134,7 +134,12 @@ impl Video {
         let (Some(client), Some((width, height))) = (session::client(cx), self.size) else {
             return;
         };
-        let watch = WATCHES.fetch_add(1, Ordering::Relaxed).to_string();
+        // The server may have two windows at a time (hot.rs).
+        let watch = format!(
+            "{}-{}",
+            std::process::id(),
+            WATCHES.fetch_add(1, Ordering::Relaxed)
+        );
         let source = match &self.source {
             Source::Player => ("player", ""),
             Source::Canvas(id) => ("canvas", id.as_ref()),

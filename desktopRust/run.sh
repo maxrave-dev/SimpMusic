@@ -5,6 +5,7 @@
 #   desktopRust/run.sh            build the Kotlin server if it changed, then run
 #   desktopRust/run.sh --fresh    start over from a new copy of your data
 #   desktopRust/run.sh --empty    start over signed out, with no library
+#   desktopRust/run.sh --hot      hot reload: every change of the Rust code is in the window seconds later, music goes on
 #   desktopRust/run.sh --gallery [--shots DIRECTORY]   standalone design system gallery
 #   desktopRust/run.sh --compare   render Compose reference and open the comparison report
 set -euo pipefail
@@ -63,12 +64,13 @@ case "${1:-}" in
     ;;
 esac
 
-data=keep
+data=keep hot=no
 for arg in "$@"; do
   case "$arg" in
+    --hot) hot=yes prebuilt=no ;;
     --fresh) data=copy ;;
     --empty) data=empty ;;
-    *) sed -n '2,9p' desktopRust/run.sh; exit 1 ;;
+    *) sed -n '2,10p' desktopRust/run.sh; exit 1 ;;
   esac
 done
 
@@ -77,7 +79,7 @@ if pgrep -xi simpmusic >/dev/null || pgrep -f 'com\.maxrave\.simpmusic\.MainKt' 
   echo "SimpMusic is still running. Quit it from its menu bar or tray icon, then run this again." >&2
   exit 1
 fi
-if pgrep -f '/simpmusic-desktop-rust$' >/dev/null; then
+if pgrep -f '/(simpmusic-desktop-rust|hot/simpmusic_desktop)$' >/dev/null; then
   # Closing its window only hides this one too.
   echo "The Rust app is already running. Quit it from its menu bar or tray icon, then run this again." >&2
   exit 1
@@ -133,7 +135,13 @@ fi
 if [ $prebuilt = no ]; then
   # rustup picks the pinned toolchain from the folder cargo runs in.
   cd desktopRust
-  cargo build --release --locked --bin simpmusic-desktop-rust
+  if [ $hot = yes ]; then
+    # Straight into a program, without the library between (src/lib.rs).
+    export SIMPMUSIC_HOT_BUILD="cargo rustc --locked --profile hot --features hot --lib --crate-type bin"
+    sh -c "$SIMPMUSIC_HOT_BUILD"
+  else
+    cargo build --release --locked --bin simpmusic-desktop-rust
+  fi
   cd ..
 fi
 
@@ -188,5 +196,6 @@ if [ $prebuilt = yes ]; then
   exec desktopRust/prebuilt/simpmusic-desktop-rust
 fi
 cd desktopRust
+if [ $hot = yes ]; then exec "${CARGO_TARGET_DIR:-target}/hot/simpmusic_desktop"; fi
 cargo run --release --locked --bin simpmusic-desktop-rust -- --prepare
 exec cargo run --release --locked --bin simpmusic-desktop-rust

@@ -84,6 +84,9 @@ pub fn open(cx: &mut App) {
             // It rounds itself, but Windows 10 would put a square line and shadow around it.
             frame_radius: cfg!(windows).then(|| px(12.)),
             app_id: Some(crate::platform::APP_ID.into()),
+            // Each change of the code brings it back, and the editor is to keep the focus.
+            #[cfg(feature = "hot")]
+            focus: !crate::hot::coming_back(),
             ..Default::default()
         },
         cx,

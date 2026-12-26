@@ -50,6 +50,8 @@ use tray::{Choice, Contents, Tray};
 pub use instance::{Start, claim, directory, link};
 #[cfg(target_os = "macos")]
 pub(crate) use native::{SystemLine, voice_over, window_of};
+#[cfg(all(target_os = "linux", feature = "hot"))]
+pub(crate) use native::{set_opacity, window_of};
 
 /// How the desktop environments know the app: the name of its .desktop file, which names it too (packaging/linux.sh).
 /// AppImageLauncher adds an entry of its own for every AppImage, and GNOME takes any of those with this class unless

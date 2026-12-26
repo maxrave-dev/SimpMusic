@@ -66,6 +66,8 @@ windows-registry = "0.6"
 [features]
 # Draws windows to images. Only the tests and the gallery carry it, never the app people run.
 capture = ["gpui-kit/test-support", "gpui_platform/test-support"]
+# A new window in the place of the old one after each change (run.sh --hot).
+hot = []
 
 [[test]]
 name = "rendering"
@@ -77,6 +79,12 @@ required-features = ["capture"]
 [profile.dev]
 debug = false
 
+# For run.sh --hot: the app's own code compiles fast, what it stands on runs fast and is compiled once.
+[profile.hot]
+inherits = "dev"
+[profile.hot.package."*"]
+opt-level = 3
+
 [profile.release]
 # The names stay: a crash report without them says nothing.
 strip = "debuginfo"
@@ -84,18 +92,18 @@ strip = "debuginfo"
 # Our fork of Sonora's GPUI 0.3.0 (Apache-2.0): backdrop blur, layer blur, edge fades, layer scale and
 # corner clipping, which upstream GPUI does not have. Every crate of that workspace, one revision.
 [patch.crates-io]
-gpui = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui-macros = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_platform = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_platform_apple = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_platform_linux = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_platform_macos = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_platform_windows = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_renderer_d3d11 = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_renderer_wgpu = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_scheduler = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_shared_string = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_util = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_http_client = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_refineable = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
-gpui_sum_tree = { git = "https://github.com/maxrave-dev/gpui", rev = "26a992f60353843969d63b4eb26a6a241b45fd3b" }
+gpui = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui-macros = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_platform = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_platform_apple = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_platform_linux = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_platform_macos = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_platform_windows = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_renderer_d3d11 = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_renderer_wgpu = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_scheduler = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_shared_string = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_util = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_http_client = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_refineable = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+gpui_sum_tree = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }

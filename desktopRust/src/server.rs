@@ -93,7 +93,7 @@ fn parse_crash(line: &str) -> Option<Report> {
 }
 
 /// How the server ends after a restore, to be started again on the restored data (SettingsJobs.kt).
-const RESTART: i32 = 10;
+pub(crate) const RESTART: i32 = 10;
 
 /// java.exe reads its command line and its own place in the code page of the system, which need not have every
 /// letter of the account's name. The short name of a path has none but ASCII ones. A path without one stays.
@@ -234,7 +234,7 @@ fn forget(archive: &Path) {
 
 /// The command that runs the server, and the archive it was told to use, if it may.
 fn command(archived: bool) -> (Command, Option<PathBuf>) {
-    if cfg!(debug_assertions)
+    if cfg!(any(debug_assertions, feature = "hot"))
         && let Some(shell) = env::var_os("SIMPMUSIC_SERVER_CMD")
     {
         let mut cmd = Command::new("sh");
@@ -406,6 +406,25 @@ fn unite(server: &Command, used: &Path, archive: &Path) {
     };
     let used = option("-XX:SharedClassListFile=", used);
     dump(Path::new(server.get_program()), &[&used, cp, lib], archive);
+}
+
+/// A server that outlives the windows, for hot.rs, with the line it says it is ready in.
+#[cfg(feature = "hot")]
+pub(crate) fn hosted() -> Option<(Child, String)> {
+    let (mut command, _) = command(true);
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let mut said = BufReader::new(child.stdout.take()?).lines();
+    let ready = said
+        .by_ref()
+        .map_while(Result::ok)
+        .find(|line| parse_ready(line).is_some())?;
+    // Read to the end, or the server would wait for room to write.
+    thread::spawn(move || said.for_each(drop));
+    Some((child, ready))
 }
 
 impl Server {

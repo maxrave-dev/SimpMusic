@@ -29,6 +29,7 @@ use std::time::Instant;
 mod tests;
 
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "hot", derive(serde::Serialize, serde::Deserialize))]
 pub enum Route {
     Home,
     MixForYou,
@@ -383,6 +384,29 @@ pub fn back(cx: &mut App) {
         if nav.stack.back() {
             nav.changed(old, window, cx);
         }
+    });
+}
+
+/// The tab and the pages of the window, for the one that takes its place (hot.rs).
+#[cfg(feature = "hot")]
+pub(crate) fn kept(cx: &App) -> (Route, Vec<Route>) {
+    let stack = &cx.global::<Navigation>().view.read(cx).stack;
+    let pages = stack.active.iter().map(|(route, _)| route.clone());
+    (stack.selected.clone(), pages.collect())
+}
+
+#[cfg(feature = "hot")]
+pub(crate) fn come_back(tab: Route, routes: Vec<Route>, cx: &mut App) {
+    with_window(cx, move |nav, window, cx| {
+        // Home is there from the start.
+        for route in routes.into_iter().skip(1) {
+            if let Some(page) = pages::build(&route, window, cx) {
+                nav.stack.push(route, page);
+            }
+        }
+        nav.stack.selected = tab;
+        cx.emit(Changed);
+        cx.notify();
     });
 }
 
