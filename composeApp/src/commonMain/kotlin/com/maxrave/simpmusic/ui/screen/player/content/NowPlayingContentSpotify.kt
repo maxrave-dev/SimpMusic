@@ -1978,6 +1978,7 @@ internal fun ColumnScope.SpotifyPlaybackControls(
     actions: NowPlayingContentActions,
     sliderModifier: Modifier = Modifier,
 ) = LeftToRight {
+    if (!state.timelineState.isLive) {
     // Real Slider
     Box(
         Modifier
@@ -2107,6 +2108,7 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                 },
             )
         }
+    }
     }
     // Time Layout
     Row(

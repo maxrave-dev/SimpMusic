@@ -862,14 +862,16 @@ internal fun ColumnScope.ExpressivePlaybackControls(
     sliderModifier: Modifier = Modifier,
     showShuffleAndRepeat: Boolean = false,
 ) = LeftToRight {
-    Box(
-        Modifier
-            .padding(
-                top = 15.dp,
-            ).padding(horizontal = 20.dp)
-            .then(sliderModifier),
-    ) {
-        ExpressiveSeekBar(state = state, actions = actions)
+    if (!state.timelineState.isLive) {
+        Box(
+            Modifier
+                .padding(
+                    top = 15.dp,
+                ).padding(horizontal = 20.dp)
+                .then(sliderModifier),
+        ) {
+            ExpressiveSeekBar(state = state, actions = actions)
+        }
     }
     // Time row — same math and negative guard as Classic
     // (formatDuration renders any negative as NA:NA).

@@ -21,6 +21,9 @@ package com.maxrave.simpmusic.ui.screen.home
 
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.android_auto_summary_none
+import simpmusic.composeapp.generated.resources.deadair_station_address
+import simpmusic.composeapp.generated.resources.deadair_title
+import simpmusic.composeapp.generated.resources.deadair_toggle_description
 import simpmusic.composeapp.generated.resources.android_auto
 import com.maxrave.simpmusic.ui.navigation.destination.home.AndroidAutoDestination
 import simpmusic.composeapp.generated.resources.tips_show_again_info
@@ -190,6 +193,7 @@ import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.summary
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.viewModel.BlockedContentViewModel
+import com.maxrave.simpmusic.viewModel.DeadairViewModel
 import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
 import kotlin.math.abs
 import com.maxrave.simpmusic.ui.component.settingShown
@@ -201,6 +205,7 @@ import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AppLogDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.CreditDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.DeadairRadioDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.DiscordLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LastfmLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
@@ -658,6 +663,7 @@ fun SettingScreen(
     sharedViewModel: SharedViewModel = koinInject(),
     lyricsSourcesViewModel: LyricsSourcesViewModel = koinViewModel(),
     blockedContentViewModel: BlockedContentViewModel = koinViewModel(),
+    deadairViewModel: DeadairViewModel = koinViewModel(),
 ) {
     val platformContext = LocalPlatformContext.current
     val localDensity = LocalDensity.current
@@ -826,6 +832,8 @@ fun SettingScreen(
     val librefmUsername by viewModel.librefmUsername.collectAsStateWithLifecycle()
     val tipCoordinator = koinInject<FeatureTipCoordinator>()
     val tipsEnabled by tipCoordinator.tipsEnabled.collectAsStateWithLifecycle()
+    val deadairEnabled by deadairViewModel.enabled.collectAsStateWithLifecycle()
+    val deadairStationUrl by deadairViewModel.stationUrl.collectAsStateWithLifecycle()
     val tealHandle by viewModel.tealHandle.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
@@ -976,6 +984,18 @@ fun SettingScreen(
                             title = stringResource(Res.string.tips_show_again),
                             subtitle = stringResource(Res.string.tips_show_again_info),
                             onClick = { tipCoordinator.showAgain() },
+                        )
+                    }
+                    SettingGroup(title = stringResource(Res.string.deadair_title)) {
+                        SettingItem(
+                            title = stringResource(Res.string.deadair_title),
+                            subtitle = stringResource(Res.string.deadair_toggle_description),
+                            switch = (deadairEnabled to { deadairViewModel.setEnabled(it) }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.deadair_station_address),
+                            subtitle = deadairStationUrl,
+                            onClick = { navController.navigate(DeadairRadioDestination) },
                         )
                     }
                     // Above every section, and inside item 0 rather than an item of its own, for the

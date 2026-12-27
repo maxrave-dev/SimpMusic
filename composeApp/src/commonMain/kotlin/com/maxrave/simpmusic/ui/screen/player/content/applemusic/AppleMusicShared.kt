@@ -1005,8 +1005,10 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
     // Fixed 18dp shell: the track swells on touch, but inside a CONSTANT footprint —
     // otherwise the growing slider re-measures this whole column and the artwork above
     // it visibly jumps. It also gives the bar a real 18dp touch target instead of 8.4dp.
-    Box(modifier = Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
-        AppleMusicSeekBar(state = state, actions = actions)
+    if (!state.timelineState.isLive) {
+        Box(modifier = Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
+            AppleMusicSeekBar(state = state, actions = actions)
+        }
     }
     AppleMusicTimesRow(state = state, typography = typography, modifier = Modifier.padding(top = 8.dp))
     Spacer(modifier = Modifier.height(22.dp))

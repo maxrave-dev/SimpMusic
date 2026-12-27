@@ -609,7 +609,7 @@ fun FullscreenPlayer(
                                             }
                                         }
                                     }
-                                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                    if (!timelineState.isLive) CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                                         ValueSlider(
                                             // Fraction, not 0..100 — see the note in NowPlayingScreen:
                                             // material3 alpha25 drops valueRange on its

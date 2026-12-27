@@ -186,6 +186,7 @@ import com.maxrave.simpmusic.ui.icon.Help
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.home.DeadairRadioDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
@@ -204,6 +205,7 @@ import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.utils.eligiblePromos
 import com.maxrave.simpmusic.utils.osRequirementOf
 import com.maxrave.simpmusic.viewModel.FOOTGUNS_STAR_KEY
+import com.maxrave.simpmusic.viewModel.DeadairViewModel
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_COMMUTE
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_ENERGIZE
@@ -232,6 +234,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.all
+import simpmusic.composeapp.generated.resources.deadair_chip
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.chart
 import simpmusic.composeapp.generated.resources.commute
@@ -300,11 +303,14 @@ fun HomeScreen(
         koinViewModel(),
     sharedViewModel: SharedViewModel =
         koinInject(),
+    deadairViewModel: DeadairViewModel =
+        koinViewModel(),
     navController: NavController,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberLazyListState()
     val isScrollingUp by scrollState.isScrollingUp()
+    val deadairEnabled by deadairViewModel.enabled.collectAsStateWithLifecycle()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     // Any shelf YouTube heads with the listener's own avatar over its title (Listen again is one of
@@ -1157,6 +1163,17 @@ fun HomeScreen(
                                         isAnimated = loading,
                                         backdrop = chipBackdrop,
                                     )
+                                }
+                                if (deadairEnabled) {
+                                    Chip(
+                                        isAnimated = loading,
+                                        isSelected = false,
+                                        text = stringResource(Res.string.deadair_chip),
+                                        backdrop = chipBackdrop,
+                                    ) {
+                                        deadairViewModel.playStation()
+                                        navController.navigate(DeadairRadioDestination)
+                                    }
                                 }
                             }
                             if (!createPinned) {

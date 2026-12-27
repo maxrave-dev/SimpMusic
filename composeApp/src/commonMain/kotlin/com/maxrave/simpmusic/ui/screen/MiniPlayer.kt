@@ -972,6 +972,7 @@ fun MiniPlayer(
                     CapsuleProgress(
                         sliderValue = sliderValue,
                         loading = loading,
+                        enabled = !timelineState.isLive,
                         trackHeight = if (showScrubber) 4.dp else 2.dp,
                         thumbSize = 0.dp,
                         textColor = textColor,
@@ -1238,6 +1239,7 @@ private val VOLUME_SLIDER_LENGTH = 96.dp
 private fun CapsuleProgress(
     sliderValue: Float,
     loading: Boolean,
+    enabled: Boolean,
     trackHeight: Dp,
     thumbSize: Dp,
     textColor: Color,
@@ -1276,6 +1278,19 @@ private fun CapsuleProgress(
                                     .clip(RoundedCornerShape(8.dp)),
                             // The capsule's own colours, not NowPlaying's hardcoded greys: this track
                             // sits on liquid glass whose tone follows the artwork behind it.
+                            color = progressColor,
+                            trackColor = textColor.copy(alpha = 0.25f),
+                            strokeCap = StrokeCap.Round,
+                        )
+                    } else if (!enabled) {
+                        // A live stream cannot seek: show the stream's progress as a read-only bar.
+                        LinearProgressIndicator(
+                            progress = { sliderValue / 100f },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(trackHeight)
+                                    .clip(RoundedCornerShape(8.dp)),
                             color = progressColor,
                             trackColor = textColor.copy(alpha = 0.25f),
                             strokeCap = StrokeCap.Round,

@@ -1555,4 +1555,32 @@
     <string name="cast_unreachable">Lost the connection to the TV or speaker</string>
     <string name="cast_incompatible">This FCast receiver needs a newer protocol version</string>
     <string name="cast_ended_in_background">Casting stopped while SimpMusic was in the background</string>
+    <!-- AI Radio (deadair) -->
+    <string name="deadair_title">AI Radio (deadair)</string>
+    <string name="deadair_chip">AI Radio</string>
+    <string name="deadair_toggle_description">Show the AI Radio button on Home and play your deadair station</string>
+    <string name="deadair_station_address">Station address</string>
+    <string name="deadair_station_address_hint">https://radio.example.com</string>
+    <string name="deadair_api_key">deadair API key (optional, for song requests)</string>
+    <string name="deadair_api_key_description">Create a key with the view scope in the deadair console under Settings, Sign-in and security.</string>
+    <string name="deadair_save">Save</string>
+    <string name="deadair_on_air">On air</string>
+    <string name="deadair_off_air">Off air</string>
+    <string name="deadair_listeners">%1$d listening</string>
+    <string name="deadair_listen_live">Listen live</string>
+    <string name="deadair_now_playing">Now on air</string>
+    <string name="deadair_host">Host: %1$s</string>
+    <string name="deadair_station">Station</string>
+    <string name="deadair_requests">Song requests</string>
+    <string name="deadair_search_hint">Search for a song or artist</string>
+    <string name="deadair_search">Search</string>
+    <string name="deadair_request">Request</string>
+    <string name="deadair_my_requests">My requests</string>
+    <string name="deadair_no_requests">You have no requests yet.</string>
+    <string name="deadair_request_waiting">Waiting for the DJ</string>
+    <string name="deadair_request_approved">Approved</string>
+    <string name="deadair_request_declined">Declined</string>
+    <string name="deadair_request_aired">Aired</string>
+    <string name="deadair_request_expired">Expired</string>
+    <string name="deadair_needs_key">Add a deadair API key above to search for songs and send requests.</string>
 </resources>

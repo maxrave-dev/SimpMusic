@@ -25,6 +25,7 @@ import com.maxrave.simpmusic.viewModel.AlbumViewModel
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.AnalyticsViewModel
 import com.maxrave.simpmusic.viewModel.BlockedContentViewModel
+import com.maxrave.simpmusic.viewModel.DeadairViewModel
 import com.maxrave.simpmusic.viewModel.ListenTogetherSettingsViewModel
 import com.maxrave.simpmusic.viewModel.ListenTogetherViewModel
 import com.maxrave.simpmusic.viewModel.ArtistViewModel
@@ -282,6 +283,9 @@ val viewModelModule =
         }
         viewModel {
             ListenTogetherSettingsViewModel(get())
+        }
+        viewModel {
+            DeadairViewModel(get(), get())
         }
         viewModel {
             MediaQualityViewModel(get())

@@ -60,8 +60,12 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.promo.Promo
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.update.UpdateData
+import com.maxrave.domain.data.player.DeadairStreamRegistry
 import com.maxrave.domain.data.player.GenericCastState
+import com.maxrave.domain.data.player.GenericMediaMetadata
 import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.maxrave.domain.deadair.DeadairPrefs
+import com.maxrave.simpmusic.deadair.DeadairApi
 import com.maxrave.domain.extension.decodeHtmlEntities
 import com.maxrave.domain.extension.isSong
 import com.maxrave.domain.extension.isVideo
@@ -124,6 +128,7 @@ import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -964,17 +969,63 @@ class SharedViewModel(
             val liveStreamJob =
                 launch {
                     // A track is only known to be live once its stream has been resolved, so this
-                    // follows the registry as well as the track itself.
-                    combine(mediaPlayerHandler.nowPlayingState, LiveStreamRegistry.liveVideoIds) { state, liveVideoIds ->
-                        state.mediaItem.mediaId in liveVideoIds
+                    // follows the registry as well as the track itself. A deadair station is
+                    // always live.
+                    combine(
+                        mediaPlayerHandler.nowPlayingState,
+                        LiveStreamRegistry.liveVideoIds,
+                        DeadairStreamRegistry.mediaIds,
+                    ) { state, liveVideoIds, deadairIds ->
+                        state.mediaItem.mediaId in liveVideoIds || state.mediaItem.mediaId in deadairIds
                     }.distinctUntilChanged()
                         .collect { isLive -> _timeline.update { it.copy(isLive = isLive) } }
+                }
+            val deadairMetadataJob =
+                launch {
+                    // While a deadair station plays, follow the station's public /nowplaying route
+                    // and put the song on air into the notification and the player.
+                    combine(mediaPlayerHandler.nowPlayingState, DeadairStreamRegistry.mediaIds) { state, ids ->
+                        state.mediaItem.mediaId.takeIf { it in ids }
+                    }.distinctUntilChanged()
+                        .collectLatest { mediaId ->
+                            if (mediaId == null) return@collectLatest
+                            val station = DeadairStreamRegistry.stationFor(mediaId) ?: return@collectLatest
+                            while (isActive) {
+                                val stationUrl = DeadairPrefs.stationUrl(dataStoreManager.getString(DeadairPrefs.STATION_URL).first())
+                                val result = DeadairApi.nowPlaying(stationUrl)
+                                if (result is DeadairApi.Result.Ok) {
+                                    val reading = result.value
+                                    val track = reading.track
+                                    val stationName = reading.station.ifBlank { station.stationName }
+                                    if (track != null && track.title.isNotBlank()) {
+                                        val artist =
+                                            when {
+                                                track.kind == "break" -> stationName
+                                                track.artist.isNotBlank() -> "$stationName \u00b7 ${track.artist}"
+                                                else -> stationName
+                                            }
+                                        mediaPlayerHandler.updateNowPlayingMetadata(
+                                            mediaId,
+                                            GenericMediaMetadata(
+                                                title = track.title,
+                                                artist = artist,
+                                                albumTitle = track.album ?: stationName,
+                                                artworkUri = DeadairApi.artworkUrl(stationUrl, track.artworkUrl),
+                                                description = null,
+                                            ),
+                                        )
+                                    }
+                                }
+                                delay(10_000)
+                            }
+                        }
                 }
             job1.join()
             controllerJob.join()
             sleepTimerJob.join()
             playlistNameJob.join()
             liveStreamJob.join()
+            deadairMetadataJob.join()
         }
         // Reset downloading songs & playlists to not downloaded
         checkAllDownloadingSongs()
@@ -1139,6 +1190,14 @@ class SharedViewModel(
     }
 
     fun getString(key: String): String? = runBlocking { dataStoreManager.getString(key).first() }
+
+    /** Plays the deadair station in the normal player (background playback and notification). */
+    fun playDeadairStation(
+        stationUrl: String,
+        stationName: String,
+    ) {
+        mediaPlayerHandler.playDeadairStation(stationUrl, stationName)
+    }
 
     /**
      * The `promos` block the last config fetch saved, as it changes. Every DataStore write re-emits
