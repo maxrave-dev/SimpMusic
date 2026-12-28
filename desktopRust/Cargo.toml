@@ -108,3 +108,6 @@ gpui_util = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080
 gpui_http_client = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
 gpui_refineable = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
 gpui_sum_tree = { git = "https://github.com/maxrave-dev/gpui", rev = "8a5b3da5988080677f1f18bd96fb514366f0bb55" }
+# wgpu's own with one change, marked "SimpMusic" in its vulkan/: it gives back the memory of command buffers it no longer
+# needs. On Linux with Intel that is half of what the window holds.
+wgpu-hal = { path = "vendor/wgpu-hal" }

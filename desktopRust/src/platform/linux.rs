@@ -100,6 +100,16 @@ pub fn show(window: &Window, _: &App) {
 
 pub fn integrate() {}
 
+/// Has the system take back every block of 64 KB and more once it is freed. The driver's command buffers have 70, and
+/// would leave holes that nothing else fits into.
+pub(crate) fn give_memory_back() {
+    unsafe extern "C" {
+        fn mallopt(option: i32, value: i32) -> i32;
+    }
+    const M_MMAP_THRESHOLD: i32 = -3;
+    unsafe { mallopt(M_MMAP_THRESHOLD, 64 << 10) };
+}
+
 pub fn hand_over(running: Running, link: Option<&str>) {
     running.ask(link);
 }

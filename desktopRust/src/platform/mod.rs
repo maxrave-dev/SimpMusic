@@ -48,6 +48,8 @@ use std::{
 use tray::{Choice, Contents, Tray};
 
 pub use instance::{Start, claim, directory, link};
+#[cfg(target_os = "linux")]
+pub(crate) use native::give_memory_back;
 #[cfg(target_os = "macos")]
 pub(crate) use native::{SystemLine, voice_over, window_of};
 #[cfg(all(any(target_os = "linux", target_os = "macos"), feature = "hot"))]

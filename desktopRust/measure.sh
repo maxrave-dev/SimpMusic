@@ -3,9 +3,11 @@
 # It only reads, takes about half a minute, and prints sizes and names of classes and threads, nothing of the library or
 # the sign-in.
 set -uo pipefail
-app=$(pgrep -f '/simpmusic-desktop-rust$' | head -1)
+# With run.sh --hot the window runs from a folder of its own, and the server belongs to the process that stays behind it.
+app=$(pgrep -nf '/(simpmusic-desktop-rust|hot/windows/[0-9]+/SimpMusic|SimpMusic\.app/Contents/MacOS/[Ss]imp[Mm]usic)$')
 if [ -z "$app" ]; then echo "The Rust app is not running." >&2; exit 1; fi
-server=$(pgrep -P "$app" | head -1)
+server=$(pgrep -P "$app,$(ps -o ppid= -p "$app" | tr -d ' ')" -nf 'com\.maxrave\.simpmusic\.server\.MainKt')
+case "$(ps -o args= -p "$app")" in */hot/windows/*) echo "== a hot reload build, which takes more than the app people run" ;; esac
 
 if [ "$(uname -s)" = Linux ]; then
   # What System Monitor calls Memory is what no file or other process has as well, without the graphics.
@@ -31,6 +33,8 @@ if [ "$(uname -s)" = Linux ]; then
   held app "$app"
   echo "== app: graphics"
   cat "/proc/$app"/fdinfo/* 2>/dev/null | grep -E '^drm-(driver|total|resident|purgeable|shared)' | grep -vE ':[[:space:]]*0$' | sort -u
+  # A build with debug assertions asks Vulkan for its validation, which keeps a record of everything drawn.
+  if grep -qi 'khronos_validation' "/proc/$app/maps"; then echo "Vulkan's validation layer: loaded"; else echo "Vulkan's validation layer: not loaded"; fi
   echo "== app: threads"
   cat "/proc/$app"/task/*/comm | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -14
   [ -n "$server" ] || { echo "The server is not running."; exit; }

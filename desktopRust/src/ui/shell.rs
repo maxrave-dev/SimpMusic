@@ -54,6 +54,9 @@ use gpui_kit::{
 use std::{future::ready, sync::Arc};
 
 pub fn run() {
+    // Before anything asks for memory.
+    #[cfg(target_os = "linux")]
+    platform::give_memory_back();
     // Before the check for another one: this start only shows a report.
     if dialogs::crash::shown_here() {
         return;
