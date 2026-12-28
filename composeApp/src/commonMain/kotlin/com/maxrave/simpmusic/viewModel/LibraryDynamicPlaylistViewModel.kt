@@ -39,6 +39,7 @@ import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.REPLAY_MIX_PLAYLIST_ID
 import com.maxrave.domain.utils.toArrayListTrack
+import com.maxrave.domain.utils.loadReplayMixSongs
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -564,34 +565,6 @@ class LibraryDynamicPlaylistViewModel(
         private const val MONTHLY_RECAP_LIMIT = 50
     }
 }
-
-/**
- * The local Replay Mix: the songs played most in the last [REPLAY_MIX_WEEK_DAYS] days, then the
- * songs of the last [REPLAY_MIX_MONTH_DAYS] days not already in it, up to [REPLAY_MIX_LIMIT]. Both
- * windows end at midnight today, so the list stays the same all day and changes once a day. Used by
- * the Replay Mix list and by the card in Library that previews it, so the two always agree.
- */
-internal suspend fun loadReplayMixSongs(
-    analyticsRepository: AnalyticsRepository,
-    songRepository: SongRepository,
-): List<SongEntity> {
-    val today = now().date
-    val end = today.atTime(0, 0)
-    val ranked =
-        listOf(REPLAY_MIX_WEEK_DAYS, REPLAY_MIX_MONTH_DAYS).flatMap { days ->
-            analyticsRepository
-                .queryTopPlayedSongsInRange(today.minus(days, DateTimeUnit.DAY).atTime(0, 0), end)
-                .first()
-        }
-    val ids = ranked.map { it.videoId }.distinct()
-    if (ids.isEmpty()) return emptyList()
-    // Keeps the ranking order and drops songs whose row is gone.
-    return songRepository.getSongsByListVideoId(ids).first().take(REPLAY_MIX_LIMIT)
-}
-
-private const val REPLAY_MIX_WEEK_DAYS = 7
-private const val REPLAY_MIX_MONTH_DAYS = 30
-private const val REPLAY_MIX_LIMIT = 100
 
 /**
  * Songs the player cache holds in full and that are not downloaded, last played first — the

@@ -1339,4 +1339,9 @@
     <string name="cast_unreachable">Đã mất kết nối với TV hoặc loa</string>
     <string name="cast_incompatible">Thiết bị nhận FCast này cần phiên bản giao thức mới hơn</string>
     <string name="cast_ended_in_background">Đã dừng truyền phát khi SimpMusic chạy nền</string>
+    <string name="siri_shortcuts">Siri và Phím tắt</string>
+    <string name="siri_enabled">Cho Siri và Phím tắt điều khiển SimpMusic</string>
+    <string name="siri_enabled_summary">Phát nhạc, thêm vào hàng chờ và hẹn giờ ngủ bằng giọng nói hoặc từ phím tắt</string>
+    <string name="siri_library">Thay đổi thư viện của tôi</string>
+    <string name="siri_library_summary">Xem và sửa danh sách phát, thích bài hát, theo dõi nghệ sĩ</string>
 </resources>

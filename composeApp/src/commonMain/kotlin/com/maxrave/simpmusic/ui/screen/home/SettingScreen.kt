@@ -338,6 +338,11 @@ import simpmusic.composeapp.generated.resources.auto_backup
 import simpmusic.composeapp.generated.resources.auto_backup_description
 import simpmusic.composeapp.generated.resources.auto_check_for_update
 import simpmusic.composeapp.generated.resources.auto_check_for_update_description
+import simpmusic.composeapp.generated.resources.siri_enabled
+import simpmusic.composeapp.generated.resources.siri_enabled_summary
+import simpmusic.composeapp.generated.resources.siri_library
+import simpmusic.composeapp.generated.resources.siri_library_summary
+import simpmusic.composeapp.generated.resources.siri_shortcuts
 import simpmusic.composeapp.generated.resources.skip_disliked_songs
 import simpmusic.composeapp.generated.resources.skip_disliked_songs_description
 import simpmusic.composeapp.generated.resources.text_size
@@ -733,6 +738,7 @@ fun SettingScreen(
     var showLyricsSources by rememberSaveable { mutableStateOf(false) }
     val blockedContent by blockedContentViewModel.blocked.collectAsStateWithLifecycle()
     var showBlockedContent by rememberSaveable { mutableStateOf(false) }
+    val aiTools by viewModel.aiTools.collectAsStateWithLifecycle()
     val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
     val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
     val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
@@ -2524,6 +2530,23 @@ fun SettingScreen(
                         // Kilo translates with no key.
                         isEnable = isHasApiKey || aiProvider == DataStoreManager.AI_PROVIDER_KILO,
                     )
+                }
+            }
+            if (getPlatform() == Platform.iOS) {
+                item(key = "siri") {
+                    SettingGroup(title = stringResource(Res.string.siri_shortcuts)) {
+                        SettingItem(
+                            title = stringResource(Res.string.siri_enabled),
+                            subtitle = stringResource(Res.string.siri_enabled_summary),
+                            switch = (aiTools.enabled to { on -> viewModel.changeAiTools { it.copy(enabled = on) } }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.siri_library),
+                            subtitle = stringResource(Res.string.siri_library_summary),
+                            isEnable = aiTools.enabled,
+                            switch = (aiTools.library to { on -> viewModel.changeAiTools { it.copy(library = on) } }),
+                        )
+                    }
                 }
             }
             item(key = "spotify") {

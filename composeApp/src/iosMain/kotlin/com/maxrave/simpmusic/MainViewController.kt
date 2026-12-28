@@ -86,7 +86,8 @@ import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
 
 private var initialized = false
 
-private fun initializeIosApp() {
+/** Main thread. By the screen as it opens, or by Siri when there is none (IosSiri.kt). */
+internal fun initializeIosApp() {
     if (initialized) return
     // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
     com.maxrave.data.io.migrateIosStorage()
@@ -235,18 +236,8 @@ fun MainViewController(): platform.UIKit.UIViewController {
         CompositionLocalProvider(LocalViewModelStoreOwner provides viewModels) {
         var preferencesReady by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            // Music is unavailable in some system regions. Apply the app's supported region
-            // and language before Home launches requests, without blocking the main thread.
-            val settings = getKoin().get<DataStoreManager>()
-            // The UI speaks the language iOS picked for the app; YouTube must answer in the same
-            // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
-            // Android's MainActivity keeps the stored language in step with the UI the same way.
-            iosUiLanguageCode()?.let { code ->
-                if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
-            }
-            getKoin().get<YouTube>().locale = YouTubeLocale(
-                settings.location.first(), settings.language.first().take(2),
-            )
+            // Before Home launches requests, without blocking the main thread.
+            applyIosLocale()
             preferencesReady = true
         }
         if (preferencesReady) {
@@ -257,6 +248,19 @@ fun MainViewController(): platform.UIKit.UIViewController {
         }
         }
     }
+}
+
+/** Music is unavailable in some system regions, so YouTube is asked for the app's supported region and language. */
+internal suspend fun applyIosLocale() {
+    val settings = getKoin().get<DataStoreManager>()
+    // The UI speaks the language iOS picked for the app; YouTube must answer in the same
+    // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
+    // Android's MainActivity keeps the stored language in step with the UI the same way.
+    iosUiLanguageCode()?.let { code ->
+        if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
+    }
+    getKoin().get<YouTube>().locale =
+        YouTubeLocale(settings.location.first(), settings.language.first().take(2))
 }
 
 /** The supported language the UI is shown in: iOS's first preferred language for the app, exact match first. */

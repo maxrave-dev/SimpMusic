@@ -92,8 +92,13 @@ class AiDoorTest {
             this.settings.value = settings
         }
 
-        override suspend fun call(name: String, arguments: JsonObject, caller: String, stillOpen: () -> Boolean) =
-            AiToolAnswer("$name for $caller, open: ${stillOpen()}")
+        override suspend fun call(
+            name: String,
+            arguments: JsonObject,
+            caller: String,
+            stillOpen: () -> Boolean,
+            granted: Set<AiToolAccess>,
+        ) = AiToolAnswer("$name for $caller, open: ${stillOpen()}")
     }
 
     /** Stands in for simpmusic-mcp --listen: says [word], then runs until its stdin closes. */

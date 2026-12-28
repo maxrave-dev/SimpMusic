@@ -31,6 +31,7 @@ import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.EqualizerPresetEntity
 import com.maxrave.domain.data.entities.GoogleAccountEntity
+import com.maxrave.domain.data.model.aitools.AiToolsSettings
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.player.CrossfeedLevel
 import com.maxrave.domain.data.player.EqualizerSettings
@@ -50,6 +51,7 @@ import com.maxrave.ktorext.network.DohProbe
 import com.maxrave.ktorext.network.DohProbeResult
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.AccountRepository
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
@@ -163,6 +165,7 @@ class SettingsViewModel(
     private val librarySyncRepository: LibrarySyncRepository,
     private val playbackPositionRepository: PlaybackPositionRepository,
     private val equalizerRepository: EqualizerRepository,
+    private val aiToolsRepository: AiToolsRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
@@ -213,6 +216,10 @@ class SettingsViewModel(
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
     private var _skipAiArtists: MutableStateFlow<String?> = MutableStateFlow(null)
     val skipAiArtists: StateFlow<String?> = _skipAiArtists
+    // What Siri may do on an iPhone: the switches the Desktop app has for AI apps.
+    private val _aiTools = MutableStateFlow(AiToolsSettings())
+    val aiTools: StateFlow<AiToolsSettings> = _aiTools
+
     private val _skipDislikedSongs = MutableStateFlow(false)
     val skipDislikedSongs: StateFlow<Boolean> = _skipDislikedSongs
     private val _pauseWhenMuted = MutableStateFlow(false)
@@ -459,6 +466,7 @@ class SettingsViewModel(
         getPlayVideoInsteadOfAudio()
         getRadioAudioOnly()
         getSkipAiArtists()
+        viewModelScope.launch { aiToolsRepository.settings.collect { _aiTools.value = it } }
         viewModelScope.launch { dataStoreManager.skipDislikedSongs.collect { _skipDislikedSongs.value = it } }
         viewModelScope.launch { dataStoreManager.youtubeTranscriptForVideos.collect { _youtubeTranscriptForVideos.value = it } }
         viewModelScope.launch { dataStoreManager.youtubeAutoCaptions.collect { _youtubeAutoCaptions.value = it } }
@@ -1683,6 +1691,10 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setSkipAiArtists(skip)
         }
+    }
+
+    fun changeAiTools(change: (AiToolsSettings) -> AiToolsSettings) {
+        viewModelScope.launch { aiToolsRepository.update(change(aiToolsRepository.settings.first())) }
     }
 
     fun setSkipDislikedSongs(skip: Boolean) {

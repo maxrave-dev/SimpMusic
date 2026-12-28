@@ -1,0 +1,698 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "${action}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${action}"
+          }
+        }
+      }
+    },
+    "%@ by %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ của %2$@"
+          }
+        }
+      }
+    },
+    "%@ is in %@ already" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ đã có trong %2$@"
+          }
+        }
+      }
+    },
+    "Action" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thao tác"
+          }
+        }
+      }
+    },
+    "Add This Song to a Playlist" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm bài này vào danh sách phát"
+          }
+        }
+      }
+    },
+    "Add this song to ${playlist}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm bài này vào ${playlist}"
+          }
+        }
+      }
+    },
+    "Add to a Playlist" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm vào danh sách phát"
+          }
+        }
+      }
+    },
+    "Added %@ to %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã thêm %1$@ vào %2$@"
+          }
+        }
+      }
+    },
+    "Added %@ to the queue" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã thêm %@ vào hàng chờ"
+          }
+        }
+      }
+    },
+    "Added %@ to your favorites" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã thêm %@ vào mục yêu thích"
+          }
+        }
+      }
+    },
+    "Adds the song that is playing to a playlist you made in SimpMusic." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm bài đang phát vào danh sách phát bạn đã tạo trong SimpMusic."
+          }
+        }
+      }
+    },
+    "Adds the song that is playing to your favorites." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm bài đang phát vào mục yêu thích."
+          }
+        }
+      }
+    },
+    "Control Playback" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Điều khiển phát nhạc"
+          }
+        }
+      }
+    },
+    "Dislike" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thích"
+          }
+        }
+      }
+    },
+    "In how many minutes?" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau bao nhiêu phút?"
+          }
+        }
+      }
+    },
+    "Last" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuối cùng"
+          }
+        }
+      }
+    },
+    "Like" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thích"
+          }
+        }
+      }
+    },
+    "Like This Song" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thích bài này"
+          }
+        }
+      }
+    },
+    "Minutes" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số phút"
+          }
+        }
+      }
+    },
+    "Music" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhạc"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kế tiếp"
+          }
+        }
+      }
+    },
+    "Next song" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bài kế tiếp"
+          }
+        }
+      }
+    },
+    "None" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không"
+          }
+        }
+      }
+    },
+    "Nothing is playing in SimpMusic." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic không phát bài nào."
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạm dừng"
+          }
+        }
+      }
+    },
+    "Play ${music}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát ${music}"
+          }
+        }
+      }
+    },
+    "Play ${playlist}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát ${playlist}"
+          }
+        }
+      }
+    },
+    "Play More Like This" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát nhạc tương tự"
+          }
+        }
+      }
+    },
+    "Play Music" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát nhạc"
+          }
+        }
+      }
+    },
+    "Play a Playlist" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát danh sách phát"
+          }
+        }
+      }
+    },
+    "Playing %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang phát %@"
+          }
+        }
+      }
+    },
+    "Playing more like this" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang phát nhạc tương tự"
+          }
+        }
+      }
+    },
+    "Playlist" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danh sách phát"
+          }
+        }
+      }
+    },
+    "Plays a radio of the song that is playing." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát radio từ bài đang phát."
+          }
+        }
+      }
+    },
+    "Plays a song, an artist, an album or one of your playlists by name." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát bài hát, nghệ sĩ, album hoặc danh sách phát của bạn theo tên."
+          }
+        }
+      }
+    },
+    "Plays one of the playlists you made in SimpMusic." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát một danh sách phát bạn đã tạo trong SimpMusic."
+          }
+        }
+      }
+    },
+    "Previous song" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bài trước"
+          }
+        }
+      }
+    },
+    "Queue" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hàng chờ"
+          }
+        }
+      }
+    },
+    "Repeat" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lặp lại"
+          }
+        }
+      }
+    },
+    "Resume" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát tiếp"
+          }
+        }
+      }
+    },
+    "Resumes or pauses the music, or skips a song." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát tiếp, tạm dừng hoặc chuyển bài."
+          }
+        }
+      }
+    },
+    "Set a Sleep Timer" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hẹn giờ ngủ"
+          }
+        }
+      }
+    },
+    "Shuffle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát ngẫu nhiên"
+          }
+        }
+      }
+    },
+    "SimpMusic could not do that." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic không làm được việc này."
+          }
+        }
+      }
+    },
+    "SimpMusic could not find that." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic không tìm thấy."
+          }
+        }
+      }
+    },
+    "SimpMusic could not reach YouTube Music." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic không kết nối được với YouTube Music."
+          }
+        }
+      }
+    },
+    "SimpMusic does not let Siri control it yet. Turn it on in SimpMusic, Settings, Siri and Shortcuts." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic chưa cho Siri điều khiển. Bạn hãy bật trong SimpMusic, Cài đặt, Siri và Phím tắt."
+          }
+        }
+      }
+    },
+    "SimpMusic is set to downloaded music only." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic đang ở chế độ chỉ phát nhạc đã tải."
+          }
+        }
+      }
+    },
+    "SimpMusic is still loading it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic vẫn đang tải nhạc."
+          }
+        }
+      }
+    },
+    "Sleep Timer" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hẹn giờ ngủ"
+          }
+        }
+      }
+    },
+    "Stop the music in ${minutes} minutes" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng nhạc sau ${minutes} phút"
+          }
+        }
+      }
+    },
+    "Stops the music after some minutes. 0 turns the timer off." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng nhạc sau số phút đã chọn. 0 là tắt hẹn giờ."
+          }
+        }
+      }
+    },
+    "Tells which song is playing." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho biết bài đang phát."
+          }
+        }
+      }
+    },
+    "The music stops in %lld minutes" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhạc sẽ dừng sau %lld phút"
+          }
+        }
+      }
+    },
+    "The sleep timer is off" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã tắt hẹn giờ ngủ"
+          }
+        }
+      }
+    },
+    "There are no songs in it yet." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danh sách này chưa có bài nào."
+          }
+        }
+      }
+    },
+    "There is nothing in the queue yet. Ask for a song first." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hàng chờ chưa có gì. Bạn hãy chọn một bài trước."
+          }
+        }
+      }
+    },
+    "This is %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đây là %@"
+          }
+        }
+      }
+    },
+    "This needs “Change my library”. Turn it on in SimpMusic, Settings, Siri and Shortcuts." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Việc này cần bật “Thay đổi thư viện của tôi” trong SimpMusic, Cài đặt, Siri và Phím tắt."
+          }
+        }
+      }
+    },
+    "What do you want to hear?" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn muốn nghe gì?"
+          }
+        }
+      }
+    },
+    "What’s Playing" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bài đang phát"
+          }
+        }
+      }
+    },
+    "Which playlist?" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danh sách phát nào?"
+          }
+        }
+      }
+    },
+    "You are a guest in a Listen Together room, where the host decides what plays." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn đang là khách trong phòng nghe chung, chỉ chủ phòng chọn được nhạc."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

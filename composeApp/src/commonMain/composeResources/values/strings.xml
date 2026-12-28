@@ -1614,4 +1614,9 @@
         <item quantity="one">YouTube did not take over %2$d change %1$s made to "%3$s"</item>
         <item quantity="other">YouTube did not take over %2$d changes %1$s made to "%3$s"</item>
     </plurals>
+    <string name="siri_shortcuts">Siri and Shortcuts</string>
+    <string name="siri_enabled">Let Siri and Shortcuts control SimpMusic</string>
+    <string name="siri_enabled_summary">Play music, change the queue and set the sleep timer, by voice or from a shortcut</string>
+    <string name="siri_library">Change my library</string>
+    <string name="siri_library_summary">See and edit your playlists, like songs, follow artists</string>
 </resources>

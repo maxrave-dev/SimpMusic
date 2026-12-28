@@ -1,0 +1,23 @@
+/* What people say to start a command, by the English phrase in SiriIntents.swift. A string catalog of them needs iOS 17. */
+
+"Play music in ${applicationName}" = "Phát nhạc trên ${applicationName}";
+"Play a song in ${applicationName}" = "Phát một bài trên ${applicationName}";
+"Play something in ${applicationName}" = "Mở nhạc trên ${applicationName}";
+"Listen to music in ${applicationName}" = "Nghe nhạc trên ${applicationName}";
+"${action} ${applicationName}" = "${action} ${applicationName}";
+"${action} in ${applicationName}" = "${action} trên ${applicationName}";
+"Play ${playlist} in ${applicationName}" = "Phát ${playlist} trên ${applicationName}";
+"Play my playlist ${playlist} in ${applicationName}" = "Phát playlist ${playlist} trên ${applicationName}";
+"Play the playlist ${playlist} in ${applicationName}" = "Phát danh sách phát ${playlist} trên ${applicationName}";
+"Play a playlist in ${applicationName}" = "Phát playlist trên ${applicationName}";
+"Play more like this in ${applicationName}" = "Phát nhạc tương tự trên ${applicationName}";
+"Start a radio in ${applicationName}" = "Phát radio trên ${applicationName}";
+"Like this song in ${applicationName}" = "Thích bài này trên ${applicationName}";
+"Add this song to my favorites in ${applicationName}" = "Thêm bài này vào yêu thích trên ${applicationName}";
+"Add this song to ${playlist} in ${applicationName}" = "Thêm bài này vào ${playlist} trên ${applicationName}";
+"Add this song to my playlist ${playlist} in ${applicationName}" = "Thêm bài này vào playlist ${playlist} trên ${applicationName}";
+"Add this song to a playlist in ${applicationName}" = "Thêm bài này vào playlist trên ${applicationName}";
+"What’s playing in ${applicationName}" = "Bài gì đang phát trên ${applicationName}";
+"What song is this in ${applicationName}" = "Đây là bài gì trên ${applicationName}";
+"Set a sleep timer in ${applicationName}" = "Hẹn giờ ngủ trên ${applicationName}";
+"Stop the music later in ${applicationName}" = "Hẹn giờ tắt nhạc trên ${applicationName}";

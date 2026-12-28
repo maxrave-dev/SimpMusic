@@ -18,6 +18,7 @@
  */
 
 import SwiftUI
+import AppIntents
 import WebKit
 import ComposeApp
 // Sentry 9.35.0 is built in Swift 5 mode and declares `SentrySDK.metrics` as a plain `public static var`,
@@ -125,7 +126,11 @@ struct SimpMusicApp: App {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { IosAppHooksKt.iosAppDidBecomeActive() }
-            if phase == .background { IosAppHooksKt.iosAppDidEnterBackground() }
+            if phase == .background {
+                IosAppHooksKt.iosAppDidEnterBackground()
+                // For the playlists made and the switches turned meanwhile: iOS keeps the names Siri listens for.
+                SimpMusicShortcuts.updateAppShortcutParameters()
+            }
         }
     }
 }

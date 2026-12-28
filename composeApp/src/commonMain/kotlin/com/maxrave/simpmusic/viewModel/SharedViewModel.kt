@@ -84,6 +84,7 @@ import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.mediaservice.handler.SleepTimerState
 import com.maxrave.domain.repository.AccountRepository
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
@@ -206,6 +207,7 @@ class SharedViewModel(
     private val librarySyncRepository: LibrarySyncRepository,
     private val usageStatisticsRepository: UsageStatisticsRepository,
     private val accountRepository: AccountRepository,
+    private val aiToolsRepository: AiToolsRepository,
 ) : BaseViewModel() {
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
@@ -463,6 +465,7 @@ class SharedViewModel(
 
         // shortcut: pairing loads from its own file and may not be read yet at launch, so wait up to 2 s for it.
         val syncPaired = withTimeoutOrNull(2.seconds) { librarySyncRepository.state.first { it.isPaired } } != null
+        val apps = aiToolsRepository.settings.first()
         val crossfadeMs = d.crossfadeDuration.first()
         val crossfade =
             when {
@@ -579,6 +582,9 @@ class SharedViewModel(
                         "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
                         "ai_headers_set" to d.customOpenAIHeaders.isSet(),
                         "ai_translation" to d.useAITranslation.on(),
+                        // On an iPhone what Siri may do; Android has no switch for them.
+                        "ai_apps" to apps.enabled.toString(),
+                        "ai_apps_library" to apps.library.toString(),
                     ),
                 "settings_services" to
                     Telemetry.attributes(
