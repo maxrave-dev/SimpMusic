@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -243,7 +244,16 @@ fun QueueBottomSheet(
                         QueueFoot(state.editing, { QueueEditBar(state, musicServiceHandler) }) {
                             LeftToRight {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 22.dp),
+                                    Modifier.fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.08f),
+                                                ),
+                                            ),
+                                        )
+                                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 22.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     QueueControl(SimpIcons.Shuffle, stringResource(Res.string.shuffle), controller.isShuffle, Modifier.weight(1f)) {

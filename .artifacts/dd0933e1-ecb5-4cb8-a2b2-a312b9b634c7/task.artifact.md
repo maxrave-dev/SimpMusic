@@ -1,0 +1,3 @@
+- `[ ]` Refine visual depth and glassmorphism in MixesBottomSheet.kt
+- `[ ]` Polish QueueSheet.kt container styling and contrast
+- `[ ]` Verify build and compilation across Compose and Android app modules

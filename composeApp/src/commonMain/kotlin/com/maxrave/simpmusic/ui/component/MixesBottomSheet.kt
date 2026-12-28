@@ -112,7 +112,6 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
-import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.PlayArrow
@@ -120,7 +119,6 @@ import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
-import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -409,23 +407,39 @@ fun MixesBottomSheet(
         ) {
             val colors = MaterialTheme.colorScheme
             val isDark = LocalIsDarkTheme.current
-            val hasGlassBackdrop = LocalLiquidGlassEnabled.current && LocalAppBackdrop.current != null
             val surfaceTint = if (isDark) Color.White else Color.Black
             val borderStrokeColor = surfaceTint.copy(alpha = if (isDark) 0.14f else 0.10f)
+            val styleAlphaMultiplier =
+                remember(crossfadeDuration) {
+                    when {
+                        crossfadeDuration <= 0 -> 1.0f // Auto DJ
+                        crossfadeDuration <= 5000 -> 1.15f // Quick 5s
+                        crossfadeDuration <= 8000 -> 1.30f // Smooth 8s
+                        crossfadeDuration <= 12000 -> 1.45f // Club 12s
+                        else -> 1.65f // Deep / long 20s+
+                    }
+                }
+            val base = if (isDark) Color(0xFF101014) else Color(0xFFF6F6FA)
+            val baseTopAlpha = if (isDark) 0.88f else 0.94f
+            val baseBottomAlpha = if (isDark) 0.94f else 0.99f
+            val topAlpha = (baseTopAlpha * (0.92f + (styleAlphaMultiplier - 1f) * 0.1f)).coerceIn(0.85f, 0.98f)
+            val bottomAlpha = (baseBottomAlpha * (0.95f + (styleAlphaMultiplier - 1f) * 0.05f)).coerceIn(0.92f, 1.0f)
             val panelBackground =
-                if (hasGlassBackdrop) {
-                    Modifier
-                } else {
-                    val base = if (isDark) Color(0xFF101014) else Color(0xFFF6F6FA)
-                    val topAlpha = if (isDark) 0.44f else 0.62f
-                    val bottomAlpha = if (isDark) 0.62f else 0.78f
-                    Modifier
-                        .clip(sheetShape)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(base.copy(alpha = topAlpha), base.copy(alpha = bottomAlpha)),
-                            ),
-                        ).border(1.dp, borderStrokeColor, sheetShape)
+                Modifier
+                    .clip(sheetShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(base.copy(alpha = topAlpha), base.copy(alpha = bottomAlpha)),
+                        ),
+                    ).border(1.dp, borderStrokeColor, sheetShape)
+
+            val listAlpha =
+                when {
+                    crossfadeDuration <= 0 -> if (isDark) 0.22f else 0.14f
+                    crossfadeDuration <= 5000 -> if (isDark) 0.28f else 0.18f
+                    crossfadeDuration <= 8000 -> if (isDark) 0.35f else 0.22f
+                    crossfadeDuration <= 12000 -> if (isDark) 0.42f else 0.28f
+                    else -> if (isDark) 0.50f else 0.34f
                 }
 
             Column(
@@ -452,91 +466,108 @@ fun MixesBottomSheet(
                     )
                 }
 
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val badgeBg by animateColorAsState(
-                        if (mixesActive) colors.primaryContainer.copy(alpha = 0.55f) else surfaceTint.copy(alpha = 0.10f),
-                        tween(200),
-                    )
-                    val badgeTint by animateColorAsState(
-                        if (mixesActive) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                        tween(200),
-                    )
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(badgeBg)
-                                .border(1.dp, borderStrokeColor, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = SimpIcons.GraphicEq,
-                            contentDescription = null,
-                            tint = badgeTint,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.mixes),
-                                style = typo().titleLarge,
-                                color = colors.onSurface,
-                                maxLines = 1,
+                // Enhanced Header Card
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        surfaceTint.copy(alpha = (listAlpha * 0.90f).coerceIn(0.15f, 0.48f)),
+                                        surfaceTint.copy(alpha = (listAlpha * 0.40f).coerceIn(0.06f, 0.24f)),
+                                    ),
+                                ),
                             )
-                            AnimatedVisibility(visible = mixesActive, enter = fadeIn(), exit = fadeOut()) {
-                                Text(
-                                    text =
-                                        if (controlState.isCrossfading) {
-                                            stringResource(Res.string.mixes_now_mixing)
-                                        } else {
-                                            stringResource(Res.string.mixes_active)
-                                        },
-                                    style = typo().labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.onPrimary,
-                                    modifier =
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(colors.primary.copy(alpha = 0.85f))
-                                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        Text(
-                            text =
-                                if (castState.isRemote) {
-                                    stringResource(Res.string.not_available_while_casting)
-                                } else {
-                                    stringResource(Res.string.mixes_subtitle)
-                                },
-                            style = typo().bodySmall,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 2,
+                            .padding(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        val badgeBg by animateColorAsState(
+                            if (mixesActive) colors.primaryContainer.copy(alpha = 0.75f) else surfaceTint.copy(alpha = 0.12f),
+                            tween(200),
                         )
+                        val badgeTint by animateColorAsState(
+                            if (mixesActive) colors.onPrimaryContainer else colors.primary,
+                            tween(200),
+                        )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(badgeBg)
+                                    .border(1.5.dp, if (mixesActive) colors.primary.copy(alpha = 0.6f) else borderStrokeColor, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.GraphicEq,
+                                contentDescription = null,
+                                tint = badgeTint,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.mixes),
+                                    style = typo().titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.onSurface,
+                                    maxLines = 1,
+                                )
+                                AnimatedVisibility(visible = mixesActive, enter = fadeIn(), exit = fadeOut()) {
+                                    Text(
+                                        text =
+                                            if (controlState.isCrossfading) {
+                                                stringResource(Res.string.mixes_now_mixing)
+                                            } else {
+                                                stringResource(Res.string.mixes_active)
+                                            },
+                                        style = typo().labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.onPrimary,
+                                        modifier =
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .background(colors.primary)
+                                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text =
+                                    if (castState.isRemote) {
+                                        stringResource(Res.string.not_available_while_casting)
+                                    } else {
+                                        stringResource(Res.string.mixes_subtitle)
+                                    },
+                                style = typo().bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = colors.onSurfaceVariant,
+                                maxLines = 2,
+                            )
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Translucent segmented tabs: Live mix | Create DJ mix
+                // Enhanced Segmented Tabs: Live mix | Create DJ mix
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(surfaceTint.copy(alpha = 0.08f))
+                            .background(surfaceTint.copy(alpha = (listAlpha * 0.9f).coerceIn(0.15f, 0.40f)))
                             .border(1.dp, borderStrokeColor, CircleShape)
-                            .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     MixesTabPill(
                         label = stringResource(Res.string.mixes_tab_live),
@@ -929,7 +960,7 @@ fun MixesBottomSheet(
                                             Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(14.dp))
-                                                .background(surfaceTint.copy(alpha = 0.05f))
+                                                .background(surfaceTint.copy(alpha = listAlpha))
                                                 .border(1.dp, borderStrokeColor, RoundedCornerShape(14.dp))
                                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                                     ) {
