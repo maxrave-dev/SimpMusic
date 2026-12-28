@@ -248,7 +248,8 @@ for slice in $slices; do
         compile x86_64-pc-windows-msvc -Ctarget-feature=+crt-static "-Clink-arg=$bin/icon.res" \
         "-Clink-arg=/libpath:$sdk/crt/lib/x86_64" "-Clink-arg=/libpath:$sdk/sdk/lib/um/x86_64" \
         "-Clink-arg=/libpath:$sdk/sdk/lib/ucrt/x86_64"
-      cp "$binary" "$binaries/SimpMusic.exe"
+      # Of two programs Conveyor takes the one of this name for the app, to the letter.
+      cp "$binary" "$binaries/simpmusic.exe"
       cp "$mcp" "$binaries/"
       # The names of the functions a crash report lists are in a file of their own.
       cp "${binary%/*}/simpmusic_desktop_rust.pdb" "$binaries/"
@@ -313,7 +314,7 @@ fi
 if wanted windows-x64; then
   step 'Making the Windows installer'
   # What users copy into an AI app is the bare name "simpmusic-mcp", which Windows knows only by an alias in the package.
-  # Conveyor writes one for each program of the command line, and the app must not be taken for one.
+  # conveyor.conf gives it one, and the app must not be taken for a program of the command line.
   python3 - "$work/site/"simpmusic-*.x64.msix <<'PYTHON' || fail 'the .msix does not hold what AI apps need'
 import re, struct, sys, zipfile
 
@@ -330,11 +331,11 @@ def subsystem(program):
 
 wrong = []
 if subsystem("simpmusic.exe") != 2:
-    wrong.append("SimpMusic.exe would open a console")
+    wrong.append("simpmusic.exe would open a console")
 if subsystem("simpmusic-mcp.exe") != 3:
     wrong.append("simpmusic-mcp.exe has no console to speak over")
 if not re.search(r'ExecutionAlias[^>]*Alias="simpmusic-mcp\.exe"', manifest, re.I):
-    wrong.append("no alias for simpmusic-mcp.exe: add it in conveyor.conf (app.windows.manifests.msix)")
+    wrong.append("no alias for simpmusic-mcp.exe: conveyor.conf has to give it one (app.windows.manifests.msix.content)")
 sys.exit("\n".join(wrong) or 0)
 PYTHON
   # install.bat trusts the certificate and puts the .msix on without the network. Conveyor's own installer asks GitHub
