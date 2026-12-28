@@ -38,6 +38,7 @@ import coil3.compose.preferEndFirstIntrinsicSize
 import coil3.disk.DiskCache
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import com.maxrave.simpmusic.utils.MixCoverInterceptor
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import okio.Path.Companion.toPath
 import org.simpmusic.discord.configDiscord
@@ -204,6 +205,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(MixCoverInterceptor())
                     add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
                     add(KtorNetworkFetcherFactory(HttpClient(getEngine())))

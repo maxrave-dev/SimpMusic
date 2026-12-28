@@ -21,6 +21,7 @@ use crate::{
     api::{Client, Inbox},
     palette::Palette,
 };
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use gpui_kit::*;
 use image::{Frame, ImageReader, RgbaImage};
 use std::{
@@ -745,6 +746,11 @@ fn rewrite(url: &str, width: u32, height: u32) -> String {
             return format!("{start}=w{width}-h{height}{}", &rest[digits..]);
         }
     }
+    if host == "music.youtube.com"
+        && let Some(url) = mix_cover(url, width.max(height))
+    {
+        return url;
+    }
     if host == "i.ytimg.com"
         && let Some((id, file)) = path.strip_prefix("vi/").and_then(|p| p.split_once('/'))
     {
@@ -758,6 +764,37 @@ fn rewrite(url: &str, width: u32, height: u32) -> String {
         return format!("{origin}vi/{id}/{variant}.jpg{suffix}");
     }
     url.into()
+}
+
+/// The largest cover of a mix that is asked for. YouTube refuses one of 8000.
+const MIX_COVER_LIMIT: u32 = 2000;
+
+/// The cover of a mix (`image/mixart?r=…`) at another size. YouTube draws it at the width and the height that `r` begins
+/// with: fields 2 and 3 of a protobuf, in base64. It refuses any that is not a square. None for every other address.
+fn mix_cover(url: &str, side: u32) -> Option<String> {
+    const WIDTH: u8 = 2 << 3;
+    const HEIGHT: u8 = 3 << 3;
+    let (start, drawn) = url.split_once("/image/mixart?r=")?;
+    let (drawn, more) = drawn.split_at(drawn.find('&').unwrap_or(drawn.len()));
+    let drawn = drawn.trim_end_matches("%3D").trim_end_matches('=');
+    let drawn = URL_SAFE_NO_PAD.decode(drawn).ok()?;
+    // A number is seven bits a byte, the lowest first, and its last byte has no eighth bit.
+    let after = |bytes: &[u8], field: u8| {
+        let number = bytes.strip_prefix(&[field])?;
+        let last = number.iter().position(|byte| byte & 0x80 == 0)?;
+        Some(number[last + 1..].to_vec())
+    };
+    let picture = after(&after(&drawn, WIDTH)?, HEIGHT)?;
+    let mut size = Vec::new();
+    let mut left = side.min(MIX_COVER_LIMIT);
+    while left > 0x7f {
+        size.push(left as u8 | 0x80);
+        left >>= 7;
+    }
+    size.push(left as u8);
+    let sized = [&[WIDTH], &size[..], &[HEIGHT], &size, &picture].concat();
+    let sized = URL_SAFE_NO_PAD.encode(sized);
+    Some(format!("{start}/image/mixart?r={sized}{more}"))
 }
 
 /// The path of a `file:` URI after its scheme, as Java's `File.toURI()` writes it: one slash, percent-encoded.
@@ -976,13 +1013,18 @@ fn download(
 ) -> Option<Vec<u8>> {
     let response = get(sized)
         .or_else(|error| {
-            // Only videos in HD have a maxresdefault.jpg.
+            // Only videos in HD have a maxresdefault.jpg, and a mix's cover is refused with a 400.
             let other = if sized == original {
                 original.replace("maxresdefault", "hqdefault")
             } else {
                 original.into()
             };
-            if sized != other && matches!(error, Some(ureq::Error::StatusCode(404))) {
+            let refused = match error {
+                Some(ureq::Error::StatusCode(400)) => original.contains("/image/mixart?"),
+                Some(ureq::Error::StatusCode(404)) => true,
+                _ => false,
+            };
+            if sized != other && refused {
                 get(&other)
             } else {
                 Err(error)
@@ -1034,6 +1076,29 @@ mod tests {
             rewrite("https://fake-googleusercontent.com/art=w12-h12", 24, 24),
             "https://fake-googleusercontent.com/art=w12-h12"
         );
+    }
+
+    #[::core::prelude::v1::test]
+    fn the_cover_of_a_mix_is_asked_for_at_the_drawn_size() {
+        let cover = |r: &str| format!("https://music.youtube.com/image/mixart?r={r}");
+        // The same picture at 600, 160, 320, 100 and 2000.
+        let given = cover("ENgEGNgEMgIIBw");
+        for (width, height, r) in [
+            (160, 160, "EKABGKABMgIIBw"),
+            // Never anything but a square, which YouTube would refuse.
+            (320, 180, "EMACGMACMgIIBw"),
+            (99, 100, "EGQYZDICCAc"),
+            (8000, 8000, "ENAPGNAPMgIIBw"),
+        ] {
+            assert_eq!(rewrite(&given, width, height), cover(r));
+        }
+        assert_eq!(
+            rewrite(&cover("ENgEGNgEMgIIBw%3D%3D&x=1"), 160, 160),
+            cover("EKABGKABMgIIBw&x=1")
+        );
+        for other in ["", "MgIIBw", "not base64!", "EA"] {
+            assert_eq!(rewrite(&cover(other), 160, 160), cover(other));
+        }
     }
     #[::core::prelude::v1::test]
     fn file_uris_from_java_become_paths() {

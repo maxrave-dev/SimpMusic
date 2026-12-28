@@ -199,6 +199,14 @@ Common (core/common)
 - State management with **StateFlow** or **State\<T>**
 - Side effects with **LaunchedEffect**, **DisposableEffect**
 
+### UI goes into both apps (MANDATORY, owner's rule 2026-12-28)
+The app has two UIs: Compose in `composeApp/` (Android, iOS) and Rust with GPUI in `desktopRust/` (Desktop). Any UI work, a new feature, a change of looks or a fix, is done in BOTH in the same turn, and is not finished while one of them lacks it.
+- A screenshot or a bug report from one app is about both. Look for the same fault in the other one before saying where the fix goes, and never narrow the work to one app on your own.
+- Same look, same behaviour, same texts (`strings.xml` serves both), same numbers. Logic both need goes into `core`; what each has to write for itself (a cover's address, a shape, an animation) gets the same rule and the same test values on both sides.
+- Only what one platform cannot have stays in one app: Android Auto, widgets and the Quick Settings tile, Siri, the tray, window handling. Say so in the plan and in the report, with the reason.
+- The report names what was done in Compose and what in Rust.
+- `desktopApp/` (Compose Desktop) is not shipped any more: it gets what comes with `composeApp`, and no work of its own.
+
 ### Working with Data
 - Repository pattern for all data operations
 - Use cases for complex business logic

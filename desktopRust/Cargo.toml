@@ -19,6 +19,7 @@ required-features = ["capture"]
 
 [dependencies]
 anyhow = "1"
+base64 = "0.23"
 # gpui-base (behaviour without looks) comes with the kit; the styled component layer stays off.
 gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre"] }
 gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit"] }
