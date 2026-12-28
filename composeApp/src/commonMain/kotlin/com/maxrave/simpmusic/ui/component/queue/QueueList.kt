@@ -94,6 +94,7 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.launch
@@ -106,6 +107,7 @@ import simpmusic.composeapp.generated.resources.done_editing_queue
 import simpmusic.composeapp.generated.resources.drag_to_reorder_queue
 import simpmusic.composeapp.generated.resources.edit
 import simpmusic.composeapp.generated.resources.edit_queue
+import simpmusic.composeapp.generated.resources.mixes
 import simpmusic.composeapp.generated.resources.move_up
 import simpmusic.composeapp.generated.resources.next_recommended
 import simpmusic.composeapp.generated.resources.remove_from_queue_selection
@@ -340,6 +342,8 @@ internal fun QueueHeader(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     forceDark: Boolean = false,
+    onMixes: (() -> Unit)? = null,
+    mixesActive: Boolean = false,
 ) {
     val text = queueTextColor(forceDark)
     Row(
@@ -391,6 +395,16 @@ internal fun QueueHeader(
                 QueuePill(stringResource(Res.string.done_editing_queue), state::finishEditing, forceDark, icon = SimpIcons.Close)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onMixes != null) {
+                        QueuePill(
+                            label = stringResource(Res.string.mixes),
+                            onClick = onMixes,
+                            forceDark = forceDark,
+                            modifier = Modifier.padding(end = 8.dp),
+                            icon = SimpIcons.GraphicEq,
+                            active = mixesActive,
+                        )
+                    }
                     AnimatedVisibility(hasQueued, enter = openBeside(), exit = closeBeside()) {
                         QueuePill(stringResource(Res.string.clear), onClear, forceDark, Modifier.padding(end = 8.dp))
                     }
@@ -479,9 +493,20 @@ private fun QueuePill(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    active: Boolean = false,
 ) {
-    val text = queueTextColor(forceDark)
-    val fill = queuePillColor(forceDark)
+    val text =
+        when {
+            active && forceDark -> MaterialTheme.colorScheme.primary
+            active -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> queueTextColor(forceDark)
+        }
+    val fill =
+        when {
+            active && forceDark -> MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+            active -> MaterialTheme.colorScheme.primaryContainer
+            else -> queuePillColor(forceDark)
+        }
     val height = if (forceDark) 32.dp else 36.dp
     val strength by animateFloatAsState(if (enabled) 1f else 0.4f, tween(QUEUE_SWAP))
     val container = fill.copy(alpha = fill.alpha * strength)

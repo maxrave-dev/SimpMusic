@@ -180,6 +180,8 @@ class NowPlayingContentState(
      * at startup is still being rebuilt: the same id the comments sheet uses.
      */
     val videoId: String? = null,
+    /** Whether automatic DJ Mixes (crossfade + DJ mode) are enabled. */
+    val isMixesActive: Boolean = false,
 )
 
 /**
@@ -198,6 +200,7 @@ class NowPlayingContentActions(
     val onAddToYouTubeLiked: () -> Unit,
     val onShowMoreSheet: () -> Unit,
     val onShowQueue: () -> Unit,
+    val onShowMixes: () -> Unit = {},
     val onShowInfo: () -> Unit,
     val onShowAddToPlaylist: () -> Unit,
     /** Opens the comments sheet for the track playing. */

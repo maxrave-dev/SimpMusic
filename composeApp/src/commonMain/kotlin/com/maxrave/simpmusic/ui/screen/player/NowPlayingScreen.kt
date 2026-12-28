@@ -100,6 +100,7 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.mediaservice.handler.playFromQueue
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.toSongEntity
+import com.maxrave.simpmusic.ui.component.MixesBottomSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.queue.QueueBottomSheet
 import com.maxrave.simpmusic.ui.component.VoteLyricsDialog
@@ -199,6 +200,7 @@ fun NowPlayingScreen(
 fun NowPlayingScreenContent(
     sharedViewModel: SharedViewModel = koinInject(),
     mediaPlayerHandler: MediaPlayerHandler = koinInject(),
+    dataStoreManager: DataStoreManager = koinInject(),
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,
@@ -424,6 +426,11 @@ fun NowPlayingScreenContent(
     var showQueueBottomSheet by rememberSaveable {
         mutableStateOf(false)
     }
+    var showMixesBottomSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+    val crossfadeEnabledRaw by dataStoreManager.crossfadeEnabled.collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val isMixesActive = crossfadeEnabledRaw == DataStoreManager.TRUE && !castState.isRemote
     // A queue row's ⋯ in the Apple Music style, whose queue is a tab of this screen rather than a
     // sheet: its position and the track that was there. The other styles' queue sheet hosts its own.
     var queueMoreFor by remember { mutableStateOf<Track?>(null) }
@@ -685,6 +692,7 @@ fun NowPlayingScreenContent(
             lyricsOffsetMs = lyricsOffsetMs.toLong(),
             videoAspectRatio = rememberVideoAspectRatio(MAIN_PLAYER) ?: 16f / 9,
             videoId = commentsVideoId,
+            isMixesActive = isMixesActive,
         )
     val actions =
         NowPlayingContentActions(
@@ -726,6 +734,7 @@ fun NowPlayingScreenContent(
             onAddToYouTubeLiked = { sharedViewModel.addToYouTubeLiked() },
             onShowMoreSheet = { showSheet = true },
             onShowQueue = { showQueueBottomSheet = true },
+            onShowMixes = { showMixesBottomSheet = true },
             onShowInfo = { showInfoBottomSheet = true },
             onShowAddToPlaylist = { showAddToPlaylistDirectly = true },
             onShowComments = {
@@ -877,6 +886,14 @@ fun NowPlayingScreenContent(
             onNavigateToOtherScreen = {
                 showQueueBottomSheet = false
                 onDismiss()
+            },
+        )
+    }
+
+    if (showMixesBottomSheet) {
+        MixesBottomSheet(
+            onDismiss = {
+                showMixesBottomSheet = false
             },
         )
     }

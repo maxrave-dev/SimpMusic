@@ -117,6 +117,7 @@ import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
+import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.Headphones
 import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.MoreVert
@@ -140,6 +141,7 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.audio_output
 import simpmusic.composeapp.generated.resources.comments
+import simpmusic.composeapp.generated.resources.mixes
 import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.radio_mix_upper
 
@@ -922,8 +924,8 @@ internal fun ColumnScope.ExpressivePlaybackControls(
 }
 
 /**
- * Connected button group: seven 48dp-tall slots with 3dp gaps and rounded end caps —
- * Info | Output | Shuffle | Repeat | Add-to-playlist | Queue | Comments.
+ * Connected button group: eight 48dp-tall slots with 3dp gaps and rounded end caps —
+ * Info | Output | Mixes | Shuffle | Repeat | Add-to-playlist | Queue | Comments.
  */
 @Composable
 private fun ExpressiveConnectedGroup(
@@ -971,6 +973,18 @@ private fun ExpressiveConnectedGroup(
                     modifier = Modifier.size(22.dp),
                 )
             }
+        }
+        ExpressiveConnectedSlot(
+            shape = middle,
+            active = state.isMixesActive,
+            onClick = { actions.onShowMixes() },
+        ) {
+            Icon(
+                imageVector = SimpIcons.GraphicEq,
+                contentDescription = stringResource(Res.string.mixes),
+                tint = if (state.isMixesActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
         }
         ExpressiveConnectedSlot(
             shape = middle,

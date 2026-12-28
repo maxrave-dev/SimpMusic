@@ -143,6 +143,8 @@ internal fun AppleMusicQueueView(
             onEdit = listState::edit,
             onClear = { scope.launch { musicServiceHandler.clearQueued() } },
             forceDark = true,
+            onMixes = actions.onShowMixes,
+            mixesActive = state.isMixesActive,
         )
         QueueList(
             queue = queue,

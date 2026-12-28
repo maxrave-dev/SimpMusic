@@ -131,6 +131,7 @@ import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
+import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.Headphones
 import com.maxrave.simpmusic.ui.icon.Lyrics
 import com.maxrave.simpmusic.ui.icon.MoreVert
@@ -730,6 +731,11 @@ private fun NowPlayingSoundCloudLayout(
                 FeatureTip("player_comments") {
                     RippleIconButton(imageVector = SimpIcons.CommentOutline, tint = colors.onSurface, onClick = actions.onShowComments)
                 }
+                RippleIconButton(
+                    imageVector = SimpIcons.GraphicEq,
+                    tint = if (state.isMixesActive) colors.primary else colors.onSurface,
+                    onClick = actions.onShowMixes,
+                )
                 RippleIconButton(
                     imageVector = SimpIcons.Shuffle,
                     tint = if (state.controllerState.isShuffle) colors.primary else colors.onSurface,

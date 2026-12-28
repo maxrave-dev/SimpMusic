@@ -83,6 +83,7 @@ import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
+import com.maxrave.simpmusic.ui.component.MixesBottomSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SheetSurface
@@ -153,6 +154,9 @@ fun QueueBottomSheet(
     val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
     val timerState by sharedViewModel.sleepTimerState.collectAsStateWithLifecycle()
     val endless by dataStoreManager.endlessQueue.collectAsStateWithLifecycle(initialValue = DataStoreManager.FALSE)
+    val crossfadeEnabledRaw by dataStoreManager.crossfadeEnabled.collectAsStateWithLifecycle(initialValue = DataStoreManager.FALSE)
+    val castState by musicServiceHandler.castState.collectAsStateWithLifecycle()
+    val mixesActive = crossfadeEnabledRaw == DataStoreManager.TRUE && !castState.isRemote
     val data = queue?.data
     val playing = data?.playing
     val fallbackIndex =
@@ -162,6 +166,7 @@ fun QueueBottomSheet(
     var moreFor by remember { mutableStateOf<Track?>(null) }
     var showTimer by remember { mutableStateOf(false) }
     var showTimerWarning by remember { mutableStateOf(false) }
+    var showMixes by remember { mutableStateOf(false) }
     val timerRuns = timerState.timeRemaining > 0 || timerState.songsLeft > 0 || timerState.atQueueEnd
 
     SheetTheme {
@@ -219,6 +224,8 @@ fun QueueBottomSheet(
                                 scope.launch { sheetState.expand() }
                             },
                             onClear = { scope.launch { musicServiceHandler.clearQueued() } },
+                            onMixes = { showMixes = true },
+                            mixesActive = mixesActive,
                         )
                         val playingTrack = playing ?: nowPlaying?.track
                         val playingSong = nowPlaying?.songEntity
@@ -295,6 +302,9 @@ fun QueueBottomSheet(
                 SleepTimerChoice.EndOfQueue -> musicServiceHandler.sleepAtQueueEnd()
             }
         }
+    }
+    if (showMixes) {
+        MixesBottomSheet(onDismiss = { showMixes = false }, mediaPlayerHandler = musicServiceHandler, dataStoreManager = dataStoreManager)
     }
 }
 
