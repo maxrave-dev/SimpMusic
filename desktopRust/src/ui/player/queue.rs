@@ -707,6 +707,14 @@ impl Rows {
                 locked: now.queue.is_radio,
                 action: toggle_endless(self.now.clone()),
             },
+            QueueControl {
+                id: "queue-mix",
+                icon: Icon::GraphicEq,
+                label: t!(mixes_queue_order_button),
+                on: false,
+                locked: now.player.is_remote || self.keys.len() < 2,
+                action: queue_action(player::mix_queue),
+            },
         ])
     }
 

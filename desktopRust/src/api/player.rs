@@ -31,10 +31,11 @@ const MOVE: &str = "/queue/move";
 const REMOVE: &str = "/queue/remove";
 const UP: &str = "/queue/up";
 const CLEAR: &str = "/queue/clear";
+const MIX: &str = "/queue/mix";
 
 /// Whether the command that failed, by its path, was an edit of the queue.
 pub fn edits_queue(path: &str) -> bool {
-    matches!(path, MOVE | REMOVE | UP | CLEAR)
+    matches!(path, MOVE | REMOVE | UP | CLEAR | MIX)
 }
 
 pub fn queue(client: &Client) -> Request<Queue> {
@@ -67,6 +68,10 @@ pub fn undo_queue(client: &Client) {
 
 pub fn reshuffle_queue(client: &Client) {
     client.play("/queue/reshuffle", ());
+}
+
+pub fn mix_queue(client: &Client) {
+    client.play(MIX, ());
 }
 
 pub fn load_more(client: &Client) {
@@ -123,6 +128,17 @@ pub fn levels(client: &Client, id: &str, from_ms: i64, duration_ms: i64) -> Requ
             ("durationMs", &duration_ms.to_string()),
         ],
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::edits_queue;
+
+    #[::core::prelude::v1::test]
+    fn mixing_the_queue_is_a_queue_edit() {
+        assert!(edits_queue("/queue/mix"));
+        assert!(!edits_queue("/queue/play"));
+    }
 }
 
 /// Saves the song under `name`, with a JPEG of its cover in the signed bytes Kotlin's JSON reads.

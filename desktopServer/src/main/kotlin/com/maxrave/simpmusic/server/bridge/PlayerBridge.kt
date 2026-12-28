@@ -32,6 +32,7 @@ import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.mediaservice.automix.TrackMixMeta
 import com.maxrave.domain.mediaservice.handler.ControlState
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.NowPlayingTrackState
@@ -82,6 +83,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -397,6 +399,18 @@ internal class PlayerBridge(
 
     suspend fun moveRowsUp(rowIds: Set<Long>) =
         editQueue { handler.moveQueueRowsUp(rowIds) }
+
+    suspend fun mixQueue() {
+        val metadata =
+            queueTracks.tracks
+                .distinctBy { it.videoId }
+                .mapNotNull { track ->
+                    streamRepository.getFormatFlow(track.videoId).firstOrNull()?.let { format ->
+                        track.videoId to TrackMixMeta(format.bpm, format.musicKey, format.keyScale)
+                    }
+                }.toMap()
+        withContext(Dispatchers.Main) { handler.mixQueue(metadata) }
+    }
 
     suspend fun clearQueued() = editQueue { handler.clearQueued() }
 

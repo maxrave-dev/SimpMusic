@@ -228,6 +228,7 @@ internal fun Route.playerRoutes(bridge: PlayerBridge, songs: SongRepository, str
     postCommand("/queue/clear") { bridge.clearQueued() }
     postCommand("/queue/undo") { bridge.undo() }
     postCommand("/queue/reshuffle") { bridge.reshuffle() }
+    postCommand("/queue/mix") { bridge.mixQueue() }
     postCommand("/queue/more") { bridge.loadMoreOfQueue() }
     postCommand("/queue/endless") { body -> bridge.setEndlessQueue(body.decodeBody<EndlessQueueDto>().enabled) }
 

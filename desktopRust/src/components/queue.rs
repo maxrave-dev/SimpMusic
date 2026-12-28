@@ -321,7 +321,7 @@ pub struct QueueControl {
 }
 
 #[derive(IntoElement)]
-pub struct QueueControls(pub [QueueControl; 4]);
+pub struct QueueControls(pub [QueueControl; 5]);
 impl RenderOnce for QueueControls {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::current(cx);
