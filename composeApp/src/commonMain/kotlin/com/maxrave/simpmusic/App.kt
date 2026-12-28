@@ -82,12 +82,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import com.maxrave.common.LibraryChipType
+import com.maxrave.domain.data.model.browse.LinkedPage
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -121,6 +123,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestinat
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
@@ -352,6 +355,9 @@ fun App(
                 // would lose a navigation waiting on these reads.
                 val localTrackingOn = viewModel.getLocalTrackingEnabled().first() == TRUE
                 val youTubeLoggedIn = viewModel.getYouTubeLoggedIn().first() == TRUE
+                val linkedPage = if (appPath == "playlist") data.getQueryParameter("list")?.let { viewModel.getLinkedPage(it) } else null
+                // A newer link that came during these waits is the one to follow, and its own run of this effect does.
+                if (viewModel.intent.value != intent) return@LaunchedEffect
                 viewModel.setIntent(null)
                 when (appPath) {
                     "watch" -> {
@@ -361,15 +367,7 @@ fun App(
                     }
 
                     "playlist" -> {
-                        data.getQueryParameter("list")?.let { playlistId ->
-                            if (playlistId.startsWith("OLAK5uy_")) {
-                                navController.navigate(AlbumDestination(browseId = playlistId))
-                            } else if (playlistId.startsWith("VL")) {
-                                navController.navigate(PlaylistDestination(playlistId = playlistId))
-                            } else {
-                                navController.navigate(PlaylistDestination(playlistId = "VL$playlistId"))
-                            }
-                        }
+                        linkedPage?.let { navController.navigateToLinkedPage(it) }
                     }
 
                     "channel", "c" -> {
@@ -475,26 +473,11 @@ fun App(
                         data
                             .getQueryParameter("list")
                             ?.let { playlistId ->
+                                // Asked before setIntent(null), which would cancel the wait, as above.
+                                val linkedPage = viewModel.getLinkedPage(playlistId)
+                                if (viewModel.intent.value != intent) return@LaunchedEffect
                                 viewModel.setIntent(null)
-                                if (playlistId.startsWith("OLAK5uy_")) {
-                                    navController.navigate(
-                                        AlbumDestination(
-                                            browseId = playlistId,
-                                        ),
-                                    )
-                                } else if (playlistId.startsWith("VL")) {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = playlistId,
-                                        ),
-                                    )
-                                } else {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = "VL$playlistId",
-                                        ),
-                                    )
-                                }
+                                navController.navigateToLinkedPage(linkedPage)
                             }
                     }
 
@@ -1272,3 +1255,10 @@ fun App(
         )
     }
 }
+
+private fun NavController.navigateToLinkedPage(page: LinkedPage) =
+    when (page.kind) {
+        LinkedPage.Kind.ALBUM -> navigate(AlbumDestination(browseId = page.id))
+        LinkedPage.Kind.PLAYLIST -> navigate(PlaylistDestination(playlistId = page.id))
+        LinkedPage.Kind.PODCAST -> navigate(PodcastDestination(podcastId = page.id))
+    }

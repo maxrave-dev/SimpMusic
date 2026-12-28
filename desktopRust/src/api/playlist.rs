@@ -20,7 +20,7 @@
 use super::{Client, Request};
 use crate::{
     models::{
-        collection::{Downloads, Message, MoreTracks, PlaylistPage},
+        collection::{Downloads, LinkedPage, Message, MoreTracks, PlaylistPage},
         track::Track,
     },
     t,
@@ -37,6 +37,11 @@ pub fn page(client: &Client, id: &str) -> Request<PlaylistPage> {
             ("radio", t!(radio)),
         ],
     )
+}
+
+/// The page to open for the list of a link: an album and a podcast are shared as one too.
+pub fn linked(client: &Client, id: &str) -> Request<LinkedPage> {
+    client.get("/playlist/linked", &[("id", id)])
 }
 
 pub fn more(client: &Client, id: &str, continuation: &str) -> Request<MoreTracks> {

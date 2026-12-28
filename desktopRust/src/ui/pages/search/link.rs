@@ -24,6 +24,8 @@ use crate::ui::nav::Route;
 pub(crate) enum Link {
     Song(String),
     Page(Route),
+    /// An album, a podcast, a radio or a playlist: all are shared as a list.
+    List(String),
     /// A link of a kind the app knows to a thing it does not.
     Unsupported,
 }
@@ -54,18 +56,7 @@ pub(crate) fn link(text: &str) -> Option<Link> {
         "youtube.com" | "m.youtube.com" | "music.youtube.com" => match path.next()? {
             // A song shared out of a list is the song.
             "watch" => value("v").map(Link::Song),
-            "playlist" => value("list").map(|id| {
-                Link::Page(if id.starts_with("OLAK5uy_") {
-                    Route::Album(id)
-                } else {
-                    let id = if id.starts_with("VL") {
-                        id
-                    } else {
-                        format!("VL{id}")
-                    };
-                    Route::Playlist { id, yours: false }
-                })
-            }),
+            "playlist" => value("list").map(Link::List),
             "channel" => path.next().map(|id| {
                 if id.starts_with("UC") {
                     Link::Page(Route::Artist(id.into()))
@@ -93,14 +84,11 @@ mod tests {
         assert_eq!(link("HTTPS://youtu.be/4NRXx6U8ABQ?si=abc"), song());
         assert_eq!(
             link("https://www.youtube.com/playlist?list=PL1"),
-            Some(Link::Page(Route::Playlist {
-                id: "VLPL1".into(),
-                yours: false
-            }))
+            Some(Link::List("PL1".into()))
         );
         assert_eq!(
             link("https://music.youtube.com/playlist?list=OLAK5uy_1"),
-            Some(Link::Page(Route::Album("OLAK5uy_1".into())))
+            Some(Link::List("OLAK5uy_1".into()))
         );
         assert_eq!(
             link("https://m.youtube.com/channel/UC1/videos"),

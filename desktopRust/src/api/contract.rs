@@ -202,6 +202,7 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "ChartRegionsDto" => models::chart::Regions,
         "AlbumPageDto" => models::collection::AlbumPage,
         "DownloadStateDto" => models::collection::Downloads,
+        "LinkedPageDto" => models::collection::LinkedPage,
         "MessageDto" => models::collection::Message,
         "MoreTracksDto" => models::collection::MoreTracks,
         "PlaylistPageDto" => models::collection::PlaylistPage,

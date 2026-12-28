@@ -22,6 +22,7 @@ package com.maxrave.simpmusic.server.route.page
 import com.maxrave.data.library.remember
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.PlaylistEntity
+import com.maxrave.domain.data.model.browse.LinkedPage
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.browse.playlist.Author
 import com.maxrave.domain.data.model.browse.playlist.PlaylistBrowse
@@ -78,6 +79,10 @@ internal data class PlaylistPageDto(
     val liked: Boolean,
     val downloadState: Int,
 )
+
+/** The page the list of a link belongs to, and the id that page opens with. */
+@Serializable
+internal data class LinkedPageDto(val kind: LibraryKind, val id: String)
 
 @Serializable
 internal data class MoreTracksDto(val tracks: List<Track>, val continuation: String?)
@@ -151,6 +156,16 @@ internal fun Route.playlistRoutes(
                 stored.toPage(songs.getSongsByListVideoId(stored.tracks.orEmpty()).first().map { it.toTrack() })
             }
         call.respondJson(page)
+    }
+    get("/playlist/linked") {
+        val page = playlists.getLinkedPage(call.listId())
+        val kind =
+            when (page.kind) {
+                LinkedPage.Kind.ALBUM -> LibraryKind.ALBUM
+                LinkedPage.Kind.PLAYLIST -> LibraryKind.PLAYLIST
+                LinkedPage.Kind.PODCAST -> LibraryKind.PODCAST
+            }
+        call.respondJson(LinkedPageDto(kind, page.id))
     }
     get("/playlist/more") {
         val id = call.listId()

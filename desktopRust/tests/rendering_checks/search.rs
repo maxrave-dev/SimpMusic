@@ -171,6 +171,18 @@ fn answer(told: &Told, path: &str, sent: &Value) -> Option<(&'static str, Value)
             "items":[found(port,"songs",0),found(port,"artists",1),found(port,"albums",3),found(port,"playlists",4)]})
         }
         "/search/open-link" => json!({"ok":true}),
+        "/playlist/linked" if path.ends_with("?id=OLAK5uy_abc") => {
+            json!({"kind":"ALBUM","id":"MPREb_abc"})
+        }
+        "/playlist/linked" if path.ends_with("?id=PLabc") => {
+            json!({"kind":"PODCAST","id":"MPSPPLabc"})
+        }
+        "/playlist/linked" if path.ends_with("?id=RDAMVMabc") => {
+            json!({"kind":"PLAYLIST","id":"RDAMVMabc"})
+        }
+        "/playlist/linked" if path.ends_with("?id=PLdef") => {
+            json!({"kind":"PLAYLIST","id":"VLPLdef"})
+        }
         "/browse/mixes" if told.fails.load(Ordering::Acquire) => return Some(failed()),
         "/browse/mixes" => json!(
             (0..if told.empty.load(Ordering::Acquire) {
@@ -487,7 +499,25 @@ fn writing() -> Result<()> {
     for (text, route) in [
         (
             "https://music.youtube.com/playlist?list=OLAK5uy_abc",
-            Route::Album("OLAK5uy_abc".into()),
+            Route::Album("MPREb_abc".into()),
+        ),
+        (
+            "https://music.youtube.com/playlist?list=PLabc",
+            Route::Podcast("MPSPPLabc".into()),
+        ),
+        (
+            "https://music.youtube.com/playlist?list=PLdef",
+            Route::Playlist {
+                id: "VLPLdef".into(),
+                yours: false,
+            },
+        ),
+        (
+            "https://music.youtube.com/playlist?list=RDAMVMabc",
+            Route::Playlist {
+                id: "RDAMVMabc".into(),
+                yours: false,
+            },
         ),
         (
             "https://music.youtube.com/channel/UCabc",
@@ -495,11 +525,8 @@ fn writing() -> Result<()> {
         ),
     ] {
         screen.search(text)?;
-        ensure!(
-            screen.current()? == route,
-            "{text} opened {:?}",
-            screen.current()?
-        );
+        // Whose list it is, is asked of the server first.
+        screen.wait(text, |screen| Ok(screen.current()? == route))?;
         screen.back_to_search()?;
     }
     screen.search("https://music.youtube.com/watch?v=4NRXx6U8ABQ")?;

@@ -2539,6 +2539,8 @@ class SharedViewModel(
 
     fun getLocalTrackingEnabled() = dataStoreManager.localTrackingEnabled
 
+    suspend fun getLinkedPage(listId: String) = playlistRepository.getLinkedPage(listId)
+
     // Drives the Mix for you tab: YouTube hands an anonymous session no mixes at all.
     fun getYouTubeLoggedIn() = dataStoreManager.loggedIn
 

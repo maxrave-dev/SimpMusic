@@ -21,7 +21,9 @@
 //! DesktopDeepLinkHandler.kt.
 
 use crate::{
-    api, t,
+    api,
+    models::{collection::LinkedPage, library::Kind},
+    t,
     ui::{
         nav::{self, Route},
         pages::{
@@ -32,7 +34,7 @@ use crate::{
         session,
     },
 };
-use gpui_kit::App;
+use gpui_kit::{App, Global, Task};
 
 /// The parts of a link, as they are written.
 pub(crate) struct Uri<'a> {
@@ -105,6 +107,8 @@ fn decoded(value: &str) -> Option<String> {
 #[derive(Debug, PartialEq)]
 enum Place {
     Page(Route),
+    /// Whatever YouTube shares as a list: an album, a podcast, a radio or a playlist.
+    List(String),
     /// The library, on one of its tabs or as it was left.
     Library(Option<Chip>),
     Song(String),
@@ -155,7 +159,7 @@ fn place(link: &str, local_tracking: bool, signed_in: bool) -> Option<Place> {
     }
     Some(match page {
         "watch" => Place::Song(link.value("v")?),
-        "playlist" => playlist(link.value("list")?),
+        "playlist" => Place::List(link.value("list")?),
         "channel" | "c" => artist(rest.first()?),
         "album" => Place::Page(Route::Album(link.value("id")?)),
         "library" => match link.value("type") {
@@ -177,26 +181,13 @@ fn place(link: &str, local_tracking: bool, signed_in: bool) -> Option<Place> {
 fn elsewhere(link: &Uri) -> Option<Place> {
     let first = link.segments.first().copied();
     match first {
-        Some("playlist") => link.value("list").map(playlist),
+        Some("playlist") => link.value("list").map(Place::List),
         Some("channel" | "c") => link.segments.last().map(|id| artist(id)),
         Some("watch") => link.value("v").map(Place::Song),
         _ => first
             .filter(|_| link.host == "youtu.be")
             .map(|id| Place::Song(id.into())),
     }
-}
-
-fn playlist(id: String) -> Place {
-    Place::Page(if id.starts_with("OLAK5uy_") {
-        Route::Album(id)
-    } else {
-        let id = if id.starts_with("VL") {
-            id
-        } else {
-            format!("VL{id}")
-        };
-        Route::Playlist { id, yours: false }
-    })
 }
 
 fn artist(id: &str) -> Place {
@@ -216,8 +207,10 @@ pub(super) fn open(link: &str, cx: &mut App) {
 }
 
 fn navigate(place: Option<Place>, cx: &mut App) {
+    follow_newer(cx);
     match place {
         Some(Place::Page(route)) => nav::open(route, cx),
+        Some(Place::List(id)) => open_list(&id, cx),
         Some(Place::Library(Some(chip))) => library::open_on(chip, cx),
         Some(Place::Library(None)) => nav::open(Route::Library, cx),
         Some(Place::Song(id)) => play(id, cx),
@@ -269,6 +262,43 @@ fn callback(link: &str) -> Option<&'static str> {
     }
 }
 
+/// The list whose page is being asked for.
+#[derive(Default)]
+struct Opening {
+    _task: Option<Task<()>>,
+}
+impl Global for Opening {}
+
+/// Of two links the last one counts, so whatever a newer one leads to, an older one still being asked for ends.
+pub(crate) fn follow_newer(cx: &mut App) {
+    cx.set_global(Opening::default());
+}
+
+/// Opens the page a shared list belongs to, which YouTube is asked for.
+pub(crate) fn open_list(id: &str, cx: &mut App) {
+    let Some(client) = session::client(cx) else {
+        return session::toast(t!(unavailable), cx);
+    };
+    let page = api::playlist::linked(&client, id);
+    let task = cx.spawn(async move |cx| {
+        let page = page.await;
+        cx.update(|cx| match page {
+            Ok(page) => nav::open(page_of(page), cx),
+            Err(error) => session::toast(format!("{}: {error}", t!(error)), cx),
+        });
+    });
+    cx.set_global(Opening { _task: Some(task) });
+}
+
+fn page_of(LinkedPage { kind, id }: LinkedPage) -> Route {
+    match kind {
+        Kind::Album => Route::Album(id),
+        Kind::Artist => Route::Artist(id),
+        Kind::Playlist => Route::Playlist { id, yours: false },
+        Kind::Podcast => Route::Podcast(id),
+    }
+}
+
 fn play(id: String, cx: &mut App) {
     let Some(client) = session::client(cx) else {
         return session::toast(t!(unavailable), cx);
@@ -290,11 +320,8 @@ mod tests {
         Some(Place::Page(route))
     }
 
-    fn yours(id: &str) -> Option<Place> {
-        page(Route::Playlist {
-            id: id.into(),
-            yours: false,
-        })
+    fn list(id: &str) -> Option<Place> {
+        Some(Place::List(id.into()))
     }
 
     #[test]
@@ -306,9 +333,9 @@ mod tests {
             ("watch?v=4NRXx6U8ABQ", song()),
             ("watch?list=PL1&v=4NRXx6U8ABQ#t=3", song()),
             ("watch", None),
-            ("playlist?list=PL1", yours("VLPL1")),
-            ("playlist?list=VLPL1", yours("VLPL1")),
-            ("playlist?list=OLAK5uy_1", album("OLAK5uy_1")),
+            ("playlist?list=PL1", list("PL1")),
+            ("playlist?list=VLPL1", list("VLPL1")),
+            ("playlist?list=OLAK5uy_1", list("OLAK5uy_1")),
             ("playlist", None),
             ("channel/UC1", artist()),
             ("c/UC1", artist()),
@@ -355,7 +382,7 @@ mod tests {
         for (link, expected) in [
             ("https://music.youtube.com/watch?v=4NRXx6U8ABQ&si=a", song()),
             ("https://youtu.be/4NRXx6U8ABQ?si=a", song()),
-            ("https://www.youtube.com/playlist?list=PL1", yours("VLPL1")),
+            ("https://www.youtube.com/playlist?list=PL1", list("PL1")),
             (
                 "https://music.youtube.com/channel/UC1",
                 page(Route::Artist("UC1".into())),

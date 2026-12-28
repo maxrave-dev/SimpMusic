@@ -17,7 +17,7 @@
  * hosting service or app store.
  */
 
-use super::track::Track;
+use super::{library::Kind, track::Track};
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -72,6 +72,13 @@ pub struct PlaylistPage {
     pub stored: bool,
     pub liked: bool,
     pub download_state: i32,
+}
+
+/// The page the list of a link belongs to, and the id that page opens with.
+#[derive(Deserialize)]
+pub struct LinkedPage {
+    pub kind: Kind,
+    pub id: String,
 }
 
 #[derive(Deserialize)]

@@ -29,6 +29,7 @@ use crate::{
     components::text_field::SearchBar,
     t,
     ui::{
+        home::links,
         nav::{self, Route},
         session,
     },
@@ -140,9 +141,11 @@ impl Field {
     }
 
     fn open(&mut self, link: Link, cx: &mut Context<Self>) {
+        links::follow_newer(cx);
         let id = match link {
             Link::Song(id) => id,
             Link::Page(route) => return nav::open(route, cx),
+            Link::List(id) => return links::open_list(&id, cx),
             Link::Unsupported => return session::toast(t!(this_link_is_not_supported), cx),
         };
         let Some(client) = session::client(cx) else {

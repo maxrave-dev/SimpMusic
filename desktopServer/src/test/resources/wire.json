@@ -2663,6 +2663,14 @@
         "optional": [],
         "nullable": []
     },
+    "LinkedPageDto": {
+        "sample": {
+            "kind": "PLAYLIST",
+            "id": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
     "ListDto": {
         "sample": {
             "id": "2026-12-25T10:00:00"
