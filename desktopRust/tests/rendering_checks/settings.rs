@@ -21,7 +21,7 @@
 
 use super::{
     screen::Screen,
-    settings_fixture::Kept,
+    settings_fixture::{COMMAND, KEY, Kept},
     shell_fixture::{Fixture, appearance},
 };
 use anyhow::{Result, ensure};
@@ -176,6 +176,11 @@ impl Stage {
             w.input(text, cx);
         })?;
         self.screen.draw()
+    }
+
+    fn copied(&mut self) -> Result<Option<String>> {
+        self.screen
+            .update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
     }
 
     fn outside(&mut self) -> Result<Vec<String>> {
@@ -672,6 +677,111 @@ fn looks() -> Result<()> {
         stage.open(Route::Credits, "credits-scroll", "credits-author")?;
         stage.picture(&format!("{name}-credits"))?;
     }
+    Ok(())
+}
+
+/// The group "AI apps": its switches, the door for other devices and what is copied into an AI app.
+pub fn ai_apps() -> Result<()> {
+    const PICTURES: [(&str, (u32, u32), &str, bool); 3] = [
+        ("dark", WIDE, "DARK", false),
+        ("light", WIDE, "LIGHT", false),
+        ("narrow", (560, 860), "DARK", true),
+    ];
+    for (name, size, mode, glass) in PICTURES {
+        let mut stage = Stage::new(size)?;
+        stage
+            .screen
+            .event(appearance(mode, "en", "DEFAULT", glass, false));
+        stage.open(Route::Settings, "settings-viewport", "settings-search")?;
+        stage.find("ai-apps-connect")?;
+        stage.picture(&format!("ai-{name}-off"))?;
+
+        // The rest waits for the first switch.
+        stage.toggle("ai-apps-library")?;
+        stage.rest()?;
+        ensure!(
+            stage.fixture.count("/ai-tools/settings") == 0,
+            "a switch that rests was heard"
+        );
+        stage.toggle("ai-apps-enabled")?;
+        stage.sent("/ai-tools/settings", json!({ "enabled": true }))?;
+        stage.rest()?;
+        // One right after the other: each says only what was pressed, so the second cannot undo the first.
+        stage.toggle("ai-apps-library")?;
+        stage.toggle("ai-apps-other-devices")?;
+        stage.sent("/ai-tools/settings", json!({ "otherDevices": true }))?;
+        ensure!(
+            stage.kept.read("/aiTools/library") == true,
+            "the switch before was undone"
+        );
+        stage.screen.shown("ai-apps-copy-key")?;
+        stage.kept.change(|kept| {
+            kept["aiTools"]["lastCaller"] = "Claude".into();
+            kept["aiTools"]["lastCallAt"] =
+                json!(jiff::Timestamp::now().as_millisecond() - 120_000);
+        });
+        stage.rest()?;
+        stage.find("ai-apps-connect")?;
+        stage.picture(&format!("ai-{name}-on"))?;
+
+        stage.press("ai-apps-copy-key")?;
+        ensure!(
+            stage.copied()?.as_deref() == Some(KEY),
+            "the key was not copied"
+        );
+        stage.press("ai-apps-new-key")?;
+        stage.picture(&format!("ai-{name}-new-key"))?;
+        ensure!(
+            stage.fixture.count("/ai-tools/new-key") == 0,
+            "a new key without an answer"
+        );
+        stage.answer(1)?;
+        stage.screen.wait("another key", {
+            let kept = stage.kept.clone();
+            move |_| Ok(kept.read("/aiTools/key") != KEY)
+        })?;
+        stage
+            .kept
+            .change(|kept| kept["aiTools"]["door"] = "port_taken".into());
+        stage.rest()?;
+        stage.find("ai-apps-connect")?;
+        stage.picture(&format!("ai-{name}-port-taken"))?;
+
+        stage.press("ai-apps-connect")?;
+        for (index, tab) in [
+            "claude",
+            "chatgpt",
+            "claude-code",
+            "codex",
+            "cursor",
+            "other",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            stage.screen.click(("ai-apps-tab", index))?;
+            stage.picture(&format!("ai-{name}-dialog-{tab}"))?;
+            stage.screen.click(("dialog-action", 1_usize))?;
+            let copied = stage.copied()?.unwrap_or_default();
+            let expected = match tab {
+                "chatgpt" => COMMAND.to_owned(),
+                "claude-code" => format!("claude mcp add simpmusic -- {COMMAND}"),
+                "codex" => format!("codex mcp add simpmusic -- {COMMAND}"),
+                "other" => "claude mcp add --transport http simpmusic http://computer.local:2608/mcp --header \"Authorization: Bearer <key>\"".to_owned(),
+                _ => {
+                    let config: Value = serde_json::from_str(&copied)?;
+                    ensure!(config == json!({ "mcpServers": { "simpmusic": { "command": COMMAND } } }), "{tab}: {copied}");
+                    continue;
+                }
+            };
+            ensure!(copied == expected, "{tab}: {copied}");
+        }
+        stage.answer(0)?;
+
+        stage.toggle("ai-apps-enabled")?;
+        stage.gone("ai-apps-copy-key")?;
+    }
+    println!("Checked the switches, the key, the door's states and what is copied for each AI app");
     Ok(())
 }
 

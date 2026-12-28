@@ -386,6 +386,25 @@ impl Artwork {
         !self.pending.is_empty()
     }
 
+    /// What to ask for `url` by at this size. What slides comes out a pixel larger or smaller on some frames: the
+    /// picture that is here already does for those, where asking anew would leave its place empty until it came.
+    pub(crate) fn key(&self, url: &str, width: u32, height: u32) -> String {
+        let of = |(width, height): (u32, u32)| format!("{width}x{height} {url}");
+        let exact = of((width, height));
+        if self.cache.images.contains_key(&exact) {
+            return exact;
+        }
+        let sizes = (width.saturating_sub(1)..=width + 1)
+            .flat_map(|width| (height.saturating_sub(1)..=height + 1).map(move |h| (width, h)));
+        let near: Vec<String> = sizes.map(of).collect();
+        let here = |key: &&String| self.cache.images.contains_key(*key);
+        let coming = |key: &&String| self.pending.contains_key(*key);
+        (near.iter().find(here))
+            .or_else(|| near.iter().find(coming))
+            .cloned()
+            .unwrap_or(exact)
+    }
+
     /// Nothing more will come for this picture at this size: it is here, or it cannot be had.
     pub(crate) fn settled(&self, url: &str, width: u32, height: u32) -> bool {
         let key = format!("{width}x{height} {url}");

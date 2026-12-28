@@ -112,7 +112,7 @@ impl RenderOnce for QuickPick {
         };
         let face = div()
             .relative()
-            .w(px((self.width - 30.).max(0.)))
+            .w(px(self.width))
             .h(px(64.))
             .flex()
             .items_center()

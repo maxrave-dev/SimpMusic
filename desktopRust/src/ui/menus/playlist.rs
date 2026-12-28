@@ -309,7 +309,7 @@ fn name(title: SharedString, edit: Text, menu: Me, cx: &mut App) {
     });
 }
 
-pub(super) fn create(created: Option<Created>, cx: &mut App) {
+pub(super) fn create(title: SharedString, created: Option<Created>, cx: &mut App) {
     let named: Text = Rc::new(move |title, window, cx| {
         let (created, window) = (created.clone(), window.window_handle());
         post_for(
@@ -325,7 +325,7 @@ pub(super) fn create(created: Option<Created>, cx: &mut App) {
     });
     show(cx, |me, _| Naming {
         me,
-        title: SharedString::default(),
+        title,
         new: true,
         named,
     });

@@ -182,7 +182,7 @@ impl SearchPage {
             spring(
                 id,
                 if shown { 1_f32 } else { 0. },
-                Motion::Visibility.spring().with_travel(false),
+                Motion::Visibility.spring(),
                 window,
                 cx,
             )

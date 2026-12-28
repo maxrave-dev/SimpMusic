@@ -29,13 +29,13 @@ use crate::{
     components::{reorder::Reorder, states::request_message},
     models::{
         collection::{DOWNLOADED, DOWNLOADING, Downloads},
-        local::{LocalPage, Order, Row, Rows, Suggestions},
+        local::{LocalPage, Order, Row, Suggestions},
         track::Track,
     },
     t,
     ui::{
         play, session,
-        songs::{self, LocalChanged, RowsChanged},
+        songs::{self, LocalChanged, OrderChanged, RowsChanged},
     },
 };
 use gpui_kit::*;
@@ -50,11 +50,11 @@ pub struct LocalPlaylist {
     id: i64,
     frame: Frame,
     page: Option<LocalPage>,
-    /// The songs that are here, in the playlist's order.
+    /// Its songs, in the playlist's order.
     rows: Rc<Vec<Track>>,
-    /// Where they go on; None once they are all here.
-    next: Option<String>,
     reading: Option<Task<()>>,
+    /// They have changed again since that began.
+    outdated: bool,
     failed: bool,
 
     searching: bool,
@@ -62,6 +62,8 @@ pub struct LocalPlaylist {
     found: Rc<Vec<Track>>,
     results: ListState,
     finding: Option<Task<()>>,
+    /// The playlist has changed since that began.
+    found_outdated: bool,
 
     /// The songs YouTube suggests are open, being asked for, and those that came.
     suggesting: bool,
@@ -79,7 +81,7 @@ pub struct LocalPlaylist {
     _load: Option<Task<()>>,
     _look: Option<Task<()>>,
     _progress: Option<Task<()>>,
-    _changes: [Subscription; 2],
+    _changes: [Subscription; 3],
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -98,20 +100,36 @@ impl LocalPlaylist {
             cx.subscribe(&store, |this, _, _: &RowsChanged, cx| {
                 this.follow_download(cx)
             }),
+            cx.subscribe(&store, |this, _, changed: &OrderChanged, cx| {
+                if changed.0 == this.id && this.page.is_some() {
+                    // It was lifted out of an order that is no more.
+                    this.reorder.cancel();
+                    // A long list changes song by song, and is not asked for with every one.
+                    this.outdated = this.reading.is_some();
+                    if !this.outdated {
+                        this.read_again(cx);
+                    }
+                    this.found_outdated = this.finding.is_some();
+                    if this.searching && !this.found_outdated {
+                        this.typed(this.query.clone(), cx);
+                    }
+                }
+            }),
         ];
         let mut playlist = Self {
             id,
             frame,
             page: None,
             rows: Rc::default(),
-            next: None,
             reading: None,
+            outdated: false,
             failed: false,
             searching: false,
             query: SharedString::default(),
             found: Rc::default(),
             results: ListState::new(0, ListAlignment::Top, px(64.)),
             finding: None,
+            found_outdated: false,
             suggesting: false,
             asking: None,
             suggestions: None,
@@ -195,33 +213,22 @@ impl LocalPlaylist {
         self.page.as_ref().map(|page| page.sort).unwrap_or_default()
     }
 
-    /// Reads the songs from the first on. Those that are here stay until the others are.
+    /// Reads the songs. Those that are here stay until the others are.
     fn read_again(&mut self, cx: &mut Context<Self>) {
-        self.read("0", true, cx);
-    }
-
-    fn read_on(&mut self, cx: &mut Context<Self>) {
-        if let (Some(next), None) = (self.next.clone(), &self.reading) {
-            self.read(&next, false, cx);
-        }
-    }
-
-    fn read(&mut self, after: &str, anew: bool, cx: &mut Context<Self>) {
         let Some(client) = session::client(cx) else {
             return;
         };
-        let request = api::local_playlist::rows(&client, self.id, self.sort(), after);
+        let request = api::local_playlist::rows(&client, self.id, self.sort());
         self.reading = Some(cx.spawn(async move |playlist, cx| {
             let answer = request.await;
             let _ = playlist.update(cx, |playlist, cx| {
                 playlist.reading = None;
                 match answer {
-                    Ok(rows) => playlist.show(rows, anew),
-                    // Songs that cannot be read on end where they are.
-                    Err(error) => {
-                        playlist.next = None;
-                        session::fail(error, cx);
-                    }
+                    Ok(rows) => playlist.show(rows),
+                    Err(error) => session::fail(error, cx),
+                }
+                if std::mem::take(&mut playlist.outdated) {
+                    playlist.read_again(cx);
                 }
                 cx.notify();
             });
@@ -229,18 +236,14 @@ impl LocalPlaylist {
         cx.notify();
     }
 
-    fn show(&mut self, read: Rows, anew: bool) {
-        self.next = read.next;
-        let songs: Vec<_> = read.rows.into_iter().map(|Row(track)| track).collect();
-        let before = self.rows.len();
-        if anew {
-            self.frame.splice(HEADER..HEADER + before, songs.len());
-            self.rows = Rc::new(songs);
-        } else {
-            self.frame
-                .splice(HEADER + before..HEADER + before, songs.len());
-            Rc::make_mut(&mut self.rows).extend(songs);
+    fn show(&mut self, rows: Vec<Row>) {
+        let place = self.frame.scroll.logical_scroll_top();
+        self.frame
+            .splice(HEADER..HEADER + self.rows.len(), rows.len());
+        if (HEADER..HEADER + rows.len()).contains(&place.item_ix) {
+            self.frame.scroll.scroll_to(place);
         }
+        self.rows = Rc::new(rows.into_iter().map(|Row(track)| track).collect());
     }
 
     fn drop_rows(&mut self, gone: impl Fn(&Track) -> bool, cx: &mut Context<Self>) {
@@ -268,6 +271,7 @@ impl LocalPlaylist {
 
     fn typed(&mut self, query: SharedString, cx: &mut Context<Self>) {
         self.query = query;
+        self.found_outdated = false;
         cx.notify();
         let query = self.query.trim().to_owned();
         let timer = cx.background_executor().timer(Duration::from_millis(250));
@@ -286,6 +290,10 @@ impl LocalPlaylist {
             let _ = playlist.update(cx, |playlist, cx| {
                 playlist.found = Rc::new(found.into_iter().map(|Row(track)| track).collect());
                 playlist.results.reset(playlist.found.len());
+                playlist.finding = None;
+                if std::mem::take(&mut playlist.found_outdated) && playlist.searching {
+                    playlist.typed(playlist.query.clone(), cx);
+                }
                 cx.notify();
             });
         }));

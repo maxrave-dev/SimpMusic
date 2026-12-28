@@ -135,7 +135,7 @@ impl Text {
         self
     }
 
-    pub(super) fn monospace(mut self) -> Self {
+    pub fn monospace(mut self) -> Self {
         self.family = Some(MONOSPACE);
         self
     }
@@ -350,7 +350,7 @@ impl Marquee {
             run.color = sung.unlit;
             let dim = window
                 .text_system()
-                .shape_line(text.clone(), style.size, &[run], None);
+                .shape_line(line.text.clone(), style.size, &[run], None);
             let from = line.x_for_index(sung.word.start);
             let to = line.x_for_index(sung.word.end);
             (dim, from + (to - from) * sung.progress)

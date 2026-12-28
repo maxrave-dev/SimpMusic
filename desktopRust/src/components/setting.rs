@@ -51,6 +51,7 @@ pub struct SettingItem {
     toggle: Option<(bool, Change)>,
     radio: Option<bool>,
     slot: Option<AnyElement>,
+    trailing: Option<AnyElement>,
     tip: Option<&'static str>,
 }
 impl SettingItem {
@@ -70,6 +71,7 @@ impl SettingItem {
             toggle: None,
             radio: None,
             slot: None,
+            trailing: None,
             tip: None,
         }
     }
@@ -109,6 +111,10 @@ impl SettingItem {
         self.slot = Some(slot.into_any_element());
         self
     }
+    pub fn trailing(mut self, element: impl IntoElement) -> Self {
+        self.trailing = Some(element.into_any_element());
+        self
+    }
     fn matches(&self, key: &str) -> bool {
         search_key(&self.title).contains(key) || search_key(&self.subtitle).contains(key)
     }
@@ -128,7 +134,8 @@ impl RenderOnce for SettingItem {
         let label = self.title.clone();
         // Half a point. A screen with one pixel to the point shows that as a whole one, half as strong.
         let hairline = 0.5_f32.max(1. / window.scale_factor());
-        let show_subtitle = self.radio.is_none() || !self.subtitle.is_empty();
+        let show_subtitle =
+            !self.subtitle.is_empty() || (self.radio.is_none() && self.trailing.is_none());
         let column = div()
             .flex_1()
             .min_w_0()
@@ -183,6 +190,10 @@ impl RenderOnce for SettingItem {
                 };
                 div().flex_shrink_0().child(radio)
             }))
+            .children(
+                self.trailing
+                    .map(|trailing| div().flex_shrink_0().child(trailing)),
+            )
             .children(self.toggle.map(|(value, change)| {
                 div().flex_shrink_0().child(
                     Switch::new((self.id.clone(), "switch"), label.clone())

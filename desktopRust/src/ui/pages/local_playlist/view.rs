@@ -97,13 +97,6 @@ impl LocalPlaylist {
         let Some(page) = &self.page else {
             return Empty.into_any_element();
         };
-        // LocalPlaylistRepositoryImpl.kt's prefetchDistance.
-        if index + 5 >= HEADER + self.rows.len() && self.next.is_some() && self.reading.is_none() {
-            let playlist = cx.weak_entity();
-            window.defer(cx, move |_, cx| {
-                let _ = playlist.update(cx, Self::read_on);
-            });
-        }
         if index < HEADER {
             return self.header(page, cx).into_any_element();
         }

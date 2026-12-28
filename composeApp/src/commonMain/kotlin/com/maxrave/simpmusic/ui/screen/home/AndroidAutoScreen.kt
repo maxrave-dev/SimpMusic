@@ -45,7 +45,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,13 +59,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.maxrave.domain.data.entities.CarPinSource
 import com.maxrave.domain.data.entities.CarPinnedPlaylistEntity
-import com.maxrave.domain.manager.CarPrefs
-import com.maxrave.domain.repository.CarLightDevice
-import com.maxrave.domain.repository.CarLightStatus
 import com.maxrave.domain.repository.CarRepository
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
-import com.maxrave.simpmusic.expect.ui.rememberBluetoothPermission
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.SettingGroup
@@ -81,7 +76,6 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
@@ -93,40 +87,13 @@ import simpmusic.composeapp.generated.resources.android_auto_pinned_count
 import simpmusic.composeapp.generated.resources.android_auto_quick_add
 import simpmusic.composeapp.generated.resources.android_auto_quick_add_none
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.car_lights
-import simpmusic.composeapp.generated.resources.car_lights_auto_connect
-import simpmusic.composeapp.generated.resources.car_lights_auto_connect_info
-import simpmusic.composeapp.generated.resources.car_lights_enable
-import simpmusic.composeapp.generated.resources.car_lights_enable_info
-import simpmusic.composeapp.generated.resources.car_lights_forget
-import simpmusic.composeapp.generated.resources.car_lights_bluetooth_off
-import simpmusic.composeapp.generated.resources.car_lights_bluetooth_off_info
-import simpmusic.composeapp.generated.resources.car_lights_location_off
-import simpmusic.composeapp.generated.resources.car_lights_location_off_info
-import simpmusic.composeapp.generated.resources.car_lights_no_devices
-import simpmusic.composeapp.generated.resources.car_lights_permission_needed
-import simpmusic.composeapp.generated.resources.car_lights_role_off
-import simpmusic.composeapp.generated.resources.car_lights_role_primary
-import simpmusic.composeapp.generated.resources.car_lights_role_secondary
-import simpmusic.composeapp.generated.resources.car_lights_search
-import simpmusic.composeapp.generated.resources.car_lights_search_info
-import simpmusic.composeapp.generated.resources.car_lights_searching
-import simpmusic.composeapp.generated.resources.car_lights_status
-import simpmusic.composeapp.generated.resources.car_lights_status_connected
-import simpmusic.composeapp.generated.resources.car_lights_status_connecting
-import simpmusic.composeapp.generated.resources.car_lights_status_off
-import simpmusic.composeapp.generated.resources.car_lights_status_waiting
-import simpmusic.composeapp.generated.resources.car_lights_zone_all
-import simpmusic.composeapp.generated.resources.car_lights_zone_central
-import simpmusic.composeapp.generated.resources.car_lights_zone_doors
-import simpmusic.composeapp.generated.resources.car_lights_zone_rear
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.favorite
 import simpmusic.composeapp.generated.resources.most_played
 
 /**
  * Android Auto, one page opened from a row in Settings as Media quality is: playlists pinned to the
- * car's Home tab, the playlist the car's Quick add fills, and the car lights.
+ * car's Home tab and the playlist the car's Quick add fills.
  */
 @Composable
 fun AndroidAutoScreen(
@@ -199,9 +166,6 @@ fun AndroidAutoScreen(
                         onClick = { showPinPicker = true },
                     )
                 }
-            }
-            viewModel.carLights?.let { carLights ->
-                item(key = "car_lights") { CarLightsGroup(viewModel, carLights) }
             }
             item(key = "end") { EndOfPage() }
         }
@@ -305,185 +269,3 @@ private fun <T> PickerDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
-
-@Composable
-private fun CarLightsGroup(
-    viewModel: AndroidAutoViewModel,
-    carLights: com.maxrave.domain.repository.CarLightsRepository,
-) {
-    val enabled by viewModel.lightsEnabled.collectAsStateWithLifecycle()
-    val autoConnect by viewModel.lightsAutoConnect.collectAsStateWithLifecycle()
-    val zones by viewModel.zones.collectAsStateWithLifecycle()
-    val savedLight by viewModel.savedLight.collectAsStateWithLifecycle()
-    val status by carLights.status.collectAsStateWithLifecycle()
-    val devices by carLights.devices.collectAsStateWithLifecycle()
-    val scanning by carLights.scanning.collectAsStateWithLifecycle()
-    val permission = rememberBluetoothPermission()
-    var showScan by rememberSaveable { mutableStateOf(false) }
-    var showSearchHelp by rememberSaveable { mutableStateOf(false) }
-    var zonePicker by rememberSaveable { mutableStateOf<String?>(null) }
-    var permissionDenied by remember { mutableStateOf(false) }
-    // Plain controllers (MELK-O…) light one zone, driven by the central role.
-    val singleZone = savedLight?.let { com.maxrave.domain.repository.isSingleZoneCarLight(it) } == true
-
-    SettingGroup(title = stringResource(Res.string.car_lights)) {
-        SettingItem(
-            title = stringResource(Res.string.car_lights_enable),
-            subtitle = stringResource(if (permissionDenied) Res.string.car_lights_permission_needed else Res.string.car_lights_enable_info),
-            switch = (
-                enabled to { on: Boolean ->
-                    if (!on) {
-                        viewModel.setLightsEnabled(false)
-                    } else {
-                        permission.request { granted ->
-                            permissionDenied = !granted
-                            if (granted) viewModel.setLightsEnabled(true)
-                        }
-                    }
-                }
-            ),
-        )
-        SettingItem(
-            title = stringResource(Res.string.car_lights_auto_connect),
-            subtitle = stringResource(Res.string.car_lights_auto_connect_info),
-            switch = (autoConnect to { viewModel.setLightsAutoConnect(it) }),
-            isEnable = enabled,
-        )
-        SettingItem(
-            title = stringResource(Res.string.car_lights_status),
-            subtitle =
-                when (val s = status) {
-                    CarLightStatus.Off, CarLightStatus.NeedsBluetooth -> stringResource(Res.string.car_lights_status_off)
-                    CarLightStatus.LocationOff -> stringResource(Res.string.car_lights_location_off)
-                    is CarLightStatus.Waiting -> stringResource(Res.string.car_lights_status_waiting, s.name)
-                    is CarLightStatus.Connecting -> stringResource(Res.string.car_lights_status_connecting, s.name)
-                    is CarLightStatus.Connected -> stringResource(Res.string.car_lights_status_connected, s.name)
-                },
-            isEnable = enabled,
-        )
-        val zoneRows =
-            if (singleZone) {
-                listOf(CarPrefs.LIGHTS_ZONE_CENTRAL to Res.string.car_lights_zone_all)
-            } else {
-                listOf(
-                    CarPrefs.LIGHTS_ZONE_CENTRAL to Res.string.car_lights_zone_central,
-                    CarPrefs.LIGHTS_ZONE_DOORS to Res.string.car_lights_zone_doors,
-                    CarPrefs.LIGHTS_ZONE_REAR to Res.string.car_lights_zone_rear,
-                )
-            }
-        zoneRows.forEach { (key, name) ->
-            val role =
-                when (key) {
-                    CarPrefs.LIGHTS_ZONE_CENTRAL -> zones.first
-                    CarPrefs.LIGHTS_ZONE_DOORS -> zones.second
-                    else -> zones.third
-                }
-            SettingItem(
-                title = stringResource(name),
-                subtitle = stringResource(roleLabel(role)),
-                onClick = { zonePicker = key },
-                isEnable = enabled,
-            )
-        }
-        SettingItem(
-            title = stringResource(Res.string.car_lights_search),
-            subtitle = stringResource(Res.string.car_lights_search_info),
-            onClick = {
-                permission.request { granted ->
-                    permissionDenied = !granted
-                    if (granted) {
-                        carLights.refresh()
-                        // Bluetooth off, or Location off on Android 8-11: the scan would find nothing.
-                        val blocked = carLights.bluetoothBlocksScan() || carLights.locationBlocksScan()
-                        showSearchHelp = blocked
-                        showScan = !blocked
-                    }
-                }
-            },
-            isEnable = enabled,
-        )
-        // One row for the blocker in the way now; the status checks Bluetooth before Location.
-        if (showSearchHelp && status == CarLightStatus.NeedsBluetooth) {
-            SettingItem(
-                title = stringResource(Res.string.car_lights_bluetooth_off),
-                subtitle = stringResource(Res.string.car_lights_bluetooth_off_info),
-                onClick = { carLights.openBluetoothSettings() },
-            )
-        }
-        if (showSearchHelp && status == CarLightStatus.LocationOff) {
-            SettingItem(
-                title = stringResource(Res.string.car_lights_location_off),
-                subtitle = stringResource(Res.string.car_lights_location_off_info),
-                onClick = {
-                    carLights.openLocationSettings()
-                    carLights.refresh()
-                },
-            )
-        }
-        if (savedLight != null) {
-            SettingItem(
-                title = stringResource(Res.string.car_lights_forget),
-                subtitle = savedLight.orEmpty(),
-                onClick = { carLights.forget() },
-            )
-        }
-    }
-
-    if (showScan) {
-        DisposableEffect(Unit) {
-            carLights.startScan()
-            onDispose { carLights.stopScan() }
-        }
-        PickerDialog(
-            title =
-                stringResource(
-                    when {
-                        scanning -> Res.string.car_lights_searching
-                        devices.isEmpty() -> Res.string.car_lights_no_devices
-                        else -> Res.string.car_lights_search
-                    },
-                ),
-            items = devices,
-            label = { "${it.name} · ${it.rssi} dBm" },
-            selected = { it.name == savedLight },
-            onPick = { device: CarLightDevice ->
-                carLights.connect(device)
-                showScan = false
-            },
-            onDismiss = { showScan = false },
-        )
-    }
-    val roleNames =
-        mapOf(
-            CarPrefs.ROLE_PRIMARY to stringResource(Res.string.car_lights_role_primary),
-            CarPrefs.ROLE_SECONDARY to stringResource(Res.string.car_lights_role_secondary),
-            CarPrefs.ROLE_OFF to stringResource(Res.string.car_lights_role_off),
-        )
-    zonePicker?.let { key ->
-        PickerDialog(
-            title = stringResource(Res.string.car_lights),
-            items = listOf(CarPrefs.ROLE_PRIMARY, CarPrefs.ROLE_SECONDARY, CarPrefs.ROLE_OFF),
-            label = { role -> roleNames.getValue(role) },
-            selected = { role ->
-                role ==
-                    when (key) {
-                        CarPrefs.LIGHTS_ZONE_CENTRAL -> zones.first
-                        CarPrefs.LIGHTS_ZONE_DOORS -> zones.second
-                        else -> zones.third
-                    }
-            },
-            onPick = { role ->
-                viewModel.setZoneRole(key, role)
-                zonePicker = null
-            },
-            onDismiss = { zonePicker = null },
-        )
-    }
-}
-
-private fun roleLabel(role: String): StringResource =
-    when (role) {
-        CarPrefs.ROLE_PRIMARY -> Res.string.car_lights_role_primary
-        CarPrefs.ROLE_SECONDARY -> Res.string.car_lights_role_secondary
-        else -> Res.string.car_lights_role_off
-    }

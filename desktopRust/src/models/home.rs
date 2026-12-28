@@ -187,6 +187,8 @@ impl Card {
             feedback_tokens: None,
             result_type: self.is_live.then(|| "LIVE".into()),
             row: None,
+            row_id: 0,
+            queue_source: Default::default(),
             year: Some(String::new()),
             views: None,
         })

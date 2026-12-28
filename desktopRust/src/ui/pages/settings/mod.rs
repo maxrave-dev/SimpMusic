@@ -19,6 +19,7 @@
 
 //! Settings and the pages under it: Media quality, Scrobbling and Credits.
 
+mod ai_apps;
 mod alert;
 mod autoeq;
 mod content;

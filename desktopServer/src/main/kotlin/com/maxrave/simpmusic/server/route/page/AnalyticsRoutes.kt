@@ -82,6 +82,8 @@ internal data class PeriodStatsDto(
     val sessions: Int,
     val longestSessionSeconds: Long,
     val longestSessionDay: String?,
+    val longestSessionFirstPlay: String?,
+    val longestSessionLastPlay: String?,
 )
 
 internal fun AnalyticsPeriodStats.toDto() =
@@ -101,6 +103,8 @@ internal fun AnalyticsPeriodStats.toDto() =
         sessions = sessions,
         longestSessionSeconds = longestSessionSeconds,
         longestSessionDay = longestSessionDay?.toString(),
+        longestSessionFirstPlay = longestSessionFirstPlay?.toString(),
+        longestSessionLastPlay = longestSessionLastPlay?.toString(),
     )
 
 /** [position] is the row's place in the query, which a row nothing is stored for leaves a gap in. */

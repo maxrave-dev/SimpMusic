@@ -459,7 +459,7 @@ impl LibraryPage {
                                     let _ =
                                         page.update(cx, |page, cx| page.read_list(Chip::Local, cx));
                                 };
-                                menus::create_playlist(Some(Rc::new(made)), window, cx);
+                                menus::create_playlist("", Some(Rc::new(made)), window, cx);
                             })
                             .into_any_element()
                         }

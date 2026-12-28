@@ -29,29 +29,44 @@ use serde_json::json;
 
 const MOVE: &str = "/queue/move";
 const REMOVE: &str = "/queue/remove";
+const UP: &str = "/queue/up";
+const CLEAR: &str = "/queue/clear";
 
 /// Whether the command that failed, by its path, was an edit of the queue.
 pub fn edits_queue(path: &str) -> bool {
-    matches!(path, MOVE | REMOVE)
+    matches!(path, MOVE | REMOVE | UP | CLEAR)
 }
 
 pub fn queue(client: &Client) -> Request<Queue> {
     client.get("/queue", &[])
 }
 
-pub fn play_row(client: &Client, index: usize, video_id: &str) {
-    client.play(
-        "/queue/play",
-        json!({ "index": index, "videoId": video_id }),
-    );
+pub fn play_row(client: &Client, row_id: i64) {
+    client.play("/queue/play", json!({ "rowId": row_id }));
 }
 
-pub fn move_row(client: &Client, from: usize, to: usize, video_id: &str) {
-    client.play(MOVE, json!({ "from": from, "to": to, "videoId": video_id }));
+pub fn move_row(client: &Client, row_id: i64, after_row_id: i64) {
+    client.play(MOVE, json!({ "rowId": row_id, "afterRowId": after_row_id }));
 }
 
-pub fn remove_row(client: &Client, index: usize, video_id: &str) {
-    client.play(REMOVE, json!({ "index": index, "videoId": video_id }));
+pub fn remove_rows(client: &Client, row_ids: Vec<i64>) {
+    client.play(REMOVE, json!({ "rowIds": row_ids }));
+}
+
+pub fn move_rows_up(client: &Client, row_ids: Vec<i64>) {
+    client.play(UP, json!({ "rowIds": row_ids }));
+}
+
+pub fn clear_queue(client: &Client) {
+    client.play(CLEAR, ());
+}
+
+pub fn undo_queue(client: &Client) {
+    client.play("/queue/undo", ());
+}
+
+pub fn reshuffle_queue(client: &Client) {
+    client.play("/queue/reshuffle", ());
 }
 
 pub fn load_more(client: &Client) {
@@ -96,6 +111,18 @@ pub struct Levels {
 
 pub fn waveform(client: &Client, id: &str) -> Lines<Levels> {
     client.lines("/song/waveform", &[("id", id)])
+}
+
+/// How loud each band of a piece of it is, from the bass up, in hundredths, slot after slot, as far as it is measured.
+pub fn levels(client: &Client, id: &str, from_ms: i64, duration_ms: i64) -> Request<Vec<u8>> {
+    client.get(
+        "/player/levels",
+        &[
+            ("videoId", id),
+            ("fromMs", &from_ms.to_string()),
+            ("durationMs", &duration_ms.to_string()),
+        ],
+    )
 }
 
 /// Saves the song under `name`, with a JPEG of its cover in the signed bytes Kotlin's JSON reads.

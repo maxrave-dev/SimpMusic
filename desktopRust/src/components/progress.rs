@@ -24,11 +24,11 @@ use crate::theme::{
 use gpui_kit::{
     base::{
         Progress as Behavior,
-        motion::{Easing, spring},
+        motion::{Easing, spring, transition},
     },
     *,
 };
-use std::f32::consts::TAU;
+use std::{f32::consts::TAU, rc::Rc};
 
 #[derive(IntoElement)]
 pub struct Progress {
@@ -350,6 +350,111 @@ impl RenderOnce for AudioPlayingIndicator {
                         )
                         .corner_radii(scale * 3.),
                     );
+                }
+            },
+        )
+        .size_full()
+    }
+}
+
+/// The song playing, as `SoundBars` show it.
+#[derive(Clone, Default)]
+pub struct Sound {
+    pub playing: bool,
+    pub position_ms: i64,
+    /// How loud each of its bands is, from the bass up, in hundredths, slot after slot, as far as it is measured.
+    /// None where it cannot be: the bars sway by themselves then.
+    pub levels: Option<Rc<[u8]>>,
+}
+
+impl Sound {
+    /// MUSIC_BANDS and MUSIC_LEVELS_PER_SECOND in core/domain's MusicLevels.kt.
+    const BANDS: usize = 5;
+    const SLOTS: f32 = 40.;
+
+    /// How much of a song these levels tell of.
+    pub fn told_ms(levels: &[u8]) -> i64 {
+        (levels.len() / Self::BANDS) as i64 * 1000 / Self::SLOTS as i64
+    }
+
+    /// Each band from 0 to 1 at this moment: up with the sound at once, and down again a little after it.
+    fn heights(&self) -> Option<[f32; Self::BANDS]> {
+        const FALL: f32 = 0.84;
+        let slots = self.levels.as_ref()?.as_chunks::<{ Self::BANDS }>().0;
+        let now = self.position_ms.max(0) as f32 / 1000. * Self::SLOTS;
+        slots.get(now as usize)?;
+        let level = |at: f32, band: usize| {
+            let slot = |index: usize| slots.get(index).map_or(0., |slot| f32::from(slot[band]));
+            let (from, to) = (slot(at as usize), slot(at as usize + 1));
+            (from + (to - from) * at.fract()) / 100.
+        };
+        Some(std::array::from_fn(|band| {
+            (0..12)
+                .map(|ago| ago as f32)
+                .take_while(|ago| *ago <= now)
+                .map(|ago| level(now - ago, band) * FALL.powf(ago))
+                .fold(0., f32::max)
+                .clamp(0., 1.)
+        }))
+    }
+}
+
+/// A wave of bars that goes up and down with the sound of the song playing, from its bass to its treble. Each
+/// shrinks to a dot where it stands while the song rests, or is not measured that far yet.
+#[derive(IntoElement)]
+pub struct SoundBars {
+    id: ElementId,
+    sound: Sound,
+    color: Hsla,
+}
+
+impl SoundBars {
+    pub const WIDTH: f32 = 20.;
+    pub const HEIGHT: f32 = 18.;
+
+    pub fn new(id: impl Into<ElementId>, sound: Sound, color: Hsla) -> Self {
+        Self {
+            id: id.into(),
+            sound,
+            color,
+        }
+    }
+}
+
+impl RenderOnce for SoundBars {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        const BAR: f32 = 2.4;
+        let heights = self.sound.heights();
+        let sways = self.sound.levels.is_none();
+        let up = transition(
+            (self.id.clone(), "up"),
+            f32::from(self.sound.playing && (sways || heights.is_some())),
+            crate::theme::motion::compose_tween(250),
+            window,
+            cx,
+        );
+        let heights = if up == 0. {
+            [0.; Sound::BANDS]
+        } else {
+            let run = animation_seconds((self.id, "run").into(), window, cx);
+            let sway = |band: usize| {
+                let turn = run * [1.3, 1.9, 1.1, 2.3, 1.6][band] + band as f32 * 0.37;
+                f32::from(sways) * (0.5 + 0.4 * (turn * TAU).sin())
+            };
+            heights.unwrap_or_else(|| std::array::from_fn(sway))
+        };
+        let color = self.color;
+        canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| {
+                let wide = bounds.size.width / Self::WIDTH * BAR;
+                let step = (bounds.size.width - wide) / (Sound::BANDS - 1) as f32;
+                for (band, height) in heights.into_iter().enumerate() {
+                    let tall = wide + (bounds.size.height - wide) * height * up;
+                    let left = bounds.left() + step * band as f32;
+                    let corner = point(left, bounds.center().y - tall / 2.);
+                    let bar = Bounds::new(corner, size(wide, tall));
+                    window.paint_quad(fill(bar, color).corner_radii(wide / 2.));
                 }
             },
         )

@@ -186,6 +186,15 @@ pub fn set_ai_key(client: &Client, key: &str) -> Request<()> {
     client.post("/settings/ai-key", &json!({ "value": key }))
 }
 
+/// `switch` is one of `AiToolsChoiceDto`; the server leaves the others as they are.
+pub fn set_ai_tools(client: &Client, switch: &'static str, on: bool) -> Request<()> {
+    client.post("/ai-tools/settings", &json!({ switch: on }))
+}
+
+pub fn new_ai_key(client: &Client) -> Request<()> {
+    client.post_empty("/ai-tools/new-key")
+}
+
 #[derive(Deserialize)]
 pub struct Models {
     pub models: Vec<String>,

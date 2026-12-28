@@ -327,8 +327,8 @@ private fun NowPlayingM3ExpressiveLayout(
                         beyondViewportPageCount = 1,
                         userScrollEnabled = !isRepeatOne && state.artworkQueue.isNotEmpty(),
                         key = { idx ->
-                            val vid = state.artworkQueue.getOrNull(idx)?.videoId.orEmpty()
-                            "artwork_${vid}_$idx"
+                            val track = state.artworkQueue.getOrNull(idx)
+                            track?.rowId?.takeIf { it != 0L } ?: "artwork_${track?.videoId.orEmpty()}_$idx"
                         },
                     ) { page ->
                         ExpressiveArtworkCardPage(

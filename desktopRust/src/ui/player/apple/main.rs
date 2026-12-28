@@ -232,7 +232,14 @@ fn covers(
     let (tracks, playing) = (state.tracks.clone(), state.index());
     let enabled = state.player.repeat != Repeat::One && !tracks.is_empty();
     let count = tracks.len().max(1);
-    let turning = pager::following("apple-covers", playing, count, window, cx);
+    let turning = pager::following(
+        "apple-covers",
+        playing,
+        state.queue.playing_row_id,
+        count,
+        window,
+        cx,
+    );
     let height = cover_height(page);
     pager::read_ahead(&tracks, playing, size(page.width, px(height)), window, cx);
     let (shown, turned) = (now.clone(), now.clone());

@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Cette action supprimera le cache du lecteur. Souhaitez-vous continuer ?</string>
     <string name="quality_video">Qualité vidéo</string>
     <string name="add_to_queue">Ajouter à la file d'attente</string>
-    <string name="add_to_queue_disabled_radio">Ajouter à la file d'attente (fonctionnalité désactivée pendant la diffusion d'une station de radio ou d'un mix)</string>
-    <string name="add_to_queue_disabled_endless">Ajouter à la file d'attente (désactivé lorsque la file d'attente illimitée est activée)</string>
     <string name="download_disabled_live">Télécharger (fonctionnalité désactivée pour les diffusions en direct)</string>
     <string name="added_to_queue">Ajouté à la file d'attente</string>
     <string name="new_release">Nouveautés</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Paroles fournies par LRCLIB</string>
     <string name="sync_first">Commencez par synchroniser cette playlist sur YouTube Music</string>
     <string name="endless_queue">File d'attente sans fin</string>
-    <string name="continue_playing">Continuer à jouer</string>
     <string name="continue_playing_endless_subtitle">Ajoute automatiquement des morceaux similaires à la fin de la file d'attente</string>
     <string name="do_not_show_again">Ne plus afficher</string>
     <string name="auto_check_for_update">Vérification automatique des mises à jour</string>

@@ -189,7 +189,7 @@ impl RenderOnce for LyricsConsent {
         let shown = spring(
             "lyrics-contributor",
             if self.anonymous { 0_f32 } else { 1. },
-            Motion::Visibility.spring().with_travel(false),
+            Motion::Visibility.spring(),
             window,
             cx,
         )

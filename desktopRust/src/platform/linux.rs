@@ -103,3 +103,95 @@ pub fn integrate() {}
 pub fn hand_over(running: Running, link: Option<&str>) {
     running.ask(link);
 }
+
+/// Has `window` stand `at` from the upper left corner of `other`, and when `joined` be minimized, covered and raised
+/// with that one. Where the screen ends before that it stands over the other's own edge. What comes back does it, as on
+/// macOS.
+#[cfg(feature = "hot")]
+pub(crate) fn stand_by(
+    window: &Window,
+    other: &Window,
+    at: gpui_kit::Point<gpui_kit::Pixels>,
+    joined: bool,
+) -> Option<impl FnOnce() + use<>> {
+    use x11rb::protocol::xproto::ConfigureWindowAux;
+    let (id, parent) = (window_of(window)?, window_of(other)?);
+    let scale = other.scale_factor();
+    let corner = other.window_bounds().get_bounds().origin;
+    let left = f32::from(corner.x + at.x);
+    let left = if left >= 0. {
+        left
+    } else {
+        f32::from(corner.x) + 8.
+    };
+    let place = ConfigureWindowAux::new()
+        .x((left * scale) as i32)
+        .y((f32::from(corner.y + at.y) * scale) as i32);
+    Some(move || {
+        if let Ok((x, _)) = x11rb::connect(None) {
+            let _ = x.configure_window(id, &place);
+            if joined && let Err(error) = belong(&x, id, parent) {
+                eprintln!("The window beside the app's stays over everything: {error}");
+            }
+            let _ = x.flush();
+        }
+    })
+}
+
+/// A pop-up of GPUI's is none of the window manager's business, and stands over every app. This hands it over as a
+/// window that belongs to `parent`, and that never takes the focus.
+#[cfg(feature = "hot")]
+fn belong(x: &impl Connection, window: u32, parent: u32) -> Result<()> {
+    use x11rb::{
+        properties::WmHints,
+        protocol::xproto::{AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, PropMode},
+    };
+    if !x.get_window_attributes(window)?.reply()?.override_redirect {
+        return Ok(());
+    }
+    // The window manager looks at all of this when the window is shown.
+    x.unmap_window(window)?;
+    let managed = ChangeWindowAttributesAux::new().override_redirect(0);
+    x.change_window_attributes(window, &managed)?;
+    let hints = WmHints {
+        input: Some(false),
+        ..WmHints::new()
+    };
+    hints.set(x, window)?;
+    let of = [parent];
+    let name = AtomEnum::WM_TRANSIENT_FOR;
+    x.change_property32(PropMode::REPLACE, window, name, AtomEnum::WINDOW, &of)?;
+    let atom =
+        |name: &'static [u8]| -> Result<u32> { Ok(x.intern_atom(false, name)?.reply()?.atom) };
+    let kind = atom(b"_NET_WM_WINDOW_TYPE")?;
+    let utility = [atom(b"_NET_WM_WINDOW_TYPE_UTILITY")?];
+    x.change_property32(PropMode::REPLACE, window, kind, AtomEnum::ATOM, &utility)?;
+    x.map_window(window)?;
+    // As a pop-up it was on every workspace, which the window manager takes over from there.
+    let state = atom(b"_NET_WM_STATE")?;
+    let sticky = atom(b"_NET_WM_STATE_STICKY")?;
+    let root = x.query_tree(window)?.reply()?.root;
+    x.send_event(
+        false,
+        root,
+        EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+        ClientMessageEvent::new(32, window, state, [0, sticky, 0, 1, 0]),
+    )?;
+    Ok(x.sync()?)
+}
+
+#[cfg(feature = "hot")]
+pub(crate) fn is_minimized(window: &Window) -> bool {
+    use x11rb::protocol::xproto::AtomEnum;
+    let states = |window: u32| -> Result<bool> {
+        let (x, _) = x11rb::connect(None)?;
+        let state = x.intern_atom(false, b"_NET_WM_STATE")?.reply()?.atom;
+        let hidden = x.intern_atom(false, b"_NET_WM_STATE_HIDDEN")?.reply()?.atom;
+        let states = x.get_property(false, window, state, AtomEnum::ATOM, 0, 32)?;
+        let states = states.reply()?;
+        Ok(states
+            .value32()
+            .is_some_and(|mut all| all.any(|one| one == hidden)))
+    };
+    window_of(window).is_some_and(|window| states(window).unwrap_or(false))
+}

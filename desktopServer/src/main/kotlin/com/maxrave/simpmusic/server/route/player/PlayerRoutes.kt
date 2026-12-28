@@ -28,12 +28,13 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.simpmusic.server.bridge.PlayerBridge
-import com.maxrave.simpmusic.server.bridge.QueueMoveDto
-import com.maxrave.simpmusic.server.bridge.QueueRowDto
 import com.maxrave.simpmusic.server.bridge.RateSongDto
 import com.maxrave.simpmusic.server.bridge.RatingDto
 import com.maxrave.simpmusic.server.bridge.SaveSongDto
 import com.maxrave.simpmusic.server.http.HttpFailure
+import com.maxrave.simpmusic.server.http.QueueMoveDto
+import com.maxrave.simpmusic.server.http.QueueRowDto
+import com.maxrave.simpmusic.server.http.QueueRowsDto
 import com.maxrave.simpmusic.server.http.decodeBody
 import com.maxrave.simpmusic.server.http.postCommand
 import com.maxrave.simpmusic.server.http.requireData
@@ -194,6 +195,9 @@ internal data class WatchOutputsDto(val watching: Boolean)
 @Serializable
 internal data class OutputIdDto(val id: String)
 
+/** The most of a song one answer tells. */
+private const val LEVELS_LIMIT_MS = 60L * 60L * 1_000L
+
 private fun ApplicationCall.required(name: String): String =
     request.queryParameters[name]?.takeUnless { it.isBlank() }
         ?: throw HttpFailure(HttpStatusCode.BadRequest, "Missing $name")
@@ -206,10 +210,24 @@ internal fun Route.playerRoutes(bridge: PlayerBridge, songs: SongRepository, str
     postCommand("/player/forward") { bridge.stepForward() }
     postCommand("/player/save") { body -> bridge.save(body.decodeBody<SaveSongDto>()) }
 
+    // How loud each band of a song is in hundredths, slot after slot; nothing while they have not been measured yet.
+    get("/player/levels") {
+        val from = call.request.queryParameters["fromMs"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+        val length = call.required("durationMs").toLongOrNull()?.coerceIn(0L, LEVELS_LIMIT_MS) ?: 0L
+        call.respondJson(bridge.musicLevels(call.required("videoId"), from, length))
+    }
+
     get("/queue") { call.respondJson(bridge.queueTracks) }
-    postCommand("/queue/play") { body -> bridge.playFromQueue(body.decodeBody<QueueRowDto>()) }
-    postCommand("/queue/move") { body -> bridge.moveInQueue(body.decodeBody<QueueMoveDto>()) }
-    postCommand("/queue/remove") { body -> bridge.removeFromQueue(body.decodeBody<QueueRowDto>()) }
+    postCommand("/queue/play") { body -> bridge.playFromQueue(body.decodeBody<QueueRowDto>().rowId) }
+    postCommand("/queue/move") { body ->
+        val (rowId, afterRowId) = body.decodeBody<QueueMoveDto>()
+        bridge.moveInQueue(rowId, afterRowId)
+    }
+    postCommand("/queue/remove") { body -> bridge.removeFromQueue(body.decodeBody<QueueRowsDto>().rowIds) }
+    postCommand("/queue/up") { body -> bridge.moveRowsUp(body.decodeBody<QueueRowsDto>().rowIds) }
+    postCommand("/queue/clear") { bridge.clearQueued() }
+    postCommand("/queue/undo") { bridge.undo() }
+    postCommand("/queue/reshuffle") { bridge.reshuffle() }
     postCommand("/queue/more") { bridge.loadMoreOfQueue() }
     postCommand("/queue/endless") { body -> bridge.setEndlessQueue(body.decodeBody<EndlessQueueDto>().enabled) }
 

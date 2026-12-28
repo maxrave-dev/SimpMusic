@@ -20,8 +20,16 @@
 pub use super::youtube_like::YouTubeLike;
 
 use super::{
-    Act, Change, Click, badge::explicit_icon, button::Clickable, heart::HeartCheckBox,
-    icon_button::IconButton, over_picture, switch::Switch, text::Text, tip::Tipped,
+    Act, Click,
+    badge::explicit_icon,
+    button::Clickable,
+    crossfade::{crossfade, stacked},
+    heart::HeartCheckBox,
+    icon_button::IconButton,
+    over_picture,
+    queue::{Beside, Pill, pill_ground},
+    text::Text,
+    tip::Tipped,
     top_bar::TopBar,
 };
 use crate::{
@@ -236,58 +244,135 @@ impl RenderOnce for PageTopBar {
     }
 }
 
-/// A heading of the queue page.
-#[derive(IntoElement)]
-pub struct QueueSection(SharedString);
-impl QueueSection {
-    pub fn new(label: impl Into<SharedString>) -> Self {
-        Self(label.into())
-    }
-}
-impl RenderOnce for QueueSection {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        div()
-            .px(px(20.))
-            .child(Text::new(self.0).role(Role::TitleMedium))
-    }
-}
-
-/// "Queue", with the switch that keeps it going past its end.
+/// The queue title and its actions, in the full queue and the Apple Music tab.
 #[derive(IntoElement)]
 pub struct QueueHeading {
-    endless: bool,
-    change: Change,
-}
-impl QueueHeading {
-    pub fn new(endless: bool, change: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
-        Self {
-            endless,
-            change: Box::new(change),
-        }
-    }
+    pub title: &'static str,
+    pub source: SharedString,
+    pub editing: bool,
+    pub count: usize,
+    pub compact: bool,
+    pub clear: Option<Act>,
+    pub edit: Act,
 }
 impl RenderOnce for QueueHeading {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let rtl = base::LayoutDirection::global(cx).is_rtl();
-        let change = self.change;
-        super::pad_inline(div(), 0., 10., rtl)
+        let theme = Theme::current(cx);
+        let ink = theme.item_title();
+        let (role, height) = if self.compact {
+            (Role::TitleSmall, 32.)
+        } else {
+            (Role::TitleMedium, 36.)
+        };
+        // Its number stays on the badge while that goes.
+        let count = window.use_keyed_state("queue-picked", cx, |_, _| 0);
+        let picked = count.update(cx, |last, _| {
+            if self.count > 0 {
+                *last = self.count;
+            }
+            *last
+        });
+        let mut badge = Some(Beside::new(
+            "queue-picked-badge",
+            self.count > 0,
+            super::pad_inline(div(), 4., 0., rtl).child(
+                div()
+                    .rounded_full()
+                    .bg(pill_ground(&theme))
+                    .px(px(6.))
+                    .child(
+                        Text::new(picked.to_string())
+                            .role(Role::BodySmall)
+                            .color(ink),
+                    ),
+            ),
+        ));
+        let words = (self.title, self.source, self.editing);
+        let words = crossfade("queue-heading-words", words, SWAP, window, cx);
+        let newest = words.len() - 1;
+        let mut layer = 0;
+        let words = stacked(words, |(title, source, editing)| {
+            let badge = badge.take_if(|_| layer == newest);
+            layer += 1;
+            div()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .when(rtl, |row| row.flex_row_reverse())
+                        .child(
+                            Text::new(if editing { t!(edit_queue) } else { title })
+                                .role(role)
+                                .color(ink)
+                                .lines(1),
+                        )
+                        .children(badge),
+                )
+                .children((!editing && !source.is_empty()).then(|| {
+                    Text::new(source)
+                        .role(Role::BodySmall)
+                        .color(ink.opacity(0.75))
+                        .lines(1)
+                }))
+        });
+        let (clears, clear) = (
+            self.clear.is_some(),
+            self.clear.unwrap_or_else(|| Rc::new(|_, _| {})),
+        );
+        let edit = self.edit;
+        let buttons = crossfade("queue-heading-buttons", self.editing, SWAP, window, cx);
+        let newest = buttons.len() - 1;
+        let buttons = buttons
+            .into_iter()
+            .enumerate()
+            .map(|(index, (editing, shown))| {
+                let (clear, edit) = (clear.clone(), edit.clone());
+                let buttons = if editing {
+                    div().flex().child(
+                        Pill::new("queue-edit-done", t!(done_editing_queue), edit)
+                            .icon(Icon::Close)
+                            .height(height),
+                    )
+                } else {
+                    let clear = Pill::new("queue-clear", t!(clear), clear).height(height);
+                    div()
+                        .flex()
+                        .when(rtl, |row| row.flex_row_reverse())
+                        .child(Beside::new(
+                            "queue-clear-open",
+                            clears,
+                            super::pad_inline(div(), 0., 8., rtl).child(clear),
+                        ))
+                        .child(Pill::new("queue-edit", t!(edit), edit).height(height))
+                };
+                buttons
+                    .when(shown < 1., |el| el.layer_opacity(shown))
+                    .when(index < newest, |el| {
+                        let el = el.absolute().top_0();
+                        if rtl { el.left_0() } else { el.right_0() }
+                    })
+            })
+            .collect::<Vec<_>>();
+        div()
+            .id("queue-heading")
+            .test_support()
             .w_full()
+            // As high with one line in it as with two.
+            .min_h(px(if self.compact { 48. } else { 54. }))
+            .px(px(20.))
+            .pb(px(6.))
+            .gap(px(8.))
             .flex()
             .items_center()
             .when(rtl, |row| row.flex_row_reverse())
-            .child(div().flex_1().child(QueueSection::new(t!(queue))))
-            .child(
-                div()
-                    .px(px(8.))
-                    .child(Text::new(t!(endless_queue)).role(Role::BodySmall)),
-            )
-            .child(
-                Switch::new("endless-queue", t!(endless_queue))
-                    .checked(self.endless)
-                    .on_change(move |on, window, cx| change(on, window, cx)),
-            )
+            .child(div().flex_1().min_w_0().child(words))
+            .child(div().relative().flex_shrink_0().children(buttons))
     }
 }
+
+/// How long one state of the queue's heading takes into the other.
+const SWAP: u64 = 220;
 
 /// The song's line in every player: its title, who it is by, the YouTube button and the app's own heart.
 #[derive(IntoElement)]

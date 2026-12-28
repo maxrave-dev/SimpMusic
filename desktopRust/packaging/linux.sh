@@ -12,6 +12,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 app=$stage/SimpMusic.AppDir
 mkdir -p "$app/lib"
 install -m 755 "$stage/simpmusic" "$app/simpmusic"
+# What AI apps speak to. They start it as "SimpMusic.AppImage mcp" (AppRun).
+install -m 755 "$stage/simpmusic-mcp" "$app/simpmusic-mcp"
 install -m 644 "$root/composeApp/icon/circle_app_icon.png" "$app/simpmusic.png"
 # Where file managers look for the icon of the file itself.
 ln -s simpmusic.png "$app/.DirIcon"
@@ -37,6 +39,7 @@ take() {
   done < <(objdump -p "$1" | sed -n 's/^ *NEEDED *//p')
 }
 take "$app/simpmusic"
+take "$app/simpmusic-mcp"
 [ "$(objdump -p "$app/simpmusic" | grep -c 'RPATH *$ORIGIN/lib')" = 1 ] || fail 'the binary does not look into its own lib folder'
 
 cat > "$app/simpmusic.desktop" <<DESKTOP
@@ -59,6 +62,12 @@ cat > "$app/AppRun" <<'APPRUN'
 
 SELF=$(readlink -f "$0")
 HERE=${SELF%/*}
+
+# Before anything that could print: its stdout is for the AI app alone.
+if [ "${1:-}" = mcp ]; then
+    shift
+    exec "$HERE/simpmusic-mcp" "$@"
+fi
 
 # The icon and the entry in the user's own folders: that is what opens the app's links and names it in the dock.
 ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"

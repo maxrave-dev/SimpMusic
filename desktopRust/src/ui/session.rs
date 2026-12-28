@@ -18,7 +18,7 @@
  */
 
 use crate::{
-    api::{Client, ServerExit},
+    api::{Client, Request, ServerExit},
     artwork::Artwork,
     components::{
         states::request_message,
@@ -27,6 +27,7 @@ use crate::{
     models::player::Player,
 };
 use gpui_kit::*;
+use std::{rc::Rc, time::Duration};
 
 #[derive(Default)]
 pub struct Playing {
@@ -85,6 +86,40 @@ pub(crate) fn install(cx: &mut App) {
 
 pub fn client(cx: &App) -> Option<Client> {
     cx.try_global::<Session>()?.client.clone()
+}
+
+/// Asks for what the server measures of a song, ever more seldom, until what is `told` is enough. The first answer
+/// is always empty, for asking is what has the song measured, or read back where it was before: that takes a moment.
+/// Not while no window can be seen.
+pub(in crate::ui) async fn measured(
+    ask: impl Fn(&Client) -> Request<Vec<u8>>,
+    mut told: impl FnMut(Rc<[u8]>, &mut AsyncApp) -> bool,
+    cx: &mut AsyncApp,
+) {
+    let mut tries = 0;
+    while !cx.update(|cx| is_over(cx)) {
+        let client = |cx: &mut App| client(cx).filter(|_| crate::platform::is_on_screen(cx));
+        let asked = cx.update(|cx| client(cx).map(|client| ask(&client)));
+        let wait = asked.as_ref().map(|_| pause(tries));
+        if let Some(asked) = asked
+            && let Ok(levels) = asked.await
+            && levels.iter().any(|&level| level > 0)
+            && told(levels.into(), cx)
+        {
+            return;
+        }
+        // Only what was asked counts: a window that comes back does not wait for the time it was away.
+        tries += i32::from(wait.is_some());
+        let wait = wait.unwrap_or(Duration::from_secs(1));
+        cx.background_executor().timer(wait).await;
+    }
+}
+
+/// How long to wait after so many requests. The moment that is played may be measured last, so a few seconds at most,
+/// but after some minutes there is little hope for this song.
+fn pause(tries: i32) -> Duration {
+    let most = if tries < 60 { 4. } else { 30. };
+    Duration::from_secs_f32((0.1 * 1.5_f32.powi(tries)).min(most))
 }
 
 /// Whether the server has stopped for good.
@@ -152,4 +187,20 @@ pub fn toast(text: impl Into<SharedString>, cx: &mut App) {
 
 pub fn fail(error: anyhow::Error, cx: &mut App) {
     toast(request_message(error), cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pause;
+    use std::time::Duration;
+
+    #[::core::prelude::v1::test]
+    fn a_song_is_asked_for_quickly_then_every_few_seconds_then_seldom() {
+        assert_eq!(pause(0).as_millis(), 100);
+        assert!(pause(4) < Duration::from_secs(1));
+        assert_eq!(
+            [20, 59, 60, i32::MAX].map(|tries| pause(tries).as_secs()),
+            [4, 4, 30, 30]
+        );
+    }
 }

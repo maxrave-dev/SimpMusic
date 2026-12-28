@@ -28,7 +28,6 @@ import com.maxrave.simpmusic.server.bridge.MenuDislikeDto
 import com.maxrave.simpmusic.server.bridge.MenuDownloadSongsDto
 import com.maxrave.simpmusic.server.bridge.MenuLikePlaylistDto
 import com.maxrave.simpmusic.server.bridge.MenuLikeSongsDto
-import com.maxrave.simpmusic.server.bridge.MenuQueueRowDto
 import com.maxrave.simpmusic.server.bridge.MenuSleepChoiceDto
 import com.maxrave.simpmusic.server.bridge.MenuSpeedDto
 import com.maxrave.simpmusic.server.bridge.Menus
@@ -73,7 +72,6 @@ internal fun Route.menuRoutes(menus: Menus) {
 
     post("/menu/queue/next") { call.respondJson(MenuQueuedDto(menus.playNext(call.receiveText().decodeBody<MenuSongIdsDto>().ids))) }
     post("/menu/queue/add") { call.respondJson(MenuQueuedDto(menus.addToQueue(call.receiveText().decodeBody<MenuSongIdsDto>().ids))) }
-    postCommand("/menu/queue/row") { body -> menus.changeRow(body.decodeBody<MenuQueueRowDto>()) }
 
     get("/menu/playlists") { call.respondJson(menus.localPlaylists()) }
     get("/menu/playlists/youtube") { call.respondJson(menus.youTubePlaylists()) }

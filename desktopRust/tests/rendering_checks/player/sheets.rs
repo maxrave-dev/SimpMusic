@@ -34,18 +34,304 @@ use simpmusic_desktop::ui::{
 };
 use std::time::Duration;
 
+/// The queue opens half; a turn of the wheel takes it the rest of the way.
+fn open_all_the_way(stage: &mut Stage) -> Result<()> {
+    let wheel = ScrollDelta::Lines(point(0., -1.));
+    stage
+        .screen
+        .update(|w, cx| w.scroll("sheet-surface", wheel, cx))?;
+    stage.settle()?;
+    let whole = stage.bounds("sheet-surface")?;
+    ensure!(
+        whole.top() == px(0.),
+        "it does not open all the way: {whole:?}"
+    );
+    Ok(())
+}
+
+/// Draws `frames` of 16 ms each. Every cover in the list has to be there in all of them: a row that slides stands
+/// between two pixels, which once had its picture asked for anew.
+fn covers_stay(stage: &mut Stage, frames: usize, rows: std::ops::Range<usize>) -> Result<()> {
+    let mut moved = false;
+    let mut before = Vec::new();
+    for frame in 0..frames {
+        stage.screen.app.advance_clock(Duration::from_millis(16));
+        stage.screen.draw()?;
+        let picture = stage.screen.app.capture_screenshot(stage.screen.view)?;
+        let mut tops = Vec::new();
+        for index in rows.clone() {
+            let key = SharedString::from((index + 1).to_string());
+            let Some(row) = stage.screen.bounds(ElementId::from(key))? else {
+                continue;
+            };
+            tops.push((index, row.top()));
+            let cover = row.origin + point(px(47.), row.size.height / 2.);
+            let [r, g, b, _] = picture
+                .get_pixel(f32::from(cover.x) as u32, f32::from(cover.y) as u32)
+                .0;
+            let colour = r.max(g).max(b) - r.min(g).min(b);
+            ensure!(
+                colour > 40,
+                "frame {frame} has no cover in row {index}: {r} {g} {b}"
+            );
+        }
+        ensure!(!tops.is_empty(), "frame {frame} has none of the rows");
+        moved |= tops.iter().any(|(index, top)| {
+            let was = before.iter().find(|(other, _)| other == index);
+            was.is_some_and(|(_, was)| was != top)
+        });
+        before = tops;
+    }
+    ensure!(moved, "nothing slid to its place");
+    Ok(())
+}
+
+/// The next frame, 16 ms on.
+fn frame(stage: &mut Stage) -> Result<image::RgbaImage> {
+    stage.screen.app.advance_clock(Duration::from_millis(16));
+    stage.screen.draw()?;
+    stage.screen.app.capture_screenshot(stage.screen.view)
+}
+
+/// How bright a row is, between its words and its handle.
+fn light(picture: &image::RgbaImage, row: Bounds<Pixels>) -> u32 {
+    let (x, y) = (f32::from(row.right()) - 120., f32::from(row.center().y));
+    let [r, g, b, _] = picture.get_pixel(x as u32, y as u32).0;
+    [r, g, b].map(u32::from).iter().sum()
+}
+
+/// A row carried by its handle: the next one makes way at half its height, and from the moment it is let go the ground
+/// under it only ever fades.
+pub fn queue_drop() -> Result<()> {
+    let mut stage = Stage::new(WIDE, 0..40, 3)?;
+    let key = |index: usize| ElementId::from(SharedString::from((index + 1).to_string()));
+    stage.server.mark(4..5, "QUEUED");
+    stage.queue(3);
+    stage.screen.click("queue")?;
+    stage.settle()?;
+    open_all_the_way(&mut stage)?;
+    let there = stage.bounds(key(4))?.top();
+    let row = stage.bounds(key(6))?;
+    let handle = point(row.right() - px(35.), row.center().y);
+    stage.screen.update(|w, cx| {
+        w.pointer_move(handle, None, cx);
+        w.pointer_down(handle, MouseButton::Left, cx);
+    })?;
+    let mut picture = frame(&mut stage)?;
+    let lifted = light(&picture, row);
+    for step in 1..=20 {
+        let at = handle - point(px(0.), px(step as f32 * 5.));
+        stage
+            .screen
+            .update(|w, cx| w.pointer_move(at, Some(MouseButton::Left), cx))?;
+        picture = frame(&mut stage)?;
+    }
+    let carried = light(&picture, stage.bounds("moving-row")?);
+    ensure!(
+        lifted + 9 < carried,
+        "the ground under the row is there at once: {lifted}, {carried}"
+    );
+    let end = handle - point(px(0.), px(100.));
+    stage
+        .screen
+        .update(|w, cx| w.pointer_up(end, MouseButton::Left, cx))?;
+    // A hundred pixels are more than a row and a half: over the queued song, which makes it one too.
+    stage.sent("/queue/move", json!({ "rowId": 7, "afterRowId": 4 }))?;
+    let revision = stage.server.queue.lock().unwrap().0;
+    let mut tops: Vec<f32> = Vec::new();
+    let mut lit: Vec<u32> = Vec::new();
+    for at in 0..45 {
+        if at == 12 {
+            // The server says the same.
+            stage.server.mark(4..5, "QUEUED");
+            stage.queue(3);
+            std::thread::sleep(Duration::from_millis(60));
+        }
+        let picture = frame(&mut stage)?;
+        let row = match stage.screen.bounds("moving-row")? {
+            Some(row) => row,
+            None => stage.bounds(key(6))?,
+        };
+        tops.push(row.top().into());
+        lit.push(light(&picture, row));
+    }
+    ensure!(
+        stage.server.queue.lock().unwrap().0 > revision,
+        "the server's own list did not come"
+    );
+    ensure!(
+        lit.windows(2).all(|pair| pair[1] <= pair[0] + 3),
+        "the ground under the row flashes: {lit:?}"
+    );
+    let steps: Vec<f32> = tops
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).abs())
+        .collect();
+    ensure!(
+        (tops[44] - f32::from(there)).abs() < 0.5
+            && steps[8..].iter().all(|step| *step <= steps[1].max(1.)),
+        "the row does not come to rest slowly at {there:?}: {tops:?}"
+    );
+    println!("A row let go comes to rest without a flash");
+    Ok(())
+}
+
+/// The list goes on under a row held still, by the wheel: the gap keeps up with it.
+pub fn queue_wheel() -> Result<()> {
+    let mut stage = Stage::new(WIDE, 0..40, 3)?;
+    let key = |index: usize| ElementId::from(SharedString::from((index + 1).to_string()));
+    stage.screen.click("queue")?;
+    stage.settle()?;
+    open_all_the_way(&mut stage)?;
+    let row = stage.bounds(key(6))?;
+    let handle = point(row.right() - px(35.), row.center().y);
+    let held = handle + point(px(0.), row.size.height);
+    stage.screen.update(|w, cx| {
+        w.pointer_move(handle, None, cx);
+        w.pointer_down(handle, MouseButton::Left, cx);
+        w.pointer_move(held, Some(MouseButton::Left), cx);
+    })?;
+    stage.screen.draw()?;
+    stage.scroll(held, f32::from(row.size.height) * -2.)?;
+    stage.settle()?;
+    stage
+        .screen
+        .update(|w, cx| w.pointer_up(held, MouseButton::Left, cx))?;
+    stage.sent("/queue/move", json!({ "rowId": 7, "afterRowId": 10 }))?;
+    println!("The gap keeps up with the wheel");
+    Ok(())
+}
+
+/// A row picked up and put down in a moment: its ground has not come all the way, and only goes from there.
+pub fn queue_quick_drop() -> Result<()> {
+    let mut stage = Stage::new(WIDE, 0..40, 3)?;
+    let key = |index: usize| ElementId::from(SharedString::from((index + 1).to_string()));
+    stage.screen.click("queue")?;
+    stage.settle()?;
+    open_all_the_way(&mut stage)?;
+    let row = stage.bounds(key(6))?;
+    let handle = point(row.right() - px(35.), row.center().y);
+    let held = handle - point(px(0.), row.size.height);
+    stage.screen.update(|w, cx| {
+        w.pointer_move(handle, None, cx);
+        w.pointer_down(handle, MouseButton::Left, cx);
+    })?;
+    frame(&mut stage)?;
+    stage
+        .screen
+        .update(|w, cx| w.pointer_move(held, Some(MouseButton::Left), cx))?;
+    frame(&mut stage)?;
+    let picture = frame(&mut stage)?;
+    let mut lit = vec![light(&picture, stage.bounds("moving-row")?)];
+    stage
+        .screen
+        .update(|w, cx| w.pointer_up(held, MouseButton::Left, cx))?;
+    for _ in 0..30 {
+        let picture = frame(&mut stage)?;
+        let row = match stage.screen.bounds("moving-row")? {
+            Some(row) => row,
+            None => stage.bounds(key(6))?,
+        };
+        lit.push(light(&picture, row));
+    }
+    ensure!(
+        lit.windows(2).all(|pair| pair[1] <= pair[0] + 3),
+        "the ground under a row put down at once flashes: {lit:?}"
+    );
+    println!("A row put down at once does not flash");
+    Ok(())
+}
+
+/// The three kinds of song in one queue, what edit mode does with them, and the way back from a removal.
+pub fn queue_kinds() -> Result<()> {
+    let mut stage = Stage::new(WIDE, 0..14, 3)?;
+    let key = |index: usize| ElementId::from(SharedString::from((index + 1).to_string()));
+    stage.server.mark(4..6, "QUEUED");
+    stage.server.mark(10..14, "RECOMMENDED");
+    stage.queue(3);
+    stage.screen.click("queue")?;
+    stage.screen.shown(key(4))?;
+    stage.settle()?;
+    open_all_the_way(&mut stage)?;
+    ensure!(
+        stage.bounds(key(10))?.top() - stage.bounds(key(9))?.bottom() == px(46.),
+        "no line stands over the recommended songs"
+    );
+    stage.play(2, |player| player["isPlaying"] = json!(true));
+    stage.capture("queue-kinds")?;
+
+    stage.screen.click("queue-edit")?;
+    for index in [5, 11] {
+        stage.screen.click(key(index))?;
+    }
+    stage.capture("queue-editing")?;
+    stage.screen.click("queue-move-up")?;
+    let fixture = stage.fixture.clone();
+    stage.screen.wait("the two songs moved up", |_| {
+        let sent = fixture.body("/queue/up");
+        Ok(sent.is_some_and(|sent| {
+            let ids = sent["rowIds"].as_array().unwrap();
+            ids.len() == 2 && ids.contains(&json!(6)) && ids.contains(&json!(12))
+        }))
+    })?;
+    ensure!(
+        stage.fixture.count("/queue/play") == 0,
+        "ticking a song played it"
+    );
+    stage.screen.click("queue-edit-done")?;
+    stage.settle()?;
+    // The next song: the rows close up behind it.
+    stage.play(4, |player| player["isPlaying"] = json!(true));
+    stage.queue(4);
+    std::thread::sleep(Duration::from_millis(150));
+    covers_stay(&mut stage, 30, 5..9)?;
+    stage.queue(3);
+    stage.settle()?;
+
+    stage.queue_with(3, json!({ "undoCount": 2, "fromQueue": true }));
+    stage.capture("queue-undo")?;
+    stage.screen.click("queue-undo")?;
+    stage.screen.wait("the removal undone", |_| {
+        Ok(fixture.count("/queue/undo") == 1)
+    })
+}
+
 /// Two hundred songs: scrolled, one of them carried elsewhere, trimmed and pressed.
 pub fn queue() -> Result<()> {
     let mut stage = Stage::new(WIDE, 0..200, 60)?;
-    let key = |index: usize| ElementId::from(SharedString::from(format!("{}#0", song(index))));
+    let key = |index: usize| ElementId::from(SharedString::from((index + 1).to_string()));
     stage.screen.click("queue")?;
-    stage.screen.shown(key(60))?;
+    stage.screen.shown(key(61))?;
+    // Once for nothing, once for a piece of the song, once for all of it, and once for the next song.
+    let fixture = stage.fixture.clone();
+    let mut waited = Duration::ZERO;
+    stage.screen.wait("the bars to follow the song", |screen| {
+        let step = Duration::from_millis(20);
+        screen.app.advance_clock(step);
+        waited += step;
+        Ok(fixture.count("/player/levels") == 4)
+    })?;
+    ensure!(
+        waited < Duration::from_secs(3),
+        "the bars stood still for {waited:?}"
+    );
     stage.capture("queue")?;
+    ensure!(
+        stage.fixture.count("/player/levels") == 4,
+        "asked for a song it knows"
+    );
+    let half = stage.bounds("sheet-surface")?;
+    ensure!(
+        half.top() == px(462.),
+        "it does not rest half open: {half:?}"
+    );
+    open_all_the_way(&mut stage)?;
+    stage.capture("queue-whole")?;
     ensure!(
         stage.fixture.count("/queue/more") == 1,
         "an opened queue asks for more songs once"
     );
-    let playing = stage.bounds(key(60))?;
+    let playing = stage.bounds("queue-play-pause")?;
     let top = playing.top();
     ensure!(
         stage
@@ -55,7 +341,7 @@ pub fn queue() -> Result<()> {
         "the list does not open on the song playing"
     );
     ensure!(
-        stage.bounds(key(61))?.top() - top == px(60.),
+        stage.bounds(key(62))?.top() - stage.bounds(key(61))?.top() == px(60.),
         "the rows are not 60 high"
     );
 
@@ -80,16 +366,14 @@ pub fn queue() -> Result<()> {
     stage
         .screen
         .update(|w, cx| w.pointer_up(end, MouseButton::Left, cx))?;
-    stage.sent(
-        "/queue/move",
-        json!({ "from": 62, "to": 64, "videoId": song(62) }),
-    )?;
+    stage.sent("/queue/move", json!({ "rowId": 63, "afterRowId": 65 }))?;
     stage.settle()?;
-    let order = [63, 64, 62, 65].map(|index| stage.bounds(key(index)).map(|row| row.top() - top));
+    let first_top = stage.bounds(key(61))?.top();
+    let order =
+        [63, 64, 62, 65].map(|index| stage.bounds(key(index)).map(|row| row.top() - first_top));
     let order: Vec<_> = order.into_iter().collect::<Result<_>>()?;
     ensure!(
-        order == [px(120.), px(180.), px(240.), px(300.)]
-            && stage.fixture.count("/queue/play") == 0,
+        order == [px(60.), px(120.), px(180.), px(240.)] && stage.fixture.count("/queue/play") == 0,
         "after the move the rows are {order:?}"
     );
 
@@ -102,7 +386,10 @@ pub fn queue() -> Result<()> {
     stage.screen.app.advance_clock(Duration::from_millis(520));
     stage.screen.draw()?;
     for step in 0..40 {
-        stage.drag(point(held.center().x, px(912. + (step % 2) as f32)))?;
+        stage.drag(point(
+            held.center().x,
+            sheet.bottom() - px(78. - (step % 2) as f32),
+        ))?;
         for _ in 0..12 {
             stage.screen.draw()?;
         }
@@ -117,12 +404,16 @@ pub fn queue() -> Result<()> {
         "the list stayed where it was: {last:?}"
     );
     stage.screen.update(|w, cx| {
-        w.pointer_up(point(held.center().x, px(912.)), MouseButton::Left, cx);
+        w.pointer_up(
+            point(held.center().x, sheet.bottom() - px(78.)),
+            MouseButton::Left,
+            cx,
+        );
     })?;
     let fixture = stage.fixture.clone();
     stage.screen.wait("the row dropped far down", |_| {
         Ok(fixture.body("/queue/move").is_some_and(|sent| {
-            sent["videoId"] == song(61) && sent["to"].as_u64().is_some_and(|to| to > 75)
+            sent["rowId"] == 62 && sent["afterRowId"].as_u64().is_some_and(|after| after > 75)
         }))
     })?;
     stage.settle()?;
@@ -155,21 +446,18 @@ pub fn queue() -> Result<()> {
         "the trim moved a row {before:?} to {after:?}"
     );
     stage.screen.click(key(id))?;
-    stage.sent(
-        "/queue/play",
-        json!({ "index": id - 47, "videoId": song(id) }),
-    )?;
+    stage.sent("/queue/play", json!({ "rowId": id + 1 }))?;
 
     // An edit the server's queue has moved on under is taken back.
-    stage.server.fill(50..200);
+    stage.server.fill(70..200);
     let sent = stage.fixture.count("/queue");
     stage.screen.update(|_, cx| {
-        player::state(cx).update(cx, |now, cx| now.move_row(3, 5, cx));
+        player::state(cx).update(cx, |now, cx| now.move_row(63, 66, cx));
     })?;
     let fixture = stage.fixture.clone();
     stage.screen.wait("the queue read again", |s| {
         let first = s.update(|_, cx| player::state(cx).read(cx).tracks[0].video_id.clone())?;
-        Ok(fixture.count("/queue") > sent && first == song(50))
+        Ok(fixture.count("/queue") > sent && first == song(70))
     })?;
     ensure!(
         stage.screen.bounds("toast")?.is_none(),
@@ -192,7 +480,7 @@ pub fn queue() -> Result<()> {
         stage.fixture.count("/queue/more") == more + 1,
         "more songs asked for again and again"
     );
-    stage.screen.click((ElementId::from("queue-bar"), "down"))?;
+    stage.screen.update(|w, cx| w.press("escape", cx))?;
     stage.gone("sheet-surface")?;
     println!("Reordered, trimmed and played a queue of two hundred songs");
     Ok(())

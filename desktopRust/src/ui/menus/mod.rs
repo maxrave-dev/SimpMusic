@@ -41,7 +41,7 @@ use crate::{
     },
     artwork::{Artwork, Picture},
     components::{
-        dialog::Dialog,
+        dialog::{AlertDialog, Dialog, DialogAction},
         sheet::{Sheet, SheetRow},
         toast::COPIED,
     },
@@ -51,7 +51,7 @@ use crate::{
         track::{Artist, Track},
     },
     t,
-    theme::{self, Theme},
+    theme::{self, Theme, typography::Role},
 };
 use gpui_kit::*;
 use std::rc::Rc;
@@ -70,7 +70,7 @@ pub struct SongMenu {
     pub find_lyrics: Option<Act>,
     pub add_lyrics: Option<Act>,
     pub delete_lyrics: Option<Act>,
-    pub queue_position: Option<usize>,
+    pub queue_row: Option<(i64, WeakEntity<super::player::NowPlaying>)>,
     pub disliked: Option<bool>,
     pub on_leave: Option<Act>,
 }
@@ -172,8 +172,14 @@ pub fn sort(selected: Sort, changed: Sorted, _: &mut Window, cx: &mut App) {
 }
 
 pub type Created = Rc<dyn Fn(i64, &mut Window, &mut App)>;
-pub fn create_playlist(created: Option<Created>, _: &mut Window, cx: &mut App) {
-    playlist::create(created, cx);
+/// Asks for its name, `title` being what stands there first.
+pub fn create_playlist(
+    title: impl Into<SharedString>,
+    created: Option<Created>,
+    _: &mut Window,
+    cx: &mut App,
+) {
+    playlist::create(title.into(), created, cx);
 }
 pub fn create(_: &mut Window, cx: &mut App) {
     simple::create(cx);
@@ -183,6 +189,25 @@ pub fn help(_: &mut Window, cx: &mut App) {
 }
 pub fn sleep_timer(_: &mut Window, cx: &mut App) {
     sleep::open(cx);
+}
+pub(in crate::ui) fn sleep_state(cx: &App) -> (Entity<Host>, bool) {
+    let host = host(cx);
+    let running = host.read(cx).sleep.running();
+    (host, running)
+}
+/// Asks before the sleep timer that is running is stopped.
+pub(in crate::ui) fn stop_sleep_question(open: bool, dismiss: Rc<dyn Fn(&mut App)>) -> AlertDialog {
+    let (cancel, stop) = (dismiss.clone(), dismiss.clone());
+    AlertDialog::new("stop-sleep-question", t!(warning))
+        .open(open)
+        .role(Role::LabelSmall)
+        .text(t!(sleep_timer_warning))
+        .on_dismiss(move |_, cx| dismiss(cx))
+        .action(DialogAction::new(t!(cancel), move |_, cx| cancel(cx)))
+        .action(DialogAction::new(t!(yes), move |_, cx| {
+            stop(cx);
+            sleep::set(SleepChoice::Off, cx);
+        }))
 }
 /// The timer has run out, and the user has seen that it has.
 pub(super) fn end_sleep(cx: &mut App) {
@@ -479,7 +504,7 @@ fn begin_pictures<V: 'static>(window: &Window, cx: &mut Context<V>) {
     Artwork::begin(&artwork, window, cx);
 }
 
-/// The Add to queue row of every menu that has one, off with its reason where the queue has no end.
+/// The Add to queue row of every menu that has one.
 fn queue_row(cx: &App, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> SheetRow {
     let facts = &host(cx).read(cx).facts;
     SheetRow::new(
@@ -487,7 +512,6 @@ fn queue_row(cx: &App, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'sta
         Icon::QueueMusic,
         facts.add_to_queue_label(),
     )
-    .disabled(facts.add_to_queue_block().is_some())
     .on_click(click)
 }
 

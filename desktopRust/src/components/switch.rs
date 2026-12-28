@@ -17,7 +17,7 @@
  * hosting service or app store.
  */
 
-use super::{Change, TOUCH, button::swelling, circle, click_taken};
+use super::{Change, TOUCH, circle, click_taken};
 use crate::{
     effects::ControlInteraction,
     theme::{Theme, color::composite, motion::Motion},
@@ -35,9 +35,6 @@ pub struct Switch {
     checked: bool,
     disabled: bool,
     dense: bool,
-    on: Option<(Hsla, Hsla)>,
-    off: Option<(Hsla, Hsla)>,
-    swells: Option<f32>,
     change: Option<Change>,
 }
 impl Switch {
@@ -48,9 +45,6 @@ impl Switch {
             checked: false,
             disabled: false,
             dense: false,
-            on: None,
-            off: None,
-            swells: None,
             change: None,
         }
     }
@@ -64,20 +58,6 @@ impl Switch {
     }
     pub fn dense(mut self) -> Self {
         self.dense = true;
-        self
-    }
-    /// The track and the thumb of one that is on, on a page with colours of its own.
-    pub(super) fn on(mut self, track: Hsla, thumb: Hsla) -> Self {
-        self.on = Some((track, thumb));
-        self
-    }
-    /// The thumb and the outline of one that is off, with nothing inside it.
-    pub(super) fn off(mut self, thumb: Hsla, outline: Hsla) -> Self {
-        self.off = Some((thumb, outline));
-        self
-    }
-    pub(super) fn swells(mut self, by: f32) -> Self {
-        self.swells = Some(by);
         self
     }
     pub fn on_change(mut self, change: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
@@ -134,12 +114,6 @@ impl RenderOnce for Switch {
                 composite(c.on_surface.opacity(0.12), c.surface),
             ),
         };
-        let (track, thumb, outline) = match (self.checked, self.on, self.off) {
-            (true, Some((track, thumb)), _) => (track, thumb, outline),
-            (false, _, Some((thumb, outline))) => (track.opacity(0.), thumb, outline),
-            _ => (track, thumb, outline),
-        };
-        let id = self.id.clone();
         let mut face = div()
             .w(px(52.))
             .h(px(32.))
@@ -169,10 +143,6 @@ impl RenderOnce for Switch {
             face = face.child(state.layer(circle(center, 16., 40.), theme.content, window, cx));
             behavior = state.bind(behavior);
         }
-        let control = behavior.child(face);
-        match self.swells {
-            Some(by) => swelling(&id, by, control, window, cx),
-            None => div().child(control),
-        }
+        div().child(behavior.child(face))
     }
 }

@@ -32,6 +32,12 @@ pub struct QueueState {
     pub is_endless: bool,
     pub can_load_more: bool,
     pub is_loading_more: bool,
+    #[serde(default)]
+    pub playing_row_id: Option<i64>,
+    #[serde(default)]
+    pub undo_count: usize,
+    #[serde(default)]
+    pub from_queue: bool,
 }
 
 impl Default for QueueState {
@@ -44,6 +50,9 @@ impl Default for QueueState {
             is_endless: false,
             can_load_more: false,
             is_loading_more: false,
+            playing_row_id: None,
+            undo_count: 0,
+            from_queue: false,
         }
     }
 }

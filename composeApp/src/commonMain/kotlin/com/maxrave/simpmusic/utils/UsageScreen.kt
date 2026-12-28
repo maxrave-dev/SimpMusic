@@ -39,6 +39,8 @@ internal fun usageScreenName(
             libraryListType.startsWith("top_tracks") -> "top_tracks"
             libraryListType.startsWith("top_artists") -> "top_artists"
             libraryListType.startsWith("top_albums") -> "top_albums"
+            libraryListType.startsWith("sessions_") -> "listening_sessions"
+            libraryListType.startsWith("session_") -> "listening_session"
             else -> "other_library_list"
         }
     }

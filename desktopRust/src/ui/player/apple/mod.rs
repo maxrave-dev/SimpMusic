@@ -72,7 +72,7 @@ pub(super) struct Apple {
     active: bool,
     /// How high the foot of the main page came out.
     foot: Rc<Cell<f32>>,
-    _changes: [Subscription; 4],
+    _changes: [Subscription; 5],
 }
 
 impl Apple {
@@ -89,6 +89,7 @@ impl Apple {
             let _ = left.update(cx, |this, cx| this.show(Tab::Main, cx));
         };
         let reader = cx.new(|cx| Reader::new(now.clone(), lyrics.clone(), Rc::new(leave), cx));
+        let queue = cx.new(|cx| Rows::new(now.clone(), Rc::new(|_| {}), cx).upcoming());
         let changes = [
             cx.observe(&now, |this: &mut Self, _, cx| this.changed(cx)),
             cx.observe(&lyrics, |this: &mut Self, _, cx| {
@@ -97,13 +98,18 @@ impl Apple {
                 }
             }),
             cx.observe(&reader, |_, _, cx| cx.notify()),
+            cx.observe(&queue, |this: &mut Self, _, cx| {
+                if this.active && this.tab == Tab::Queue {
+                    cx.notify();
+                }
+            }),
             cx.observe_global::<room::Live>(|_, cx| cx.notify()),
         ];
         Self {
             _changes: changes,
             reader,
             // Its own menu closes the panel, and the queue is still there when that is opened again.
-            queue: cx.new(|cx| Rows::new(now.clone(), Rc::new(|_| {}), cx).upcoming()),
+            queue,
             strip: cx.new(|cx| Strip::new(now.clone(), lyrics, Rc::new(open), cx)),
             behind: cx.new(|cx| Behind::new(now.clone(), true, cx)),
             now,

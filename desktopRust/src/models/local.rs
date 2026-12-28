@@ -94,13 +94,6 @@ impl From<Wire> for Row {
     }
 }
 
-/// One page of the playlist's songs; `next` asks for the one after it.
-#[derive(Deserialize)]
-pub struct Rows {
-    pub rows: Vec<Row>,
-    pub next: Option<String>,
-}
-
 /// Songs YouTube suggests for a synced playlist; `reload` asks for others.
 #[derive(Clone, Deserialize)]
 pub struct Suggestions {

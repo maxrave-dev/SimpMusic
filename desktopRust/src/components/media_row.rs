@@ -23,7 +23,7 @@ use super::{
     follow_drag,
     icon_button::IconButton,
     media_card::{MenuAction, explicit_badge, item_button},
-    progress::AudioPlayingIndicator,
+    progress::{AudioPlayingIndicator, Sound, SoundBars},
     take_click,
     text::Text,
 };
@@ -33,7 +33,7 @@ use crate::{
     icons::{Icon, icon},
     theme::{
         Theme,
-        color::SEED,
+        color::{SEED, lerp},
         motion::{Motion, smoothstep, tween},
         typography::Role,
     },
@@ -70,9 +70,13 @@ struct Swipe {
     /// How far it goes, and has to go to count.
     full: f32,
     dragged: bool,
+    /// Swiped away: it goes out at the side while its list is told.
+    leaves: bool,
 }
 
 impl Swipe {
+    const REMOVE: f32 = 110.;
+
     fn full(window: &Window) -> f32 {
         360. / window.scale_factor() // FullWidthItems.kt:157,242: device pixels, not dp.
     }
@@ -84,23 +88,30 @@ impl Swipe {
         };
     }
     /// `way` is 1, or -1 where rows start on the right.
-    fn move_to(&mut self, at: Point<Pixels>, way: f32) {
+    fn move_to(&mut self, at: Point<Pixels>, way: f32, add: bool, remove: bool) {
         if let Some(start) = self.start {
             let dx = f32::from(at.x - start.x);
             let dy = f32::from(at.y - start.y);
             if self.dragged || dx.abs() > 8. && dx.abs() > dy.abs() {
-                self.amount = (dx * way).clamp(0., self.full);
+                self.amount = (dx * way).clamp(
+                    if remove { -Self::REMOVE } else { 0. },
+                    if add { self.full } else { 0. },
+                );
                 self.dragged = true;
             }
         }
     }
     fn cancel(&mut self) {
         self.start = None;
-        self.amount = 0.;
+        if !self.leaves {
+            self.amount = 0.;
+        }
     }
-    /// Whether it went all the way.
-    fn release(&mut self) -> bool {
-        self.start.take().is_some() && std::mem::take(&mut self.amount) == self.full
+    /// Direction if it went all the way.
+    fn release(&mut self) -> Option<bool> {
+        let amount = std::mem::take(&mut self.amount);
+        (self.start.take().is_some() && (amount == self.full || amount == -Self::REMOVE))
+            .then_some(amount > 0.)
     }
 }
 
@@ -116,8 +127,11 @@ pub struct MediaRow {
     picture: Picture,
     position: Option<usize>,
     playing: bool,
+    sounding: Option<Sound>,
     selection: Selection,
     drag: bool,
+    handle: Option<SwipeAction>,
+    queued: bool,
     downloaded: bool,
     explicit: bool,
     live: bool,
@@ -126,7 +140,8 @@ pub struct MediaRow {
     toggle: Option<Click>,
     menu: Option<MenuAction>,
     hold: Option<MenuAction>,
-    add: Option<(SwipeAction, bool)>,
+    add: Option<SwipeAction>,
+    remove: Option<SwipeAction>,
     trailing: Option<AnyElement>,
 }
 
@@ -145,8 +160,11 @@ impl MediaRow {
             picture: Picture::None,
             position: None,
             playing: false,
+            sounding: None,
             selection: Selection::None,
             drag: false,
+            handle: None,
+            queued: false,
             downloaded: false,
             explicit: false,
             live: false,
@@ -156,6 +174,7 @@ impl MediaRow {
             menu: None,
             hold: None,
             add: None,
+            remove: None,
             trailing: None,
         }
     }
@@ -190,6 +209,20 @@ impl MediaRow {
     }
     pub fn draggable(mut self, show_handle: bool) -> Self {
         self.drag = show_handle;
+        self
+    }
+    pub fn drag_handle(mut self, lift: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.drag = true;
+        self.handle = Some(Rc::new(lift));
+        self
+    }
+    /// The song the player is on, marked beside its title: whether it sounds right now.
+    pub fn sounding(mut self, sound: Sound) -> Self {
+        self.sounding = Some(sound);
+        self
+    }
+    pub fn queued(mut self, queued: bool) -> Self {
+        self.queued = queued;
         self
     }
     pub fn downloaded(mut self, downloaded: bool) -> Self {
@@ -227,12 +260,12 @@ impl MediaRow {
         self.hold = Some(Rc::new(hold));
         self
     }
-    pub fn on_swipe(
-        mut self,
-        play_next: bool,
-        add: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.add = Some((Rc::new(add), play_next));
+    pub fn on_swipe(mut self, add: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.add = Some(Rc::new(add));
+        self
+    }
+    pub fn on_swipe_away(mut self, remove: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.remove = Some(Rc::new(remove));
         self
     }
     pub fn trailing(mut self, child: impl IntoElement) -> Self {
@@ -259,7 +292,7 @@ impl RenderOnce for MediaRow {
         let slot = spring(
             (self.id.clone(), "selection-slot"),
             if selecting { 1_f32 } else { 0. },
-            Motion::Visibility.spring().with_travel(false),
+            Motion::Visibility.spring(),
             window,
             cx,
         )
@@ -267,7 +300,7 @@ impl RenderOnce for MediaRow {
         let drag = spring(
             (self.id.clone(), "drag-slot"),
             if self.drag { 1_f32 } else { 0. },
-            Motion::Visibility.spring().with_travel(false),
+            Motion::Visibility.spring(),
             window,
             cx,
         )
@@ -279,7 +312,8 @@ impl RenderOnce for MediaRow {
             window,
             cx,
         );
-        let swipes = self.add.is_some() && !selecting && !self.playing;
+        let (adds, removes) = (self.add.is_some(), self.remove.is_some());
+        let swipes = (adds || removes) && !selecting && !self.playing;
         let swipe = window.use_keyed_state((self.id.clone(), "swipe"), cx, |_, _| Swipe::default());
         if !swipes {
             swipe.update(cx, |swipe, _| swipe.cancel());
@@ -301,7 +335,7 @@ impl RenderOnce for MediaRow {
         };
         let queue = transition(
             (self.id.clone(), "swipe-icon"),
-            f32::from(offset >= Swipe::full(window) / 2.),
+            f32::from(offset >= Swipe::full(window) / 2. || offset <= -Swipe::REMOVE / 2.),
             tween(300, smoothstep),
             window,
             cx,
@@ -362,16 +396,38 @@ impl RenderOnce for MediaRow {
                     .layer_opacity(playing)
                     .child(AudioPlayingIndicator::new((self.id.clone(), "audio")))
             }));
-        let option = self.menu.filter(|_| !selecting);
-        let menu_button = option.as_ref().map(|menu| {
-            let menu = menu.clone();
-            IconButton::new((self.id.clone(), "more"), Icon::MoreVert, crate::t!(more))
-                .color(ink)
-                .on_click(move |_, window, cx| {
+        let option = self.menu.clone().filter(|_| !selecting);
+        let menu_button = self.menu.filter(|_| slot < 1.).map(|menu| {
+            let button =
+                IconButton::new((self.id.clone(), "more"), Icon::MoreVert, crate::t!(more))
+                    .color(ink);
+            // On its way out it is no button any more: a click there picks the row.
+            let button = if selecting {
+                button
+            } else {
+                button.on_click(move |_, window, cx| {
                     take_click(cx);
                     menu(window.mouse_position(), window, cx);
                 })
+            };
+            // It makes room as the ring on the other side comes in.
+            div()
+                .flex_shrink_0()
+                .when(slot > 0., |place| {
+                    place
+                        .w(px(40. * (1. - slot)))
+                        .overflow_hidden()
+                        .layer_opacity(1. - slot)
+                })
+                .child(button)
         });
+        let picked = transition(
+            (self.id.clone(), "picked"),
+            f32::from(selected),
+            tween(150, smoothstep),
+            window,
+            cx,
+        );
         let ring = div()
             .flex()
             .items_center()
@@ -380,11 +436,20 @@ impl RenderOnce for MediaRow {
             .flex_shrink_0()
             .rounded_full()
             .border(px(1.5))
-            .border_color(if selected { seed } else { ink.opacity(0.6) })
-            .when(selected, |d| {
-                d.bg(seed).child(icon(Icon::Check, 14., rgb(0x000000)))
+            .border_color(lerp(ink.opacity(0.6), seed, picked))
+            .when(picked > 0., |d| {
+                d.bg(seed.opacity(picked)).child(icon(
+                    Icon::Check,
+                    14. * (0.6 + 0.4 * picked),
+                    Hsla::from(rgb(0x000000)).opacity(picked),
+                ))
             });
         let layer = interaction.layer(super::state_shape(0.), ink, window, cx);
+        let tint = if theme.force_dark_text {
+            white()
+        } else {
+            c.primary
+        };
         let face = div()
             .relative()
             .w_full()
@@ -393,7 +458,7 @@ impl RenderOnce for MediaRow {
             .px(px(15.))
             .py(px(if self.kind == RowKind::Song { 6. } else { 10. }))
             .when(rtl, |d| d.flex_row_reverse())
-            .when(selected, |d| d.bg(seed.opacity(0.18)))
+            .when(picked > 0., |d| d.bg(seed.opacity(0.18 * picked)))
             .child(div().w(px(8.)).flex_shrink_0())
             .children((slot > 0.).then(|| {
                 div()
@@ -412,12 +477,31 @@ impl RenderOnce for MediaRow {
                     .min_w_0()
                     .when(rtl, |d| d.pr(px(12.)).pl(px(10.)))
                     .when(!rtl, |d| d.pl(px(12.)).pr(px(10.)))
-                    .child(div().flex().when(rtl, |d| d.justify_end()).child(marquee(
-                        self.title,
-                        "title",
-                        Role::TitleSmall,
-                        ink,
-                    )))
+                    .child(
+                        div()
+                            .flex()
+                            .min_w_0()
+                            .items_center()
+                            .when(rtl, |d| d.flex_row_reverse())
+                            .when_some(self.sounding.clone(), |d, sounding| {
+                                let id = (self.id.clone(), "sounding");
+                                let mark = div()
+                                    .w(px(SoundBars::WIDTH))
+                                    .h(px(SoundBars::HEIGHT))
+                                    .child(SoundBars::new(id, sounding, tint));
+                                d.child(
+                                    super::pad_inline(div(), 0., 6., rtl)
+                                        .flex_shrink_0()
+                                        .child(mark),
+                                )
+                            })
+                            .child(div().min_w_0().child(marquee(
+                                self.title,
+                                "title",
+                                Role::TitleSmall,
+                                if self.sounding.is_some() { tint } else { ink },
+                            ))),
+                    )
                     .child(
                         div()
                             .flex()
@@ -468,6 +552,13 @@ impl RenderOnce for MediaRow {
                                         ),
                                 )
                             })
+                            .when(self.queued, |d| {
+                                d.child(
+                                    super::pad_inline(div(), 0., 5., rtl)
+                                        .flex_shrink_0()
+                                        .child(icon(Icon::QueueMusic, 14., tint)),
+                                )
+                            })
                             .child(div().min_w_0().child(marquee(
                                 self.subtitle,
                                 "subtitle",
@@ -489,6 +580,15 @@ impl RenderOnce for MediaRow {
                     .overflow_hidden()
                     .layer_opacity(drag)
                     .child(icon(Icon::DragHandle, 24., ink))
+                    .when_some(self.handle, |d, lift| {
+                        d.cursor(CursorStyle::OpenHand).on_mouse_down(
+                            MouseButton::Left,
+                            move |_, window, cx| {
+                                cx.stop_propagation();
+                                lift(window, cx);
+                            },
+                        )
+                    })
             }))
             .child(layer);
         let open = if selecting { self.toggle } else { self.open };
@@ -506,7 +606,7 @@ impl RenderOnce for MediaRow {
         .w_full()
         .relative()
         .left(px(offset * way));
-        let queued = self.add.as_ref().map(|(action, _)| action.clone());
+        let (add, remove) = (self.add, self.remove);
         if swipes {
             let down = swipe.clone();
             control = control.on_mouse_down(MouseButton::Left, move |e, w, cx| {
@@ -524,7 +624,7 @@ impl RenderOnce for MediaRow {
                     moving.update(cx, |state, cx| {
                         let before = state.amount;
                         match at {
-                            Some(at) => state.move_to(at, way),
+                            Some(at) => state.move_to(at, way, adds, removes),
                             None => state.cancel(),
                         }
                         if state.amount != before {
@@ -536,11 +636,36 @@ impl RenderOnce for MediaRow {
                     if std::mem::take(&mut swipe.as_mut(cx).dragged) {
                         take_click(cx);
                     }
-                    if swipe.update(cx, |state, cx| {
+                    let direction = swipe.update(cx, |state, cx| {
                         cx.notify();
                         state.release()
-                    }) && let Some(action) = &queued
-                    {
+                    });
+                    if direction == Some(false) {
+                        let away = f32::from(window.viewport_size().width);
+                        let row = swipe.downgrade();
+                        swipe.update(cx, |state, _| {
+                            state.leaves = true;
+                            state.amount = -away;
+                        });
+                        // Where the list keeps it after all, it comes back.
+                        let timer = cx.background_executor().timer(Duration::from_secs(2));
+                        cx.spawn(async move |cx| {
+                            timer.await;
+                            let _ = row.update(cx, |state, cx| {
+                                state.leaves = false;
+                                state.amount = 0.;
+                                cx.notify();
+                            });
+                        })
+                        .detach();
+                    }
+                    if let Some(action) = direction.and_then(|additive| {
+                        if additive {
+                            add.as_ref()
+                        } else {
+                            remove.as_ref()
+                        }
+                    }) {
                         action(window, cx);
                     }
                 },
@@ -550,29 +675,37 @@ impl RenderOnce for MediaRow {
             .w_full()
             .relative()
             .overflow_hidden()
-            .children((queue > 0.).then(|| {
-                let next = self.add.as_ref().is_some_and(|(_, next)| *next);
-                let symbol = if next {
-                    Icon::SkipNext
+            .children((offset != 0. && (queue > 0. || offset < 0.)).then(|| {
+                let remove = offset < 0.;
+                let symbol = if remove {
+                    Icon::Delete
                 } else {
                     Icon::QueueMusic
                 };
                 div()
                     .absolute()
-                    .inset_0()
+                    .top_0()
+                    .bottom_0()
                     .flex()
-                    .when(rtl, |d| d.justify_end())
+                    .when(!remove, |d| d.left_0().right_0())
+                    .when(remove, |d| {
+                        d.bg(c.error)
+                            .w(px(offset.abs()))
+                            .when(rtl, |d| d.left_0())
+                            .when(!rtl, |d| d.right_0())
+                    })
+                    .when(rtl != remove, |d| d.justify_end())
                     .child(
                         div()
                             .h_full()
                             .aspect_ratio(1.)
-                            .when(rtl, |d| d.pr(px(15.)))
-                            .when(!rtl, |d| d.pl(px(15.)))
+                            .when(rtl != remove, |d| d.pr(px(15.)))
+                            .when(rtl == remove, |d| d.pl(px(15.)))
                             .flex()
                             .items_center()
                             .justify_center()
                             .opacity(queue)
-                            .child(icon(symbol, 24., ink)),
+                            .child(icon(symbol, 24., if remove { c.on_error } else { ink })),
                     )
             }))
             .child(control)
@@ -586,12 +719,22 @@ mod tests {
     #[::core::prelude::v1::test]
     fn queue_swipe_requires_the_full_drag_and_resets() {
         let mut swipe = Swipe::default();
-        for (length, added) in [(359., false), (360., true), (720., true), (-360., false)] {
+        for (length, direction) in [
+            (359., None),
+            (360., Some(true)),
+            (720., Some(true)),
+            (-360., None),
+        ] {
             swipe.begin(point(px(20.), px(10.)), 360.);
-            swipe.move_to(point(px(20. + length), px(11.)), 1.);
-            assert_eq!(swipe.release(), added);
+            swipe.move_to(point(px(20. + length), px(11.)), 1., true, false);
+            assert_eq!(swipe.release(), direction);
             assert_eq!(swipe.amount, 0.);
-            assert!(!swipe.release());
+            assert_eq!(swipe.release(), None);
+        }
+        for (length, direction) in [(-109., None), (-110., Some(false)), (360., None)] {
+            swipe.begin(point(px(20.), px(10.)), 360.);
+            swipe.move_to(point(px(20. + length), px(11.)), 1., false, true);
+            assert_eq!(swipe.release(), direction);
         }
     }
 }

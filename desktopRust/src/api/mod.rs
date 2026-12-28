@@ -412,6 +412,11 @@ impl Client {
         in_thread(move || http.post(&path, Some(&body?)))
     }
 
+    fn post_empty(&self, path: &'static str) -> Request<()> {
+        let http = self.http.clone();
+        in_thread(move || http.post(path, None))
+    }
+
     /// Waits for the answer in this very thread, for a process about to end.
     fn post_now<B: Serialize + ?Sized>(
         &self,

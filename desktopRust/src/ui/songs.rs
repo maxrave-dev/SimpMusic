@@ -22,10 +22,7 @@
 
 use super::session;
 use crate::{
-    api::{
-        self,
-        songs::{Added, Row},
-    },
+    api::{self, songs::Row},
     models::{collection::DOWNLOADED, library::Downloading, track::Track},
     t,
 };
@@ -56,7 +53,6 @@ pub struct Songs {
     scheduled: Cell<bool>,
     /// The request on its way: the revision it reads at least, and for which songs.
     asking: Option<(u64, BTreeSet<String>)>,
-    plays_next: bool,
     downloads: Downloading,
 }
 
@@ -67,6 +63,10 @@ impl EventEmitter<RowsChanged> for Songs {}
 /// Some local playlist's row changed: an open one looks at its own.
 pub struct LocalChanged;
 impl EventEmitter<LocalChanged> for Songs {}
+
+/// The songs of this local playlist are others now, or in another order: an open one reads them anew.
+pub struct OrderChanged(pub i64);
+impl EventEmitter<OrderChanged> for Songs {}
 
 /// A long track was left somewhere else than before.
 pub struct PositionsChanged;
@@ -109,11 +109,6 @@ pub fn is_downloaded(id: &str, cx: &App) -> bool {
     last.is_some_and(downloaded) || stored(id, cx).is_some_and(downloaded)
 }
 
-/// Whether a song swiped to the queue plays next, for want of an end to append to.
-pub fn plays_next(cx: &App) -> bool {
-    cx.global::<Store>().0.read(cx).plays_next
-}
-
 pub fn downloads(cx: &App) -> Downloading {
     cx.global::<Store>().0.read(cx).downloads
 }
@@ -130,8 +125,7 @@ pub fn add_to_queue(tracks: Vec<Track>, cx: &mut App) {
     cx.spawn(async move |cx| {
         let answer = request.await;
         cx.update(|cx| match answer {
-            Ok(Added { plays_next: true }) => session::toast(t!(play_next), cx),
-            Ok(_) => session::toast(t!(added_to_queue), cx),
+            Ok(()) => session::toast(t!(added_to_queue), cx),
             Err(error) => session::fail(error, cx),
         });
     })
@@ -150,6 +144,10 @@ pub(crate) fn local_changed(cx: &mut App) {
     store(cx).update(cx, |_, cx| cx.emit(LocalChanged));
 }
 
+pub(crate) fn order_changed(playlist: i64, cx: &mut App) {
+    store(cx).update(cx, |_, cx| cx.emit(OrderChanged(playlist)));
+}
+
 pub(crate) fn positions_changed(cx: &mut App) {
     store(cx).update(cx, |_, cx| cx.emit(PositionsChanged));
 }
@@ -157,13 +155,6 @@ pub(crate) fn positions_changed(cx: &mut App) {
 pub(crate) fn set_downloads(downloads: Downloading, cx: &mut App) {
     store(cx).update(cx, |songs, cx| {
         songs.downloads = downloads;
-        cx.notify();
-    });
-}
-
-pub(crate) fn set_plays_next(plays_next: bool, cx: &mut App) {
-    store(cx).update(cx, |songs, cx| {
-        songs.plays_next = plays_next;
         cx.notify();
     });
 }

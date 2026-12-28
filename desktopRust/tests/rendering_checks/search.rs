@@ -582,6 +582,8 @@ fn results() -> Result<()> {
         .map(|kind| fixture.count(&format!("/search/{kind}")))
     };
     let before = searches(&fixture);
+    // The kinds have come out from under the bar by then.
+    screen.still("all", WIDE)?;
     let list = |id: &str| Route::Playlist {
         id: id.into(),
         yours: false,

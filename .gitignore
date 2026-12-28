@@ -52,6 +52,7 @@ sentry.properties
 # What desktopRust/build.sh makes, and cargo's own folder
 /desktopRust/dist/
 /desktopRust/target/
+/desktopRust/mcp/target/
 # Conveyor auto-generated config (run `./gradlew :desktopApp:writeConveyorConfig`)
 /desktopApp/generated.conveyor.conf
 # Conveyor output directory

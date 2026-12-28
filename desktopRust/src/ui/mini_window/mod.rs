@@ -44,6 +44,8 @@ const LEAST: (f32, f32) = (200., 56.);
 struct Floating {
     /// Where it stood last.
     bounds: Option<Bounds<Pixels>>,
+    /// The screen that is on: macOS counts from its corner.
+    screen: Option<DisplayId>,
     handle: Option<AnyWindowHandle>,
     opening: bool,
 }
@@ -63,15 +65,31 @@ pub fn toggle(cx: &mut App) {
     }
 }
 
+#[cfg(feature = "hot")]
+pub(crate) fn handle(cx: &App) -> Option<AnyWindowHandle> {
+    cx.try_global::<Floating>()?.handle
+}
+
+/// Where the window before had it.
+#[cfg(feature = "hot")]
+pub(crate) fn open_at(bounds: Bounds<Pixels>, screen: Option<DisplayId>, cx: &mut App) {
+    let floating = cx.default_global::<Floating>();
+    (floating.bounds, floating.screen) = (Some(bounds), screen);
+    open(cx);
+}
+
 pub fn open(cx: &mut App) {
     if is_open(cx) {
         return;
     }
-    cx.default_global::<Floating>().opening = true;
+    let floating = cx.default_global::<Floating>();
+    floating.opening = true;
+    let screen = floating.screen;
     let bounds = place::bounds(cx);
     let opening = gpui_kit::open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
+            display_id: screen,
             kind: WindowKind::Floating,
             titlebar: None,
             // Linux puts a title bar of its own over it otherwise.
@@ -123,7 +141,8 @@ pub fn close(cx: &mut App) {
         // Its own button is pressed while it is being drawn.
         cx.defer(move |cx| {
             let _ = handle.update(cx, |_, window, cx| {
-                place::remember(window.window_bounds(), cx);
+                let screen = window.display(cx).map(|screen| screen.id());
+                place::remember(window.window_bounds(), screen, cx);
                 window.remove_window();
             });
         });
@@ -163,10 +182,11 @@ impl MiniWindow {
                 cx.observe_global::<Theme>(|_, cx| cx.notify()),
                 cx.observe_window_bounds(window, |this: &mut Self, window, cx| {
                     let bounds = window.window_bounds();
+                    let screen = window.display(cx).map(|screen| screen.id());
                     let delay = cx.background_executor().timer(Duration::from_millis(300));
                     this.save_bounds = Some(cx.spawn(async move |weak, cx| {
                         delay.await;
-                        let _ = weak.update(cx, |_, cx| place::remember(bounds, cx));
+                        let _ = weak.update(cx, |_, cx| place::remember(bounds, screen, cx));
                     }));
                 }),
             ],

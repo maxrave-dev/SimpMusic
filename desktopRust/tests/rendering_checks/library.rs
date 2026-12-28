@@ -108,6 +108,7 @@ fn at(screen: &mut Screen, route: &Route) -> Result<bool> {
 pub fn run() -> Result<()> {
     a_local_playlist()?;
     in_order_by_hand()?;
+    what_an_ai_does()?;
     a_synced_playlist()?;
     without_songs()?;
     the_librarys_lists()?;
@@ -125,7 +126,7 @@ fn a_local_playlist() -> Result<()> {
     })?;
     ensure!(
         fixture.count("/local/rows") == 1,
-        "it read further than it shows"
+        "its songs were read more than once"
     );
     ensure!(
         screen.bounds("page-suggest")?.is_none(),
@@ -140,7 +141,7 @@ fn a_local_playlist() -> Result<()> {
             && sent["type"] == "LOCAL_PLAYLIST"
             && sent["playlistId"] == "LOCAL_PLAYLIST_ID4"
             && sent["name"] == "Playlist \"Road trip\""
-            && sent["tracks"].as_array().unwrap().len() == 100,
+            && sent["tracks"].as_array().unwrap().len() == 180,
         "{sent}"
     );
     screen.click("page-shuffle")?;
@@ -207,13 +208,8 @@ fn a_local_playlist() -> Result<()> {
         Ok(s.bounds("search-bar")?.is_none())
     })?;
 
-    // Reading on as the end comes near, and the bar once the header has gone.
-    screen.wait("the second page of songs", |s| {
-        if fixture.count("/local/rows") < 2 {
-            scroll(s, -40.)?;
-        }
-        Ok(fixture.count("/local/rows") >= 2)
-    })?;
+    // The bar once the header has gone.
+    scroll(&mut screen, -40.)?;
     settle(&mut screen)?;
     screen.shown("page-bar")?;
     screen.capture("local-bar", SIZE)?;
@@ -227,6 +223,98 @@ fn a_local_playlist() -> Result<()> {
     screen.wait("a playlist that is gone leaves", |s| {
         Ok(fixture.count("/local") >= 2 && !at(s, &route)?)
     })
+}
+
+fn told(event: Value) -> Event {
+    serde_json::from_value(event).unwrap()
+}
+
+/// It shows a page, and changes the playlist that is open there.
+fn what_an_ai_does() -> Result<()> {
+    let (mut screen, fixture, _, _) = serving(SIZE)?;
+    let shows =
+        |kind: &str, id: Option<&str>| told(json!({"type": "ai_view", "kind": kind, "id": id}));
+    screen.event(shows("lyrics", None));
+    screen.shown("fullscreen-lyrics-page")?;
+    screen.event(shows("my_playlist", Some(&PLAIN.to_string())));
+    screen.shown("song-video-3-3")?;
+    settle(&mut screen)?;
+    ensure!(
+        screen.bounds("fullscreen-lyrics-page")?.is_none(),
+        "the lyrics stand over the page"
+    );
+    ensure!(at(&mut screen, &Route::LocalPlaylist(PLAIN))?);
+
+    // The page there already is not opened over itself, and one that is not there leads nowhere.
+    screen.event(shows("my_playlist", Some(&PLAIN.to_string())));
+    screen.event(shows("analytics", None));
+    screen.event(shows("a page to come", None));
+    settle(&mut screen)?;
+    ensure!(at(&mut screen, &Route::LocalPlaylist(PLAIN))?);
+    ensure!(
+        fixture.count("/local/rows") == 1,
+        "it was opened or read again"
+    );
+
+    // Its songs are read anew where the list stands, and only when they are this playlist's.
+    scroll(&mut screen, -20.)?;
+    settle(&mut screen)?;
+    let place = |s: &mut Screen| -> Result<_> {
+        let rows = (0..100).map(|at| format!("song-video-{at}-{at}"));
+        for row in rows {
+            if let Some(bounds) = s.bounds(row.clone())? {
+                return Ok((row, bounds));
+            }
+        }
+        anyhow::bail!("no song is shown")
+    };
+    let before = place(&mut screen)?;
+    screen.event(told(json!({"type": "local_order", "id": PLAIN + 1})));
+    settle(&mut screen)?;
+    ensure!(fixture.count("/local/rows") == 1, "another one's changed");
+    screen.event(told(json!({"type": "local_order", "id": PLAIN})));
+    screen.wait("its songs once more", |_| {
+        Ok(fixture.count("/local/rows") == 2)
+    })?;
+    settle(&mut screen)?;
+    let after = place(&mut screen)?;
+    ensure!(before == after, "{before:?} became {after:?}");
+
+    // Many changes at once are read as one more time than the one under way, and what is searched for is found anew.
+    scroll(&mut screen, 9000.)?;
+    settle(&mut screen)?;
+    screen.click("page-search-open")?;
+    screen.shown("search-bar")?;
+    settle(&mut screen)?;
+    screen.click("page-search")?;
+    screen.update(|w, cx| w.input("snowchild", cx))?;
+    screen.shown("found-1004")?;
+    settle(&mut screen)?;
+    let searches = fixture.count("/local/search");
+    for _ in 0..5 {
+        screen.event(told(json!({"type": "local_order", "id": PLAIN})));
+    }
+    settle(&mut screen)?;
+    ensure!(
+        fixture.count("/local/rows") == 4,
+        "read {} times",
+        fixture.count("/local/rows")
+    );
+    ensure!(
+        fixture.count("/local/search") == searches + 2,
+        "the search was repeated {} times",
+        fixture.count("/local/search") - searches
+    );
+    screen.click("search-close")?;
+
+    // A tab is the tab's own page, not one more over it.
+    screen.event(shows("search", None));
+    screen.wait("Search", |s| at(s, &Route::Search))?;
+    screen.event(shows("home", None));
+    screen.wait("Home", |s| at(s, &Route::Home))?;
+    screen.event(shows("queue", None));
+    settle(&mut screen)?;
+    screen.capture("ai-shows-the-queue", SIZE)
 }
 
 /// Moves the pointer over the list with a button held, and draws in between.

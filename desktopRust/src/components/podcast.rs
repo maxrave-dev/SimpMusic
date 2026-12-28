@@ -17,13 +17,11 @@
  * hosting service or app store.
  */
 
-//! A podcast's page: its header and one of its episodes (PodcastsScreen.kt).
+//! One episode of a podcast's page (PodcastsScreen.kt).
 
 use super::{
     Click,
-    button::Clickable,
     collection::white,
-    heart::HeartCheckBox,
     icon_button::IconButton,
     media_card::{MenuAction, item_button},
     pad_inline,
@@ -33,19 +31,13 @@ use super::{
 };
 use crate::{
     artwork::Picture,
-    effects::{self, ControlInteraction},
+    effects::ControlInteraction,
     icons::Icon,
     t,
     theme::{Theme, typography::Role},
 };
-use gpui_kit::{
-    base::{LayoutDirection, TestSupportExt as _},
-    prelude::*,
-    *,
-};
+use gpui_kit::{base::LayoutDirection, prelude::*, *};
 use std::{rc::Rc, time::Duration};
-
-type Action = Box<dyn Fn(&mut Window, &mut App)>;
 
 /// The name a podcast's queue goes by.
 pub fn queue_name(title: &str) -> String {
@@ -62,161 +54,6 @@ pub fn listening_time(seconds: i64) -> String {
         t!(listening_time_minutes, minutes)
     } else {
         t!(listening_time_seconds, seconds)
-    }
-}
-
-#[derive(IntoElement)]
-pub struct PodcastHeader {
-    pub title: SharedString,
-    pub author: SharedString,
-    pub author_picture: Picture,
-    pub picture: Picture,
-    /// The cover is 250 high and as wide as the picture then is.
-    pub aspect: f32,
-    pub accent: Hsla,
-    pub favorite: bool,
-    pub back: Action,
-    pub open_author: Action,
-    pub play: Action,
-    pub like: Action,
-    pub shuffle: Action,
-    pub share: Action,
-}
-impl RenderOnce for PodcastHeader {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let rtl = LayoutDirection::global(cx).is_rtl();
-        let black: Hsla = rgb(0x000000).into();
-        let primary = Theme::current(cx).scheme.primary;
-        let click = |action: Action| -> Click { Box::new(move |_, window, cx| action(window, cx)) };
-        let button = |id: &'static str, symbol, label: &'static str, action: Action| {
-            IconButton::new(id, symbol, label)
-                .size(36.)
-                .dense()
-                .fill()
-                .color(white())
-                .on_click(move |_, window, cx| action(window, cx))
-        };
-        let author = Clickable {
-            id: "podcast-author".into(),
-            label: self.author.clone(),
-            face: div()
-                .relative()
-                .py(px(1.))
-                .child(Text::new(self.author).role(Role::LabelSmall).color(white())),
-            ink: primary,
-            radius: 12.,
-            dense: true,
-            disabled: false,
-            glass: false,
-            checked: None,
-            click: Some(click(self.open_author)),
-        }
-        .render(window, cx);
-        let like = self.like;
-        let backdrop = effects::clip_corners(
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .right_0()
-                .h(px(260.))
-                .overflow_hidden()
-                .child(div().absolute().inset_0().child(effects::angled_tint(
-                    self.accent,
-                    black,
-                    25.,
-                )))
-                .child(
-                    div()
-                        .absolute()
-                        .bottom_0()
-                        .left_0()
-                        .right_0()
-                        .h(px(180.))
-                        .child(effects::scrim(black.opacity(0.), black)),
-                ),
-            8.,
-        );
-        let back = self.back;
-        div()
-            .id("podcast-header")
-            .test_support()
-            .relative()
-            .w_full()
-            .child(backdrop)
-            .child(
-                div()
-                    .p(px(16.))
-                    .flex()
-                    .when(rtl, |d| d.flex_row_reverse())
-                    .child(
-                        IconButton::new("back", Icon::ArrowBackIosNew, "Back")
-                            .color(white())
-                            .on_click(move |_, window, cx| back(window, cx)),
-                    ),
-            )
-            .child(
-                div().w_full().flex().justify_center().child(
-                    div()
-                        .h(px(250.))
-                        .w(px(250. * self.aspect))
-                        .max_w_full()
-                        .child(self.picture.paint("collection-cover", 4.).row(false)),
-                ),
-            )
-            .child(
-                div()
-                    .px(px(32.))
-                    .pt(px(25.))
-                    .child(
-                        Text::new(self.title)
-                            .role(Role::TitleLarge)
-                            .color(white())
-                            .clipped(2),
-                    )
-                    .child(
-                        div()
-                            .mt(px(8.))
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .when(rtl, |d| d.flex_row_reverse())
-                            .child(
-                                div()
-                                    .size(px(25.))
-                                    .flex_shrink_0()
-                                    .child(self.author_picture.paint("author", 12.5).row(false)),
-                            )
-                            .child(author),
-                    )
-                    .child(
-                        div()
-                            .my(px(8.))
-                            .child(Text::new(t!(podcasts)).role(Role::BodyMedium)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .when(rtl, |d| d.flex_row_reverse())
-                            .child(button("page-play", Icon::PlayCircle, "Play", self.play))
-                            .child(
-                                HeartCheckBox::new("page-like", self.favorite)
-                                    .size(32.)
-                                    .tint(white())
-                                    .on_click(move |_, window, cx| like(window, cx)),
-                            )
-                            .child(div().flex_1())
-                            .child(button(
-                                "page-shuffle",
-                                Icon::Shuffle,
-                                t!(shuffle),
-                                self.shuffle,
-                            ))
-                            .child(div().w(px(5.)))
-                            .child(button("page-share", Icon::Share, t!(share), self.share)),
-                    ),
-            )
     }
 }
 

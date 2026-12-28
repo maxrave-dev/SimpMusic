@@ -43,14 +43,8 @@ struct Tracks {
     tracks: Vec<Track>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Added {
-    pub plays_next: bool,
-}
-
-pub fn add_to_queue(client: &Client, tracks: Vec<Track>) -> Request<Added> {
-    client.post_for("/songs/queue", &Tracks { tracks })
+pub fn add_to_queue(client: &Client, tracks: Vec<Track>) -> Request<()> {
+    client.post("/songs/queue", &Tracks { tracks })
 }
 
 /// Where long tracks were left.

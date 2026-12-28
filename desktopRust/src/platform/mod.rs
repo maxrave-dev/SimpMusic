@@ -50,6 +50,8 @@ use tray::{Choice, Contents, Tray};
 pub use instance::{Start, claim, directory, link};
 #[cfg(target_os = "macos")]
 pub(crate) use native::{SystemLine, voice_over, window_of};
+#[cfg(all(any(target_os = "linux", target_os = "macos"), feature = "hot"))]
+pub(crate) use native::{is_minimized, stand_by};
 #[cfg(all(target_os = "linux", feature = "hot"))]
 pub(crate) use native::{set_opacity, window_of};
 
@@ -197,13 +199,31 @@ pub fn close(window: &mut Window, cx: &mut App) {
         window.minimize_window();
     }
     cx.global_mut::<Desktop>().shown = !hidden;
+    #[cfg(feature = "hot")]
+    crate::hot::follow(cx);
     refresh(cx);
+}
+
+/// Shows a window beside the app's own along with it, or not at all, where the system leaves that to the app.
+#[cfg(all(target_os = "linux", feature = "hot"))]
+pub(crate) fn show_beside(window: &Window, cx: &App) {
+    if is_shown(cx) {
+        native::show(window, cx);
+    } else {
+        native::hide(window, cx);
+    }
 }
 
 /// Whether the window is where the user left it, not closed.
 pub fn is_shown(cx: &App) -> bool {
     cx.try_global::<Desktop>()
         .is_some_and(|desktop| desktop.shown)
+}
+
+/// Whether any window of the app can be seen, as far as the system tells.
+pub(crate) fn is_on_screen(cx: &App) -> bool {
+    cx.try_global::<Desktop>()
+        .is_none_or(|desktop| desktop.on_screen)
 }
 
 /// Needs the system's event loop, so nothing drawn off-screen calls it.
@@ -287,6 +307,8 @@ pub fn restore(cx: &mut App) {
             native::show(window, cx);
             window.activate_window();
         });
+        #[cfg(feature = "hot")]
+        crate::hot::follow(cx);
     });
     refresh(cx);
 }
@@ -325,7 +347,13 @@ pub fn quit(cx: &mut App) {
 /// The only other window the app opens.
 fn mini_player(cx: &App) -> Option<AnyWindowHandle> {
     let main = cx.try_global::<Desktop>()?.window;
-    cx.windows().into_iter().find(|window| *window != main)
+    cx.windows().into_iter().find(|window| {
+        #[cfg(feature = "hot")]
+        if crate::hot::has(window, cx) {
+            return false;
+        }
+        *window != main
+    })
 }
 
 /// Looks at the windows and at what plays again, once whoever changed them is done.

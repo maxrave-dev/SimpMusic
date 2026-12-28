@@ -19,9 +19,9 @@
 
 package com.maxrave.simpmusic.server.route.page
 
-import com.maxrave.domain.data.entities.EpisodeEntity
+import com.maxrave.data.library.toEpisodeEntity
+import com.maxrave.data.library.toPodcastsEntity
 import com.maxrave.domain.data.entities.PodcastWithEpisodes
-import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.podcast.PodcastBrowse
 import com.maxrave.domain.data.model.searchResult.songs.Artist
@@ -66,12 +66,12 @@ internal fun Route.podcastRoutes(scope: CoroutineScope, podcasts: PodcastReposit
         val page =
             if (found is Resource.Success && data != null) {
                 if (stored == null) {
-                    podcasts.insertPodcast(data.toEntity(id)).firstOrNull()
+                    podcasts.insertPodcast(data.toPodcastsEntity(id)).firstOrNull()
                 } else {
                     podcasts.updatePodcastInLibraryNow(id).firstOrNull()
                 }
                 scope.inBackground("Storing a podcast's episodes") {
-                    podcasts.insertEpisodes(data.listEpisode.map { it.toEntity(id) }).firstOrNull()
+                    podcasts.insertEpisodes(data.listEpisode.map { it.toEpisodeEntity(id) }).firstOrNull()
                 }
                 data.toPage(stored?.isFavorite == true)
             } else {
@@ -118,28 +118,3 @@ private fun PodcastWithEpisodes.toPage() =
                 )
             },
     ).toPage(podcast.isFavorite)
-
-private fun PodcastBrowse.toEntity(id: String) =
-    PodcastsEntity(
-        podcastId = id,
-        title = title,
-        authorId = author.id.orEmpty(),
-        authorName = author.name,
-        authorThumbnail = authorThumbnail,
-        description = description,
-        thumbnail = thumbnail.lastOrNull()?.url,
-        listEpisodes = listEpisode.map { it.videoId },
-    )
-
-private fun PodcastBrowse.EpisodeItem.toEntity(podcastId: String) =
-    EpisodeEntity(
-        videoId = videoId,
-        podcastId = podcastId,
-        title = title,
-        authorName = author.name,
-        authorId = author.id.orEmpty(),
-        description = description,
-        createdDay = createdDay,
-        durationString = durationString,
-        thumbnail = thumbnail.lastOrNull()?.url,
-    )

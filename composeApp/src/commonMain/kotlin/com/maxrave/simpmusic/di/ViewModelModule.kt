@@ -138,6 +138,7 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
             )
         }
         viewModel {
@@ -287,7 +288,7 @@ val viewModelModule =
             MediaQualityViewModel(get())
         }
         viewModel {
-            AndroidAutoViewModel(get(), get(), get(), get(), getOrNull())
+            AndroidAutoViewModel(get(), get(), get(), get())
         }
         viewModel {
             ListenTogetherViewModel(

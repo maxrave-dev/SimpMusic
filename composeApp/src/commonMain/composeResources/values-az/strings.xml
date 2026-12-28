@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Bu fəaliyyət oynadıcı keşkəsin siləcək. Davam edilsin?</string>
     <string name="quality_video">Video Keyfiyyəti</string>
     <string name="add_to_queue">Növbəyə əlavə et</string>
-    <string name="add_to_queue_disabled_radio">Növbəyə əlavə et (radio və ya miks oynayarkən deaktivdir)</string>
-    <string name="add_to_queue_disabled_endless">Növbəyə əlavə et (sonsuz növbə aktiv olduqda deaktivdir)</string>
     <string name="download_disabled_live">Yüklə (canlı yayımlar üçün deaktivdir)</string>
     <string name="added_to_queue">Növbəyə əlavə edildi</string>
     <string name="new_release">Yeni buraxılış</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Lirika LRCLIB tərəfindən təmin edilib</string>
     <string name="sync_first">Əvvəlcə bu pleylisti YouTube Music ilə sinxronlaşdır</string>
     <string name="endless_queue">Sonsuz növbə</string>
-    <string name="continue_playing">Oynatmağa davam et</string>
     <string name="continue_playing_endless_subtitle">Növbə bitəndə oxşar mahnıları avtomatik əlavə edir</string>
     <string name="do_not_show_again">Təkrar göstərmə</string>
     <string name="auto_check_for_update">Yeniləmə üçün avtomatik yoxla</string>

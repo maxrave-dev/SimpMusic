@@ -217,21 +217,17 @@ fn song(stage: &mut Stage) -> Result<()> {
         "the radio started was {radio}"
     );
 
-    // A queue without an end has nowhere to add to.
+    // Radio and Endless queue still let a listener add a song to play after the current one.
     for (key, value, label) in [
+        ("endlessQueue", json!(true), "Add to queue"),
         (
-            "endlessQueue",
-            json!(true),
-            "[Add to queue (disabled when endless queue is enabled)]",
+            "queue",
+            json!({ "size": 8, "current": 2, "neverEnds": true, "album": false }),
+            "Add to queue",
         ),
         (
             "queue",
-            json!({ "size": 8, "current": 2, "id": "RDAMVMx", "album": false }),
-            "[Add to queue (disabled while a radio or mix is playing)]",
-        ),
-        (
-            "queue",
-            json!({ "size": 0, "current": -1, "id": null, "album": false }),
+            json!({ "size": 0, "current": -1, "neverEnds": false, "album": false }),
             "Create a new queue and add to play",
         ),
     ] {
@@ -239,6 +235,7 @@ fn song(stage: &mut Stage) -> Result<()> {
         stage.song(&song, SongMenu::default())?;
         let rows = stage.rows()?;
         ensure!(rows[4] == label, "{} instead of {label}", rows[4]);
+        ensure!(stage.found("menu-add-to-queue")?.disabled() != Some(true));
         stage.escape("menu-share")?;
     }
     stage.server.lock().unwrap().state = state();
@@ -295,16 +292,29 @@ fn other_songs(stage: &mut Stage) -> Result<()> {
         removed.get()
     );
 
-    // Where a row stands in the queue decides where it can go. The third one is playing.
+    // Where an upcoming row stands in the queue decides where it can go. The third one is playing.
     let song = normal(stage.port);
-    for (at, moves) in [
-        (0, "Move down | Move to play next"),
-        (2, "Move up | Move down"),
-        (3, "Move up | Move down"),
-        (7, "Move up | Move to play next"),
+    let now = stage.with(|_, cx| simpmusic_desktop::ui::player::state(cx))?;
+    stage.with(|_, cx| {
+        now.update(cx, |now, cx| {
+            now.tracks = (1..=8)
+                .map(|row_id| Track {
+                    row_id,
+                    ..song.clone()
+                })
+                .collect();
+            now.queue.index = 2;
+            now.queue.playing_row_id = Some(3);
+            cx.notify();
+        })
+    })?;
+    for (id, moves) in [
+        (4, "Move down | Move to play next"),
+        (5, "Move up | Move down | Move to play next"),
+        (8, "Move up | Move to play next"),
     ] {
         let menu = SongMenu {
-            queue_position: Some(at),
+            queue_row: Some((id, now.downgrade())),
             ..SongMenu::default()
         };
         stage.song(&song, menu)?;
@@ -313,13 +323,10 @@ fn other_songs(stage: &mut Stage) -> Result<()> {
             "{moves} | Delete from queue | Like | Download | Add to a playlist | Artists | After Hours | \
              Start radio | Block song or artist | Share | Share as image"
         ))?;
-        if at == 7 {
+        if id == 8 {
             stage.picture("song-in-queue")?;
             stage.press("menu-move-next")?;
-            stage.sent(
-                "/menu/queue/row",
-                json!({ "index": 7, "videoId": "normal", "action": "next" }),
-            )?;
+            stage.sent("/queue/up", json!({ "rowIds": [8] }))?;
             stage.gone("menu-share")?;
         } else {
             stage.escape("menu-share")?;
@@ -411,7 +418,7 @@ fn now_playing(stage: &mut Stage) -> Result<()> {
 
     // Crossfade has the pitch filter to itself, and a radio has no end to stop at.
     stage.server.lock().unwrap().state["crossfade"] = json!(true);
-    stage.server.lock().unwrap().state["queue"]["id"] = json!("RDAMVMx");
+    stage.server.lock().unwrap().state["queue"]["neverEnds"] = json!(true);
     stage.song(&song, menu)?;
     let speed = "[Playback speed & pitch (disabled when crossfade is enabled)]";
     ensure!(
@@ -523,7 +530,7 @@ fn creating(stage: &mut Stage) -> Result<()> {
     let made = Rc::new(Cell::new(0));
     let created = made.clone();
     stage.with(|w, cx| {
-        menus::create_playlist(Some(Rc::new(move |id, _, _| created.set(id))), w, cx)
+        menus::create_playlist("", Some(Rc::new(move |id, _, _| created.set(id))), w, cx)
     })?;
     stage.settled("playlist-name")?;
     stage.press("playlist-name")?;
@@ -774,7 +781,6 @@ fn looks(stage: &mut Stage) -> Result<()> {
     let song = normal(stage.port);
     let playing = || SongMenu {
         now_playing: true,
-        queue_position: Some(5),
         ..SongMenu::default()
     };
     for (mode, language, glass, name) in [

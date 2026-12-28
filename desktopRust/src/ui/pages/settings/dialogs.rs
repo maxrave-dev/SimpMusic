@@ -20,6 +20,7 @@
 //! The dialogs with more in them than a field or a list: the custom colour, the equalizer's own presets, the AI model,
 //! Secure DNS, what the reverb's numbers mean, and how an import is getting on.
 
+mod ai_apps;
 mod dns;
 mod models;
 
@@ -54,6 +55,7 @@ pub enum Panel {
     DeletePreset(String),
     Models(Models),
     Dns(Dns),
+    AiApps(ai_apps::ClientApp),
     Sheet(Sheet),
 }
 
@@ -214,6 +216,7 @@ pub fn show(
         }
         Panel::Models(models) => models.dialog(page, open, weak),
         Panel::Dns(dns) => dns.dialog(page, open, weak),
+        Panel::AiApps(app) => app.dialog(page, open, weak, window),
     }
 }
 

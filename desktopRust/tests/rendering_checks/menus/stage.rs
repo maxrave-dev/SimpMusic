@@ -126,6 +126,7 @@ impl Server {
                     let state = |blocked| json!({ "blocked": blocked, "thumbnail": null });
                     json!({ "song": false, "artists": (0..artists).map(|i| state(i == 1)).collect::<Vec<_>>() })
                 }
+                "/queue/up" => return Some(("204 No Content", Value::Null)),
                 _ if route.starts_with("/menu/") => json!(null),
                 _ => return None,
             },
@@ -135,7 +136,7 @@ impl Server {
 
 pub fn state() -> Value {
     json!({ "endlessQueue": false, "crossfade": false, "speed": 1.0, "pitch": 0, "inRoom": false,
-        "queue": { "size": 8, "current": 2, "id": "PLmix1", "album": false } })
+        "queue": { "size": 8, "current": 2, "neverEnds": false, "album": false } })
 }
 
 pub fn track(port: u16, id: &str, title: &str, artists: &[(&str, &str)]) -> Track {

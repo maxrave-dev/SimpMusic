@@ -96,11 +96,12 @@ fn screen_of(bounds: Bounds<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
     })
 }
 
-pub(super) fn remember(bounds: WindowBounds, cx: &mut App) {
+pub(super) fn remember(bounds: WindowBounds, screen: Option<DisplayId>, cx: &mut App) {
     let WindowBounds::Windowed(bounds) = bounds else {
         return;
     };
     let floating = cx.default_global::<Floating>();
+    floating.screen = screen;
     if floating.bounds.replace(bounds) == Some(bounds) {
         return;
     }

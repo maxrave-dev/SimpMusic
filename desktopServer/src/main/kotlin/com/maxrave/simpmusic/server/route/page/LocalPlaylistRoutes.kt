@@ -19,10 +19,10 @@
 
 package com.maxrave.simpmusic.server.route.page
 
-import com.maxrave.data.db.Converters
+import com.maxrave.data.library.LibraryEdits
+import com.maxrave.data.library.PlaylistWords
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
-import com.maxrave.domain.data.entities.PairSongLocalPlaylist
 import com.maxrave.domain.data.entities.PendingDownloadEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
@@ -67,12 +67,11 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-
-private val converters = Converters()
 
 @Serializable
 internal data class LocalPageDto(
@@ -90,9 +89,6 @@ internal data class LocalPageDto(
 /** [row] tells two copies of one song apart. */
 @Serializable
 internal data class LocalRowDto(val row: Int, val track: Track)
-
-@Serializable
-internal data class LocalRowsDto(val rows: List<LocalRowDto>, val next: String?)
 
 @Serializable
 internal data class SuggestedTracksDto(val reload: String, val tracks: List<Track>)
@@ -180,6 +176,7 @@ internal fun Route.localRoutes(
     handler: MediaPlayerHandler,
     dataStore: DataStoreManager,
     later: MutableSharedFlow<ServerEvent>,
+    libraryEdits: LibraryEdits,
 ) {
     // Null: there is no such playlist any more.
     get("/local") {
@@ -188,7 +185,7 @@ internal fun Route.localRoutes(
     }
     get("/local/rows") {
         val query = call.request.queryParameters
-        call.respondJson(local.rows(songs, call.localId(), query["sort"].orEmpty().toFilter(), query["after"]?.toLongOrNull() ?: 0L))
+        call.respondJson(local.rows(songs, call.localId(), query["sort"].orEmpty().toFilter()))
     }
     get("/local/search") {
         val found = local.searchTracks(call.localId(), call.request.queryParameters["query"].orEmpty()).first()
@@ -197,38 +194,29 @@ internal fun Route.localRoutes(
     postCommand("/local/sort") { body -> dataStore.setLocalPlaylistFilter(body.decodeBody<SortDto>().sort) }
     postCommand("/local/move") { body ->
         val move = body.decodeBody<MoveRowDto>()
-        val moved =
-            if (move.synced) {
-                local.moveItemInSyncedPlaylist(move.id, move.from, move.to)
-            } else {
-                local.moveItemInLocalPlaylist(move.id, move.from, move.to)
-            }
-        moved.lastOrNull().requireDone()
+        libraryEdits.move(move.id, move.from, move.to, move.synced).requireDone()
     }
     post("/local/remove") {
         val remove = call.receiveText().decodeBody<RemoveRowDto>()
-        val song = songs.getSongById(remove.videoId).first() ?: throw HttpFailure(HttpStatusCode.NotFound, remove.failed)
-        val said =
-            local
-                .removeTrackFromLocalPlaylist(remove.id, song, remove.row, remove.done, remove.onYouTube, remove.failed)
-                .firstWord(scope, "Removing a playlist's song", later)
+        val words = PlaylistWords(remove.done, remove.onYouTube, remove.failed)
+        val edits = libraryEdits.remove(remove.id, listOf(remove.row to remove.videoId), words)
+            ?: throw HttpFailure(HttpStatusCode.NotFound, remove.failed)
+        val said = edits.map { it.said }.firstWord(scope, "Removing a playlist's song", later)
         call.respondJson(MessageDto(said))
     }
-    // SongSelectionViewModel.removeFromLocalPlaylist: one after another, whatever becomes of each.
     postCommand("/local/remove-rows") { body ->
         val remove = body.decodeBody<RemoveRowsDto>()
-        val stored = songs.getSongsByListVideoId(remove.rows.map { it.videoId }.distinct()).first().associateBy { it.videoId }
-        if (stored.isEmpty()) throw HttpFailure(HttpStatusCode.NotFound, remove.failed)
-        remove.rows.forEach { row ->
-            val song = stored[row.videoId] ?: return@forEach
-            local.removeTrackFromLocalPlaylist(remove.id, song, row.row, remove.done, remove.onYouTube, remove.failed).lastOrNull()
-        }
+        val words = PlaylistWords(remove.done, remove.onYouTube, remove.failed)
+        val edits = libraryEdits.remove(remove.id, remove.rows.map { it.row to it.videoId }, words)
+            ?: throw HttpFailure(HttpStatusCode.NotFound, remove.failed)
+        edits.lastOrNull()
     }
     post("/local/add") {
         val add = call.receiveText().decodeBody<AddTrackDto>()
+        val words = PlaylistWords(add.done, add.onYouTube, add.failed)
         val said =
-            local
-                .addTrackToLocalPlaylist(add.id, add.track.toSongEntity(), add.done, add.onYouTube, add.failed)
+            libraryEdits.add(add.id, listOf(add.track.toSongEntity()), words)
+                .map { it.said }
                 .firstWord(scope, "Adding a song to a playlist", later)
         call.respondJson(AddedRowDto(said, local.getPlaylistPairOfSong(add.id, add.track.videoId).firstOrNull()?.id))
     }
@@ -239,10 +227,8 @@ internal fun Route.localRoutes(
     }
     post("/local/title") {
         val rename = call.receiveText().decodeBody<RenameLocalDto>()
-        val said =
-            local
-                .updateTitleLocalPlaylist(rename.id, rename.title, rename.done, rename.onYouTube, rename.failed)
-                .firstWord(scope, "Renaming a playlist", later)
+        val words = PlaylistWords(rename.done, rename.onYouTube, rename.failed)
+        val said = libraryEdits.rename(rename.id, rename.title, words).firstWord(scope, "Renaming a playlist", later)
         call.respondJson(MessageDto(said))
     }
     postCommand("/local/cover") { body ->
@@ -276,7 +262,7 @@ internal fun Route.localRoutes(
     // LocalPlaylistViewModel.addAllToQueue. False: there is nothing to add.
     post("/local/queue") {
         val tracks = local.getFullPlaylistTracks(call.receiveText().decodeBody<LocalIdDto>().id).toArrayListTrack()
-        if (tracks.isNotEmpty()) withContext(Dispatchers.Main) { handler.loadMoreCatalog(tracks, true) }
+        if (tracks.isNotEmpty()) withContext(Dispatchers.Main) { handler.addToQueue(tracks) }
         call.respondJson(DoneDto(tracks.isNotEmpty()))
     }
     // LocalPlaylistViewModel.downloadFullPlaylist. NOT_DOWNLOADED: there is nothing to download.
@@ -367,30 +353,15 @@ private fun LocalPlaylistEntity.toPage(sort: String) =
         sort = sort,
     )
 
-/**
- * One page of the playlist as LocalPlaylistPagingSource and LocalPlaylistTimeBasedPagingSource cut it: by its number,
- * or by the moment its last song was added. [after] is 0 for the first.
- */
+/** All of them at once: the page plays from the rows it holds, so it has to hold the whole playlist. */
 private suspend fun LocalPlaylistRepository.rows(
     songs: SongRepository,
     id: Long,
     filter: FilterState,
-    after: Long,
-): LocalRowsDto {
-    val byNumber = filter == FilterState.CustomOrder || filter == FilterState.Title
-    val pairs: List<PairSongLocalPlaylist> =
-        when {
-            byNumber -> getPlaylistPairSongByOffset(id, after.toInt(), filter).first().orEmpty()
-            filter == FilterState.NewerFirst && after == 0L -> {
-                val newest = getPlaylistRows(id).lastOrNull()
-                newest?.let { listOf(it) + getPlaylistPairSongByTime(id, filter, it.inPlaylist).first().orEmpty() }.orEmpty()
-            }
-            else -> converters.fromTimestamp(after)?.let { getPlaylistPairSongByTime(id, filter, it).first() }.orEmpty()
-        }
+): List<LocalRowDto> {
+    val pairs = getPlaylistRows(id, filter)
     val found = songs.getSongsByListVideoId(pairs.map { it.songId }.distinct()).first().associateBy { it.videoId }
-    val rows = pairs.mapNotNull { pair -> found[pair.songId]?.let { LocalRowDto(pair.id, it.toTrack()) } }
-    val next = if (byNumber) after + 1 else converters.dateToTimestamp(pairs.lastOrNull()?.inPlaylist)
-    return LocalRowsDto(rows, next?.takeIf { rows.isNotEmpty() && it != after }?.toString())
+    return pairs.mapNotNull { pair -> found[pair.songId]?.let { LocalRowDto(pair.id, it.toTrack()) } }
 }
 
 /** Answers with the first thing said, a playlist's own change, and says the rest later: YouTube's can take its time. */

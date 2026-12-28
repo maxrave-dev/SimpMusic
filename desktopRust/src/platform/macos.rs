@@ -252,3 +252,50 @@ pub fn hand_over(running: Running, link: Option<&str>) {
         .detach();
     });
 }
+
+#[cfg(feature = "hot")]
+pub(crate) fn is_minimized(window: &Window) -> bool {
+    window_of(window).is_some_and(|window| window.isMiniaturized())
+}
+
+/// Has `window` stand `at` from the upper left corner of `other`, and when `joined` go wherever that one goes. Where
+/// the screen ends before that it stands over the other's own edge.
+///
+/// What comes back does it, to be called when no update is under way: during one GPUI does not hear that the window has
+/// come to a screen of another scale, and goes on drawing for the one before.
+#[cfg(feature = "hot")]
+pub(crate) fn stand_by(
+    window: &Window,
+    other: &Window,
+    at: gpui_kit::Point<Pixels>,
+    joined: bool,
+) -> Option<impl FnOnce() + use<>> {
+    let (own, other) = (window_of(window)?, window_of(other)?);
+    Some(move || stand(&own, &other, at, joined))
+}
+
+#[cfg(feature = "hot")]
+fn stand(own: &NSWindow, other: &NSWindow, at: gpui_kit::Point<Pixels>, joined: bool) {
+    let place = other.frame();
+    let left = place.origin.x + f64::from(at.x);
+    // SAFETY: plain calls of NSWindow and NSScreen, with the types AppKit declares, on the main thread.
+    unsafe {
+        let screen: Option<Retained<AnyObject>> = msg_send![other, screen];
+        let room = screen.is_none_or(|screen| {
+            let seen: CGRect = msg_send![&*screen, visibleFrame];
+            left >= seen.origin.x
+        });
+        let x = if room { left } else { place.origin.x + 8. };
+        let y = place.origin.y + place.size.height - f64::from(at.y);
+        let _: () = msg_send![own, setFrameTopLeftPoint: CGPoint::new(x, y)];
+        // The system would draw one, and a line, round the empty part of the window too.
+        let _: () = msg_send![own, setHasShadow: Bool::NO];
+        let parent: Option<Retained<AnyObject>> = msg_send![own, parentWindow];
+        if joined && parent.is_none() {
+            // Not over other apps, as a pop-up of GPUI's is.
+            let _: () = msg_send![own, setLevel: 0_isize];
+            let _: () = msg_send![own, setCollectionBehavior: 0_usize];
+            let _: () = msg_send![other, addChildWindow: own, ordered: 1_isize];
+        }
+    }
+}

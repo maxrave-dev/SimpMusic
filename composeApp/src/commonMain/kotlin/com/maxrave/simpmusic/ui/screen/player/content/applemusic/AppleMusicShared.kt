@@ -132,6 +132,7 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.from_queue
 import simpmusic.composeapp.generated.resources.live_badge
 import kotlin.math.roundToLong
 import org.koin.compose.koinInject
@@ -175,8 +176,6 @@ internal data class AppleMusicTypography(
     val mainArtist: TextStyle,
     val compactTitle: TextStyle,
     val compactArtist: TextStyle,
-    val queueSectionHeader: TextStyle,
-    val queueSectionSubtitle: TextStyle,
     val times: TextStyle,
     val footer: TextStyle,
     val idleLyric: TextStyle,
@@ -209,8 +208,6 @@ internal fun rememberAppleMusicTypography(): AppleMusicTypography {
         // switching the title to labelSmall outright would also switch it to the subtitle's grey.
         compactTitle = t.titleMedium.copy(fontSize = t.labelSmall.fontSize),
         compactArtist = t.bodySmall.copy(color = AppleMusicSecondaryText),
-        queueSectionHeader = t.titleMedium,
-        queueSectionSubtitle = t.bodySmall.copy(color = AppleMusicSecondaryText),
         times = t.bodyMedium.copy(color = AppleMusicSecondaryText),
         footer = t.bodySmall.copy(color = AppleMusicSecondaryText),
         idleLyric = t.bodyMedium.copy(color = Color.White),
@@ -423,6 +420,7 @@ internal fun AppleMusicCompactHeader(
     // A back button ahead of the artwork; only the SoundCloud style passes one, to leave its
     // borrowed Lyrics page for its card.
     onBack: (() -> Unit)? = null,
+    fromQueue: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -464,7 +462,7 @@ internal fun AppleMusicCompactHeader(
                     ExplicitBadge(modifier = Modifier.size(20.dp).padding(end = 4.dp))
                 }
                 Text(
-                    text = state.screenData.artistName,
+                    text = if (fromQueue) "${stringResource(Res.string.from_queue)} · ${state.screenData.artistName}" else state.screenData.artistName,
                     style = typography.compactArtist,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -73,7 +73,7 @@ pub enum Route {
 }
 
 impl Route {
-    fn is_tab(&self) -> bool {
+    pub(crate) fn is_tab(&self) -> bool {
         matches!(
             self,
             Self::Home | Self::MixForYou | Self::Analytics | Self::Search | Self::Library

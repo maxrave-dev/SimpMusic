@@ -40,11 +40,12 @@ pub struct Facts {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Queue {
     pub size: usize,
     /// Where the playing song stands in the queue as shown, or -1.
     pub current: i64,
-    pub id: Option<String>,
+    pub never_ends: bool,
     pub album: bool,
 }
 
@@ -114,14 +115,6 @@ pub fn play_next(client: &Client, ids: &[String]) -> Request<Count> {
 
 pub fn add_to_queue(client: &Client, ids: &[String]) -> Request<Count> {
     client.post_for("/menu/queue/add", &json!({ "ids": ids }))
-}
-
-/// Acts on a row of the queue, "up", "down", "next" or "delete", if it still holds that song.
-pub fn queue_row(client: &Client, index: usize, id: &str, action: &str) -> Request<()> {
-    client.post(
-        "/menu/queue/row",
-        &json!({ "index": index, "videoId": id, "action": action }),
-    )
 }
 
 pub fn set_speed(client: &Client, speed: f32, pitch: i32) -> Request<()> {

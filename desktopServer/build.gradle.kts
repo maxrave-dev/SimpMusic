@@ -66,6 +66,8 @@ tasks.processResources {
 }
 
 tasks.installDist {
+    // run.sh --hot has the next server built while the one before it runs out of the usual folder.
+    providers.gradleProperty("serverFolder").orNull?.let { into(it) }
     // JitPack publishes PipePipe's root and one of its modules as two empty jars of this name; its code is in
     // other jars. Any other clash still fails the build, so no real jar can go missing.
     filesMatching("**/PipePipeExtractor-*.jar") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
@@ -256,6 +258,8 @@ dependencies {
     implementation(projects.listenbrainz)
     implementation(projects.librefm)
     implementation(projects.teal)
+    // Only for the addresses other devices can reach this computer at.
+    implementation(projects.loginSync)
     if (fullBuild.get()) {
         implementation(projects.lastfm)
     } else {

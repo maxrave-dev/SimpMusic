@@ -323,7 +323,7 @@ impl Render for Pieces {
             MediaRow::new(id, RowKind::Song, "Song")
                 .playing(playing)
                 .on_open(move |_, _, _| start())
-                .on_swipe(false, move |_, _| queue())
+                .on_swipe(move |_, _| queue())
         };
         div()
             .size_full()

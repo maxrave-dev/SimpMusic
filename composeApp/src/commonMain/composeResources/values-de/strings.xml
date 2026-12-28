@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Diese Aktion wird den Player-Cache löschen. Fortfahren?</string>
     <string name="quality_video">Videoqualität</string>
     <string name="add_to_queue">Zur Warteschlange hinzufügen</string>
-    <string name="add_to_queue_disabled_radio">Zur Warteschlange hinzufügen (deaktiviert, während ein Radio oder Mix spielt)</string>
-    <string name="add_to_queue_disabled_endless">Zur Warteschlange hinzufügen (deaktiviert, wenn endlose Warteschlange aktiviert ist)</string>
     <string name="download_disabled_live">Download (deaktiviert für Live-Streams)</string>
     <string name="added_to_queue">Zur Warteschlange hinzugefügt</string>
     <string name="new_release">Neuerscheinung</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Lyrics zur Verfügung gestellt von LRCLIB</string>
     <string name="sync_first">Diese Playlist erst mit Youtube Musik synchronisieren</string>
     <string name="endless_queue">Endlose Warteschlange</string>
-    <string name="continue_playing">Weiterspielen</string>
     <string name="continue_playing_endless_subtitle">Fügt am Ende der Warteschlange automatisch ähnliche Titel hinzu</string>
     <string name="do_not_show_again">Nicht erneut anzeigen</string>
     <string name="auto_check_for_update">Automatisches Überprüfen auf Updates</string>

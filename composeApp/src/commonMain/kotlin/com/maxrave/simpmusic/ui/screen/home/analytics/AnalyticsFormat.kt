@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.ui.screen.home.analytics
 
 import androidx.compose.runtime.Composable
+import com.maxrave.domain.extension.now
 import com.maxrave.simpmusic.viewModel.AnalyticsUiState
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -249,6 +250,21 @@ fun formatChartMonth(
     year: Int,
 ): String = "${monthShortName(month)} $year"
 
+/** `Monday, 21 December`, with the year once that is not this one: the day over a group of listening sessions. */
+@Composable
+fun formatDayHeading(day: LocalDate): String = "${weekdayFullName(day.dayOfWeek)}, ${formatDayLong(day)}"
+
+/** `21 December`, with the year once that is not this one. */
+@Composable
+fun formatDayLong(day: LocalDate): String {
+    val name = "${day.day} ${monthFullName(day.month)}"
+    return if (day.year == now().year) name else "$name ${day.year}"
+}
+
+/** `21:40` */
+fun formatClock(time: LocalDateTime): String =
+    "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+
 /**
  * `21:40 · 22 Aug` — when a play happened.
  *
@@ -256,8 +272,5 @@ fun formatChartMonth(
  * current one on every row and spends width saying nothing.
  */
 @Composable
-fun formatPlayedAt(timestamp: LocalDateTime): String {
-    val hour = timestamp.hour.toString().padStart(2, '0')
-    val minute = timestamp.minute.toString().padStart(2, '0')
-    return "$hour:$minute · ${timestamp.day} ${monthShortName(timestamp.month)}"
-}
+fun formatPlayedAt(timestamp: LocalDateTime): String =
+    "${formatClock(timestamp)} · ${timestamp.day} ${monthShortName(timestamp.month)}"

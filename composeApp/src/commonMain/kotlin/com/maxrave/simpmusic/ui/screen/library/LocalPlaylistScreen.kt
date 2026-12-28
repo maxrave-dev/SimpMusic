@@ -373,7 +373,6 @@ fun LocalPlaylistScreen(
     LaunchedEffect(key1 = id) {
         if (id != uiState.id) {
             Logger.w("PlaylistScreen", "new id: $id")
-            viewModel.setOffset(0)
             viewModel.removeListSuggestion()
             viewModel.updatePlaylistState(id, true)
             delay(100)

@@ -30,6 +30,11 @@ fn maybe_date<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Date>, D::Err
         .map(|text| text.parse().map_err(D::Error::custom))
         .transpose()
 }
+fn maybe_date_time<'de, D: Deserializer<'de>>(from: D) -> Result<Option<DateTime>, D::Error> {
+    Option::<String>::deserialize(from)?
+        .map(|text| text.parse().map_err(D::Error::custom))
+        .transpose()
+}
 pub(crate) fn date_time<'de, D: Deserializer<'de>>(from: D) -> Result<DateTime, D::Error> {
     String::deserialize(from)?.parse().map_err(D::Error::custom)
 }
@@ -63,6 +68,11 @@ pub struct PeriodStats {
     pub longest_session_seconds: i64,
     #[serde(deserialize_with = "maybe_date")]
     pub longest_session_day: Option<Date>,
+    /// What names that session, to open it.
+    #[serde(deserialize_with = "maybe_date_time")]
+    pub longest_session_first_play: Option<DateTime>,
+    #[serde(deserialize_with = "maybe_date_time")]
+    pub longest_session_last_play: Option<DateTime>,
 }
 
 impl PeriodStats {
@@ -133,6 +143,42 @@ pub struct TopAlbum {
 pub struct RecentPlay {
     #[serde(deserialize_with = "date_time")]
     pub played_at: DateTime,
+    pub track: Track,
+}
+
+/// A stretch of listening without a break of half an hour. Its first and last play name it, to open it.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ListeningSession {
+    #[serde(deserialize_with = "date_time")]
+    pub first_play: DateTime,
+    #[serde(deserialize_with = "date_time")]
+    pub last_play: DateTime,
+    #[serde(deserialize_with = "date_time")]
+    pub start: DateTime,
+    #[serde(deserialize_with = "date_time")]
+    pub end: DateTime,
+    pub listened_seconds: i64,
+    pub songs: usize,
+    pub covers: Vec<String>,
+}
+
+/// One session, its songs in the order they were first heard.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SessionSongs {
+    #[serde(deserialize_with = "date_time")]
+    pub start: DateTime,
+    #[serde(deserialize_with = "date_time")]
+    pub end: DateTime,
+    pub songs: Vec<SessionSong>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSong {
+    #[serde(deserialize_with = "date_time")]
+    pub started_at: DateTime,
+    pub plays: u32,
     pub track: Track,
 }
 
@@ -208,11 +254,15 @@ mod tests {
             "distinctArtists": 12, "activeDays": 5, "busiestDay": "2026-12-20", "busiestDayPlays": 18,
             "playsByHour": vec![0; 24], "decades": [{"decade": 2020, "plays": 7}], "datedPlays": 7,
             "fingerprint": [0.5, 0.25, 0.75, 0.4, 0.6], "sessions": 6, "longestSessionSeconds": 5400,
-            "longestSessionDay": null
+            "longestSessionDay": null, "longestSessionFirstPlay": null,
+            "longestSessionLastPlay": "2026-12-20T23:40:09.125"
         }))
         .unwrap();
         assert_eq!(stats.busiest_day, Some(date(2026, 12, 20)));
         assert_eq!((stats.sessions, stats.longest_session_day), (6, None));
+        // Sent back as it came, down to the millisecond the database looks for.
+        let last = stats.longest_session_last_play.map(|at| at.to_string());
+        assert_eq!(last.as_deref(), Some("2026-12-20T23:40:09.125"));
         assert_eq!(stats.plays_per_active_day(), 10);
         assert_eq!(PeriodStats::default().plays_per_active_day(), 0);
     }

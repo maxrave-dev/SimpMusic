@@ -42,7 +42,10 @@ use simpmusic_desktop::{
 };
 use std::{
     ops::Range,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
@@ -55,6 +58,10 @@ pub fn run() -> Result<()> {
     turning()?;
     crossfade()?;
     sheets::queue()?;
+    sheets::queue_kinds()?;
+    sheets::queue_wheel()?;
+    sheets::queue_quick_drop()?;
+    sheets::queue_drop()?;
     sheets::sheets()?;
     sheets::comments()
 }
@@ -65,6 +72,8 @@ struct Server {
     port: OnceLock<u16>,
     /// The queue and the revision it is at.
     queue: Mutex<(u64, Vec<Value>)>,
+    /// How often it was asked how loud the song is.
+    measured: AtomicUsize,
 }
 
 impl Server {
@@ -76,6 +85,7 @@ impl Server {
         let songs = songs.map(|index| {
             json!({
                 "videoId": song(index), "title": format!("Song number {index}"),
+                "rowId": index + 1, "queueSource": "CONTEXT",
                 "artists": [{ "id": format!("UC{index}"), "name": format!("Artist {}", index % 7) }],
                 "isAvailable": true, "isExplicit": index % 5 == 0,
                 "thumbnails": [{ "url": self.picture(index), "width": 544, "height": 544 }],
@@ -86,6 +96,15 @@ impl Server {
         *queue = (queue.0 + 1, songs);
     }
 
+    /// Those rows are of another kind now: added by the user, or recommended.
+    fn mark(&self, rows: Range<usize>, source: &str) {
+        let mut queue = self.queue.lock().unwrap();
+        for row in &mut queue.1[rows] {
+            row["queueSource"] = json!(source);
+        }
+        queue.0 += 1;
+    }
+
     fn answer(&self, path: &str, body: &Value) -> Option<(&'static str, Value)> {
         let (route, query) = path.split_once('?').unwrap_or((path, ""));
         let answer = match route {
@@ -94,15 +113,24 @@ impl Server {
                 json!({ "revision": queue.0, "tracks": queue.1 })
             }
             "/queue/move" => {
-                let place = |name: &str| body[name].as_u64().unwrap_or_default() as usize;
                 let mut queue = self.queue.lock().unwrap();
-                if queue.1[place("from")]["videoId"] != body["videoId"] {
+                let from = queue.1.iter().position(|row| row["rowId"] == body["rowId"]);
+                let after = queue
+                    .1
+                    .iter()
+                    .position(|row| row["rowId"] == body["afterRowId"]);
+                let (Some(from), Some(after)) = (from, after) else {
                     return Some(("409 Conflict", json!({ "error": "The queue has changed" })));
-                }
-                let song = queue.1.remove(place("from"));
-                queue.1.insert(place("to"), song);
+                };
+                let song = queue.1.remove(from);
+                queue.1.insert(after + usize::from(after < from), song);
                 queue.0 += 1;
                 json!({ "ok": true })
+            }
+            // Being measured, then there for a minute and a half of it, then whole.
+            "/player/levels" => {
+                let seconds = [0, 90].get(self.measured.fetch_add(1, Ordering::Relaxed));
+                json!([90, 60, 100, 45, 70].repeat(40 * seconds.unwrap_or(&300)))
             }
             "/song/info" => json!({
                 "author": "The Weeknd", "authorId": "UCweeknd", "authorThumbnail": self.picture(3),
@@ -225,12 +253,20 @@ impl Stage {
 
     /// The server's queue has changed, and the player is at `index` of it.
     fn queue(&self, index: usize) {
-        let revision = self.server.queue.lock().unwrap().0;
+        self.queue_with(index, json!({}));
+    }
+
+    fn queue_with(&self, index: usize, change: Value) {
+        let (revision, row_id) = {
+            let queue = self.server.queue.lock().unwrap();
+            (queue.0, queue.1.get(index).map(|row| row["rowId"].clone()))
+        };
         let queue = json!({
             "type": "queue", "revision": revision, "index": index, "name": "Late-night mix", "isRadio": false,
             "isEndless": false, "canLoadMore": true, "isLoadingMore": false,
+            "playingRowId": row_id, "undoCount": 0, "fromQueue": false,
         });
-        self.event(queue, json!({}));
+        self.event(queue, change);
     }
 
     fn session(&self, change: Value) {

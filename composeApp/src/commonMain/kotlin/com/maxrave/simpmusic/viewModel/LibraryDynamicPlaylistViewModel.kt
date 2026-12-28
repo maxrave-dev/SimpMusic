@@ -22,9 +22,13 @@ package com.maxrave.simpmusic.viewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.Config.REMOVED_SONG_DATE_TIME
+import com.maxrave.data.library.LibraryEdits
+import com.maxrave.data.library.PlaylistWords
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.analytics.ListeningSession
+import com.maxrave.domain.data.model.analytics.SessionSong
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
@@ -42,8 +46,10 @@ import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -53,12 +59,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
 import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.added_local_playlist
+import simpmusic.composeapp.generated.resources.added_to_playlist
+import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.removed_download
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
@@ -71,6 +81,7 @@ class LibraryDynamicPlaylistViewModel(
     private val artistRepository: ArtistRepository,
     private val analyticsRepository: AnalyticsRepository,
     private val cacheRepository: CacheRepository,
+    private val libraryEdits: LibraryEdits,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
 
@@ -128,6 +139,26 @@ class LibraryDynamicPlaylistViewModel(
     /** The local Replay Mix, loaded on demand like the recap: see [loadReplayMixSongs]. */
     private val _listReplayMixSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listReplayMixSong: StateFlow<List<SongEntity>> get() = _listReplayMixSong
+
+    /** One listening session of the list, with the covers that stand for it. */
+    data class SessionItem(
+        val session: ListeningSession,
+        val covers: List<String>,
+    )
+
+    /** The listening sessions of a period, newest first; loaded once a route names the period. */
+    private val _listSession: MutableStateFlow<List<SessionItem>> = MutableStateFlow(emptyList())
+    val listSession: StateFlow<List<SessionItem>> get() = _listSession
+
+    /** One session's songs in the order they were first heard. */
+    data class SessionSongs(
+        val start: LocalDateTime,
+        val end: LocalDateTime,
+        val songs: List<Pair<SessionSong, SongEntity>>,
+    )
+
+    private val _sessionSongs: MutableStateFlow<SessionSongs?> = MutableStateFlow(null)
+    val sessionSongs: StateFlow<SessionSongs?> get() = _sessionSongs
 
     /** What the card at the top of Downloaded shows: downloads running, paused, failed. */
     data class DownloadStatus(
@@ -283,6 +314,90 @@ class LibraryDynamicPlaylistViewModel(
     fun getReplayMixSong() {
         viewModelScope.launch {
             _listReplayMixSong.value = loadReplayMixSongs(analyticsRepository, songRepository)
+        }
+    }
+
+    fun getListeningSessions(period: LibraryDynamicPlaylistType.Sessions) {
+        viewModelScope.launch {
+            // The same end AnalyticsViewModel counts to, or the list would not hold what the figure says.
+            val end = if (period.dayRange == null) period.end.endOfDayInclusive() else period.end.atTime(23, 59, 59)
+            val sessions = analyticsRepository.getListeningSessions(period.start.atTime(0, 0), end)
+            val covers =
+                songRepository
+                    .getSongsByListVideoId(sessions.flatMap { it.coverSongs }.distinct())
+                    .first()
+                    .associate { it.videoId to it.thumbnails }
+            _listSession.value = sessions.map { session -> SessionItem(session, session.coverSongs.mapNotNull { covers[it] }) }
+        }
+    }
+
+    fun getSession(session: LibraryDynamicPlaylistType.Session) {
+        viewModelScope.launch {
+            val found = analyticsRepository.getListeningSessions(session.firstPlay, session.lastPlay).firstOrNull() ?: return@launch
+            val songs =
+                songRepository
+                    .getSongsByListVideoId(found.songs.map { it.videoId })
+                    .first()
+                    .associateBy { it.videoId }
+            _sessionSongs.value =
+                SessionSongs(
+                    start = found.start,
+                    end = found.end,
+                    songs = found.songs.mapNotNull { heard -> songs[heard.videoId]?.let { heard to it } },
+                )
+        }
+    }
+
+    /** From the song at [index] on. */
+    fun playSession(
+        index: Int,
+        name: String,
+    ) {
+        playFrom(songsOfSession(), index, name)
+    }
+
+    fun shuffleSession(name: String) {
+        playFrom(songsOfSession().shuffled(), 0, name)
+    }
+
+    private fun songsOfSession(): List<SongEntity> = _sessionSongs.value?.songs.orEmpty().map { it.second }
+
+    private fun playFrom(
+        songs: List<SongEntity>,
+        index: Int,
+        name: String,
+    ) {
+        val first = songs.getOrNull(index)?.toTrack() ?: return
+        setQueueData(
+            QueueData.Data(
+                listTracks = songs.toArrayListTrack(),
+                firstPlayedTrack = first,
+                playlistId = null,
+                playlistName = name,
+                playlistType = PlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(first, Config.PLAYLIST_CLICK, index)
+    }
+
+    fun saveSession(title: String) {
+        val ids = songsOfSession().map { it.videoId }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            // To its end even when the screen is left, or the playlist would hold only the songs added so far.
+            withContext(NonCancellable) {
+                try {
+                    val added = getString(Res.string.added_to_playlist)
+                    val playlistId = libraryEdits.createPlaylist(title, getString(Res.string.added_local_playlist))
+                    libraryEdits
+                        .add(playlistId, libraryEdits.songsOf(ids), PlaylistWords(done = added, onYouTube = added, failed = getString(Res.string.error)))
+                        .collect()
+                    makeToast(getString(Res.string.added_local_playlist))
+                } catch (failure: LibraryEdits.PlaylistNotCreated) {
+                    makeToast(failure.message)
+                }
+            }
         }
     }
 

@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Bu eylem oynatıcı önbelleğini silecektir. Devam edilsin mi?</string>
     <string name="quality_video">Video Kalitesi</string>
     <string name="add_to_queue">Sıraya ekle</string>
-    <string name="add_to_queue_disabled_radio">Sıraya ekle (radyo veya mix oynatılırken devre dışıdır)</string>
-    <string name="add_to_queue_disabled_endless">Sıraya ekle (sonsuz sıra etkinken devre dışıdır)</string>
     <string name="download_disabled_live">İndir (canlı yayınlarda devre dışıdır)</string>
     <string name="added_to_queue">Sıraya eklendi</string>
     <string name="new_release">Yeni çıkanlar</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Şarkı sözleri LRCLIB tarafından sağlanmıştır</string>
     <string name="sync_first">Önce bu çalma listesini YouTube Music ile senkronize edin</string>
     <string name="endless_queue">Sonsuz sıra</string>
-    <string name="continue_playing">Çalmaya Devam Et</string>
     <string name="continue_playing_endless_subtitle">Sıra sona erdiğinde benzer şarkıları otomatik olarak sıraya ekler</string>
     <string name="do_not_show_again">Tekrar gösterme</string>
     <string name="auto_check_for_update">Güncellemeleri otomatik denetle</string>

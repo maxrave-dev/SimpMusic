@@ -56,6 +56,7 @@ pub fn run() -> Result<()> {
     dock()?;
     lyrics()?;
     queue()?;
+    queue_kinds()?;
     carrying()?;
     shapes()?;
     playback()
@@ -121,6 +122,7 @@ impl Server {
         let songs = songs.map(|index| {
             json!({
                 "videoId": song(index), "title": format!("Song number {index}"),
+                "rowId": index + 1, "queueSource": "CONTEXT",
                 "artists": [{ "id": format!("UC{index}"), "name": format!("Artist {}", index % 7) }],
                 "isAvailable": true, "isExplicit": index % 5 == 0,
                 // The sixth has a video's cover.
@@ -134,6 +136,15 @@ impl Server {
         *queue = (queue.0 + 1, songs);
     }
 
+    /// Those rows are of another kind now: added by the user, or recommended.
+    fn mark(&self, rows: Range<usize>, source: &str) {
+        let mut queue = self.queue.lock().unwrap();
+        for row in &mut queue.1[rows] {
+            row["queueSource"] = json!(source);
+        }
+        queue.0 += 1;
+    }
+
     fn answer(&self, path: &str, body: &Value) -> Option<(&'static str, Value)> {
         let route = path.split('?').next().unwrap_or(path);
         let answer = match route {
@@ -142,12 +153,22 @@ impl Server {
                 json!({ "revision": queue.0, "tracks": queue.1 })
             }
             "/queue/move" => {
-                let place = |name: &str| body[name].as_u64().unwrap_or_default() as usize;
                 let mut queue = self.queue.lock().unwrap();
-                let song = queue.1.remove(place("from"));
-                queue.1.insert(place("to"), song);
+                let from = queue
+                    .1
+                    .iter()
+                    .position(|row| row["rowId"] == body["rowId"])?;
+                let song = queue.1.remove(from);
+                let after = queue
+                    .1
+                    .iter()
+                    .position(|row| row["rowId"] == body["afterRowId"])?;
+                queue.1.insert(after + 1, song);
                 queue.0 += 1;
                 json!({ "ok": true })
+            }
+            "/queue/play" | "/queue/more" | "/queue/endless" => {
+                return Some(("204 No Content", Value::Null));
             }
             "/song/info" => json!(null),
             "/song/youtube-rating" => json!({ "rating": "LIKE" }),
@@ -288,6 +309,7 @@ impl Stage {
         let queue = json!({
             "type": "queue", "revision": revision, "index": index, "name": "Late-night mix", "isRadio": false,
             "isEndless": false, "canLoadMore": true, "isLoadingMore": false,
+            "playingRowId": index + 1, "undoCount": 0, "fromQueue": false,
         });
         self.event(queue, change);
     }
@@ -858,7 +880,7 @@ fn lyrics() -> Result<()> {
 
 /// The queue tab holds the songs to come, each under its own place in the whole queue.
 fn queue() -> Result<()> {
-    let key = |i: usize| ElementId::from(SharedString::from(format!("{}#0", song(i))));
+    let key = |i: usize| ElementId::from(SharedString::from((i + 1).to_string()));
     let mut stage = Stage::new(WIDE, 0..60, 4, None)?;
     stage.screen.click("apple-queue")?;
     stage.screen.shown(key(5))?;
@@ -889,7 +911,7 @@ fn queue() -> Result<()> {
         })?;
     // A click plays that very row.
     stage.screen.click(key(7))?;
-    stage.sent("/queue/play", json!({ "index": 7, "videoId": song(7) }))?;
+    stage.sent("/queue/play", json!({ "rowId": 8 }))?;
     stage.screen.click("endless-queue")?;
     stage.sent("/queue/endless", json!({ "enabled": true }))?;
     stage.queue(
@@ -947,10 +969,10 @@ fn queue() -> Result<()> {
     // A radio drops what it has played: every row keeps its song, and a click still plays it.
     let folder = stage.folder.clone();
     stage.server.fill(3..60, &folder);
-    stage.queue(2, json!({}));
+    stage.queue(2, json!({ "playingRowId": 6 }));
     stage.settle()?;
     stage.screen.click(key(8))?;
-    stage.sent("/queue/play", json!({ "index": 5, "videoId": song(8) }))?;
+    stage.sent("/queue/play", json!({ "rowId": 9 }))?;
     stage.screen.click("apple-queue")?;
     stage.screen.shown("apple-main")?;
     stage.gone("apple-queue-page")?;
@@ -966,9 +988,35 @@ fn queue() -> Result<()> {
     Ok(())
 }
 
+/// Songs the user added, recommended ones, edit mode and the way back, on the page of a picture.
+fn queue_kinds() -> Result<()> {
+    let key = |i: usize| ElementId::from(SharedString::from((i + 1).to_string()));
+    let mut stage = Stage::new(WIDE, 0..12, 4, None)?;
+    stage.server.mark(5..7, "QUEUED");
+    stage.server.mark(8..12, "RECOMMENDED");
+    stage.queue(4, json!({ "fromQueue": true }));
+    stage.screen.click("apple-queue")?;
+    stage.screen.shown(key(5))?;
+    stage.settle()?;
+    ensure!(
+        stage.bounds(key(8))?.top() - stage.bounds(key(7))?.bottom() == px(46.),
+        "no line stands over the recommended songs"
+    );
+    stage.capture("queue-kinds")?;
+    stage.screen.click("queue-edit")?;
+    stage.screen.click(key(6))?;
+    stage.gone("apple-dock")?;
+    stage.capture("queue-editing")?;
+    stage.screen.click("queue-remove")?;
+    stage.sent("/queue/remove", json!({ "rowIds": [7] }))?;
+    stage.screen.click("queue-edit-done")?;
+    stage.queue(4, json!({ "undoCount": 1 }));
+    stage.capture("queue-undo")
+}
+
 /// A row held long enough goes where it is carried, by its place in the whole queue.
 fn carrying() -> Result<()> {
-    let key = |i: usize| ElementId::from(SharedString::from(format!("{}#0", song(i))));
+    let key = |i: usize| ElementId::from(SharedString::from((i + 1).to_string()));
     let mut stage = Stage::new(WIDE, 0..20, 4, None)?;
     stage.screen.click("apple-queue")?;
     stage.screen.shown(key(5))?;
@@ -991,10 +1039,7 @@ fn carrying() -> Result<()> {
     stage
         .screen
         .update(|w, cx| w.pointer_up(to, MouseButton::Left, cx))?;
-    stage.sent(
-        "/queue/move",
-        json!({ "from": 6, "to": 8, "videoId": song(6) }),
-    )?;
+    stage.sent("/queue/move", json!({ "rowId": 7, "afterRowId": 9 }))?;
     stage.settle()?;
     ensure!(
         stage.fixture.count("/queue/play") == 0,

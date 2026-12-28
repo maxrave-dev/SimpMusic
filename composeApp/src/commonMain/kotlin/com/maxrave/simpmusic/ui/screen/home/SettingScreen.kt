@@ -138,6 +138,7 @@ import com.maxrave.common.QUALITY
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
+import com.maxrave.common.searchKey
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -185,7 +186,6 @@ import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingGroupShape
 import com.maxrave.simpmusic.ui.component.settingGroupBackground
 import com.maxrave.simpmusic.ui.component.SettingItem
-import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.summary
 import com.maxrave.simpmusic.ui.theme.TextSize
@@ -1896,7 +1896,7 @@ fun SettingScreen(
             }
             item(key = "playback") {
                 SettingGroup(title = stringResource(Res.string.playback)) {
-                    // Android Auto and the car lights have a page of their own, as Media quality does.
+                    // Android Auto has a page of its own, as Media quality does.
                     if (getPlatform() == Platform.Android) {
                         FeatureTip("settings_android_auto") {
                             SettingItem(

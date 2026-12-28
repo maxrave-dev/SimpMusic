@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Esta acción eliminará la caché del reproductor. ¿Continuar?</string>
     <string name="quality_video">Calidad de vídeo</string>
     <string name="add_to_queue">Añadir a la cola</string>
-    <string name="add_to_queue_disabled_radio">Añadir a la cola (deshabilitado mientras una radio o mezcla esté sonando)</string>
-    <string name="add_to_queue_disabled_endless">Añadir a la cola (deshabilitado cuando la cola infinita está activada)</string>
     <string name="download_disabled_live">Descargar (deshabilitado para streams en vivo)</string>
     <string name="added_to_queue">Añadido a la cola</string>
     <string name="new_release">Nuevo lanzamiento</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Lyrics proporcionados por LRCLIB</string>
     <string name="sync_first">Primero sincroniza esta playlist a Youtube Music</string>
     <string name="endless_queue">Cola infinita</string>
-    <string name="continue_playing">Continúa reproduciendo</string>
     <string name="continue_playing_endless_subtitle">Agrega automáticamente canciones similares cuando termina la cola</string>
     <string name="do_not_show_again">No mostrar de nuevo</string>
     <string name="auto_check_for_update">Comprobar actualizaciones automáticamente</string>

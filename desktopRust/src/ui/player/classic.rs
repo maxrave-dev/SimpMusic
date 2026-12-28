@@ -92,7 +92,7 @@ pub fn content(
         .read(cx)
         .clone();
     let state = now.read(cx);
-    let queue_name = state.queue.name.clone().unwrap_or_default();
+    let queue_name = state.queue_name().to_owned();
     let bar = PlayerTopBar::new(
         queue_name,
         state.queue.is_radio,
@@ -197,7 +197,14 @@ fn artwork(
     let (tracks, playing) = (state.tracks.clone(), state.index());
     let repeats_one = state.player.repeat == Repeat::One;
     let count = tracks.len().max(1);
-    let pager = pager::following("classic-pager", playing, count, window, cx);
+    let pager = pager::following(
+        "classic-pager",
+        playing,
+        state.queue.playing_row_id,
+        count,
+        window,
+        cx,
+    );
     let side = px((width - 2. * GUTTER - 6.).max(1.));
     pager::read_ahead(&tracks, playing, size(side, side), window, cx);
     let size = size(px(width), room(window, cx));

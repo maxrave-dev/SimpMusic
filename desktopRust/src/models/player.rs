@@ -125,11 +125,6 @@ pub enum Event {
     Lyrics,
     Local,
     Downloads(super::library::Downloading),
-    /// Whether a song swiped to the queue goes right after the one playing.
-    #[serde(rename = "add_to_queue", rename_all = "camelCase")]
-    AddToQueue {
-        plays_next: bool,
-    },
     Sleep(Sleep),
     Queue(QueueState),
     NowPlaying(Session),
@@ -156,6 +151,94 @@ pub enum Event {
         kind: ToastKind,
         detail: Option<String>,
     },
+    #[serde(rename = "ai_change")]
+    AiChange {
+        caller: String,
+        change: AiChange,
+        count: u32,
+        name: Option<String>,
+    },
+    #[serde(rename = "ai_view")]
+    AiView(AiView),
+    /// An AI has added songs to the playlist of this id, taken them out of it or moved them in it.
+    #[serde(rename = "local_order")]
+    LocalOrder {
+        id: i64,
+    },
+}
+
+/// What an AI wants the user to see.
+#[derive(Deserialize)]
+pub struct AiView {
+    pub kind: AiPage,
+    /// Of an album, an artist, a playlist or a podcast.
+    pub id: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum AiPage {
+    Album,
+    Artist,
+    Playlist,
+    Podcast,
+    MyPlaylist,
+    Home,
+    Search,
+    Library,
+    Analytics,
+    Notifications,
+    Settings,
+    ListenTogether,
+    Queue,
+    Lyrics,
+    Video,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiChange {
+    QueueAdded,
+    QueueRemoved,
+    QueueCleared,
+    PlaylistCreated,
+    PlaylistAdded,
+    PlaylistRemoved,
+    PlaylistRenamed,
+    PlaylistNotOnYoutube,
+    Saved,
+    Unsaved,
+    PlaylistOrdered,
+    PlaylistDeleted,
+    SoundChanged,
+    #[serde(other)]
+    Unknown,
+}
+
+impl AiChange {
+    pub fn message(self, caller: &str, count: u32, name: Option<&str>) -> Option<String> {
+        use crate::{t, tn};
+        Some(match self {
+            Self::QueueAdded => tn!(ai_apps_queue_added, count, caller, count),
+            Self::QueueRemoved => tn!(ai_apps_queue_removed, count, caller, count),
+            Self::QueueCleared => t!(ai_apps_queue_cleared, caller),
+            Self::PlaylistCreated => t!(ai_apps_playlist_created, caller, name?),
+            Self::PlaylistAdded => tn!(ai_apps_playlist_added, count, caller, count, name?),
+            Self::PlaylistRemoved => tn!(ai_apps_playlist_removed, count, caller, count, name?),
+            Self::PlaylistRenamed => t!(ai_apps_playlist_renamed, caller, name?),
+            Self::PlaylistNotOnYoutube => {
+                tn!(ai_apps_playlist_not_on_youtube, count, caller, count, name?)
+            }
+            Self::Saved => t!(ai_apps_saved, caller, name?),
+            Self::Unsaved => t!(ai_apps_unsaved, caller, name?),
+            Self::PlaylistOrdered => t!(ai_apps_playlist_ordered, caller, name?),
+            Self::PlaylistDeleted => t!(ai_apps_playlist_deleted, caller, name?),
+            Self::SoundChanged => t!(ai_apps_sound_changed, caller),
+            Self::Unknown => return None,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -270,6 +353,34 @@ impl Seek {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ai_changes_accept_future_words_without_dropping_the_event() {
+        for change in [
+            "queue_added",
+            "queue_removed",
+            "queue_cleared",
+            "playlist_created",
+            "playlist_added",
+            "playlist_removed",
+            "playlist_renamed",
+            "playlist_not_on_youtube",
+            "saved",
+            "unsaved",
+            "playlist_ordered",
+            "playlist_deleted",
+            "sound_changed",
+            "future_change",
+        ] {
+            let event = serde_json::json!({
+                "type": "ai_change", "caller": "Claude", "change": change, "count": 1, "name": null
+            });
+            assert!(
+                serde_json::from_value::<super::Event>(event).is_ok(),
+                "{change}"
+            );
+        }
+    }
+
     use super::*;
     #[test]
     fn playback_wire_events_accept_nulls_and_preserve_unknown_duration() {
@@ -298,8 +409,8 @@ mod tests {
             Event::Positions
         ));
         assert!(matches!(
-            serde_json::from_str(r#"{"type":"add_to_queue","playsNext":true}"#).unwrap(),
-            Event::AddToQueue { plays_next: true }
+            serde_json::from_str(r#"{"type":"queue","revision":9,"index":2,"name":null,"isRadio":false,"isEndless":false,"canLoadMore":true,"isLoadingMore":false,"playingRowId":9007199254740993,"undoCount":3,"fromQueue":true}"#).unwrap(),
+            Event::Queue(QueueState { playing_row_id: Some(9_007_199_254_740_993), undo_count: 3, from_queue: true, .. })
         ));
         for (wire, expected) in [
             ("null", None),

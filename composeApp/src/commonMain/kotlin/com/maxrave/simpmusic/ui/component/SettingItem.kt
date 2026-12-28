@@ -52,6 +52,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.maxrave.common.searchKey
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.getPlatform
@@ -257,23 +258,12 @@ fun SettingGroup(
 /** What the Settings search field holds, already put through [searchKey]; empty while nothing is typed. */
 val LocalSettingSearch = compositionLocalOf { "" }
 
-/** Lower case, accents dropped and đ read as d, so typing "loi bai hat" finds "Lời bài hát". */
-/** Canonical decomposition (NFD): java.text.Normalizer on Android and Desktop, Foundation on iOS. */
-internal expect fun normalizeNfd(text: String): String
-
-fun searchKey(text: String): String =
-    normalizeNfd(text.lowercase())
-        .replace(CombiningMarks, "")
-        .replace('đ', 'd')
-
 /** Whether a row with these texts stays on screen for what is typed in the Settings search. */
 @Composable
 fun settingShown(vararg texts: String): Boolean {
     val query = LocalSettingSearch.current
     return query.isEmpty() || texts.any { searchKey(it).contains(query) }
 }
-
-private val CombiningMarks = Regex("\\p{Mn}+")
 
 // One step off the page the card sits on. Android's page is the theme background (black, or
 // #FAFAFA); Desktop's is a panel, and its light panel is already surfaceContainer — the card's

@@ -133,6 +133,7 @@ pub fn dialog_width(window: &Window) -> f32 {
 #[derive(Clone)]
 pub struct DialogAction {
     label: SharedString,
+    kind: ButtonKind,
     color: Option<Hsla>,
     disabled: bool,
     click: Dismiss,
@@ -144,6 +145,7 @@ impl DialogAction {
     ) -> Self {
         Self {
             label: label.into(),
+            kind: ButtonKind::Text,
             color: None,
             disabled: false,
             click: Rc::new(click),
@@ -151,6 +153,10 @@ impl DialogAction {
     }
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+    pub fn filled(mut self) -> Self {
+        self.kind = ButtonKind::Filled;
         self
     }
     pub fn color(mut self, color: Hsla) -> Self {
@@ -329,12 +335,18 @@ impl RenderOnce for AlertContent {
                             .rev()
                             .map(|(i, action)| {
                                 let click = action.click;
-                                Button::new(("dialog-action", i), action.label)
-                                    .kind(ButtonKind::Text)
+                                let button = Button::new(("dialog-action", i), action.label)
+                                    .kind(action.kind)
                                     .role(self.role.unwrap_or(Role::LabelLarge))
-                                    .color(action.color.unwrap_or(label))
                                     .disabled(action.disabled)
-                                    .on_click(move |_, w, cx| click(w, cx))
+                                    .on_click(move |_, w, cx| click(w, cx));
+                                match action.color {
+                                    Some(ink) => button.color(ink),
+                                    None if matches!(action.kind, ButtonKind::Text) => {
+                                        button.color(label)
+                                    }
+                                    None => button,
+                                }
                             }),
                     ),
             )

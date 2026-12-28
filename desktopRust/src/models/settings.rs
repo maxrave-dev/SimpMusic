@@ -178,6 +178,44 @@ pub struct Settings {
     pub blocked_artists: Vec<BlockedArtist>,
     pub importing: Option<Import>,
     pub options: Options,
+    /// Hot reload can put this window over a server from before AI apps.
+    #[serde(default)]
+    pub ai_tools: AiTools,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiTools {
+    pub enabled: bool,
+    pub library: bool,
+    pub history: bool,
+    pub other_devices: bool,
+    pub door: AiDoor,
+    pub port: u16,
+    pub addresses: Vec<String>,
+    pub key: Option<String>,
+    pub command: String,
+    pub arguments: Vec<String>,
+    pub last_caller: Option<String>,
+    pub last_call_at: Option<i64>,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiDoor {
+    #[default]
+    Off,
+    Starting,
+    On,
+    PortTaken,
+    Failed,
+}
+
+impl AiTools {
+    /// Whether other devices may connect. How far the door is says `door`.
+    pub fn is_open(&self) -> bool {
+        self.enabled && self.other_devices
+    }
 }
 
 impl Settings {

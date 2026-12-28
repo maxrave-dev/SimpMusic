@@ -328,8 +328,6 @@
     <string name="play_video_instead_of_audio_warning">This action will delete player cache. Nastavi?</string>
     <string name="quality_video">Video Kvaliteta</string>
     <string name="add_to_queue">Dodaj to queue</string>
-    <string name="add_to_queue_disabled_radio">Dodaj u red (onemogućeno dok svira radio ili miks)</string>
-    <string name="add_to_queue_disabled_endless">Dodaj u red (onemogućeno kad je uključen beskonačni red)</string>
     <string name="download_disabled_live">Preuzmi (onemogućeno za prijenose uživo)</string>
     <string name="added_to_queue">Dodajed to queue</string>
     <string name="new_release">Nevo izdanje</string>
@@ -518,7 +516,6 @@
     <string name="lyrics_provider_lrc">Tekst pjesme provided by LRCLIB</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
-    <string name="continue_playing">Nastavi Playing</string>
     <string name="continue_playing_endless_subtitle">Automatskimatically adds similar songs when the queue ends</string>
     <string name="do_not_show_again">Do not show again</string>
     <string name="auto_check_for_update">Automatskimatic check for update</string>

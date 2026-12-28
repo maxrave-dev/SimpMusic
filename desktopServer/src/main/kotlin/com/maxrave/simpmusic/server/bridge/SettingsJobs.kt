@@ -94,6 +94,7 @@ internal class SettingsJobs(
     private val imports: ImportRepository,
     private val librarySync: LibrarySyncRepository,
     private val positions: PlaybackPositionRepository,
+    private val aiDoor: AiDoor,
 ) {
     private val scope =
         CoroutineScope(
@@ -187,6 +188,8 @@ internal class SettingsJobs(
                         throw badBackup()
                     }
                     if (staged.isEmpty()) throw badBackup()
+                    // No AI app may change what is about to be replaced.
+                    aiDoor.shut()
                     unpair()
                     positions.setSavingPaused(true)
                     var databaseClosed = false
@@ -200,7 +203,12 @@ internal class SettingsJobs(
                             Files.move(file, targets.getValue(name), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                         }
                     } catch (error: Exception) {
-                        if (databaseClosed) restart() else positions.setSavingPaused(false)
+                        if (databaseClosed) {
+                            restart()
+                        } else {
+                            positions.setSavingPaused(false)
+                            aiDoor.reopen()
+                        }
                         throw error
                     }
                     restart()

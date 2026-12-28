@@ -175,7 +175,7 @@ pub(super) fn serving(size: (u32, u32)) -> Result<(Screen, Arc<Fixture>, u16, Ar
                 })
                 .collect()
             }
-            "/songs/queue" => json!({"type": "add_to_queue", "playsNext": true}),
+            "/songs/queue" => return Some(("204 No Content", Value::Null)),
             _ => return None,
         };
         Some(("200 OK", answer))

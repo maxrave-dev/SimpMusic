@@ -37,6 +37,8 @@ pub mod crossfade;
 pub mod crossfade_label;
 pub mod date_range;
 pub mod description;
+#[cfg(feature = "hot")]
+pub mod dev_tools;
 pub mod dialog;
 pub mod divider;
 pub mod downloads;
@@ -84,6 +86,7 @@ pub mod played_line;
 pub mod podcast;
 pub mod popup;
 pub mod progress;
+pub mod queue;
 pub mod quick_pick;
 pub mod radio;
 pub mod radio_builder;

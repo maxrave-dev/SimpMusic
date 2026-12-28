@@ -25,6 +25,7 @@ import com.maxrave.domain.manager.DataStoreManager.Values.CROSSFADE_DURATION_AUT
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.repository.UsageStatisticsRepository
@@ -55,6 +56,7 @@ internal class UsageStatistics(
     private val identity: AppIdentity,
     private val discord: DiscordRepository,
     private val sync: LibrarySyncRepository,
+    private val aiTools: AiToolsRepository,
     private val ledger: UsageStatisticsRepository,
     private val scope: CoroutineScope,
 ) {
@@ -124,6 +126,7 @@ internal class UsageStatistics(
 
         // shortcut: pairing loads from its own file and may not be read yet at launch, so wait up to 2 s for it.
         val syncPaired = withTimeoutOrNull(2.seconds) { sync.state.first { it.isPaired } } != null
+        val apps = aiTools.settings.first()
         val glassTint = stored("liquid_glass_tint").toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.5f
         val textSize = stored("text_size").takeIf { it == "SMALL" || it == "LARGE" } ?: "DEFAULT"
         val crossfadeMs = d.crossfadeDuration.first()
@@ -237,6 +240,10 @@ internal class UsageStatistics(
                     "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
                     "ai_headers_set" to d.customOpenAIHeaders.isSet(),
                     "ai_translation" to d.useAITranslation.on(),
+                    "ai_apps" to apps.enabled.toString(),
+                    "ai_apps_library" to apps.library.toString(),
+                    "ai_apps_history" to apps.history.toString(),
+                    "ai_apps_other_devices" to apps.otherDevices.toString(),
                 ),
             "settings_services" to
                 mapOf(

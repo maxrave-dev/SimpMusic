@@ -28,6 +28,9 @@ fn main() -> anyhow::Result<()> {
     // `-- --ignored shell layers` runs only those two.
     let checks: &[(&str, Check)] = &[
         ("foundation", rendering_checks::foundation),
+        #[cfg(feature = "hot")]
+        ("dev-tools", rendering_checks::dev_tools),
+        ("sound-bars", rendering_checks::sound_bars),
         ("components", rendering_checks::components::run),
         ("composed", rendering_checks::composed::run),
         ("controls", rendering_checks::controls::run),
@@ -76,6 +79,7 @@ fn main() -> anyhow::Result<()> {
         ("library-layout", rendering_checks::library::other_windows),
         ("library-page", rendering_checks::library_page::run),
         ("settings", rendering_checks::settings::run),
+        ("ai_apps", rendering_checks::settings::ai_apps),
         ("notifications", rendering_checks::notifications::run),
         ("app-log", rendering_checks::app_log::run),
         ("oauth", rendering_checks::oauth::run),

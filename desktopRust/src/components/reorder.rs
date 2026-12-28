@@ -18,10 +18,14 @@
  */
 
 use super::{follow_drag, scrollbar::Scrollbar, take_click};
-use crate::theme::motion::fast_out_linear_in;
+use crate::theme::{
+    Theme,
+    motion::{Motion, fast_out_linear_in},
+};
 use gpui_kit::{base::TestSupportExt as _, prelude::*, *};
 use std::{
     cell::RefCell,
+    collections::HashMap,
     ops::Range,
     rc::Rc,
     time::{Duration, Instant},
@@ -32,6 +36,8 @@ const SLOP: f32 = 8.;
 /// RememberDragDropState.kt's tweens: the row landing, the others making room, and the list scrolling on.
 const TWEEN: f32 = 0.3;
 const EDGE: f32 = 50.; // checkForOverScroll
+/// In the queue, how many pixels a second the list goes on for each that the row is past that edge (QueueDragState.kt).
+const EDGE_SPEED: f32 = 12.;
 
 /// A row in the hand. Everything is where it is in the window.
 #[derive(Clone, Copy)]
@@ -44,14 +50,37 @@ struct Held {
     pointer: f32,
     /// The row whose place it would take now.
     target: usize,
+    /// When it was first drawn in the hand.
+    lifted: Option<Instant>,
 }
 impl Held {
     fn moved(&self) -> f32 {
         self.pointer - self.pressed
     }
+    /// How much of the ground under it is there.
+    fn ground(&self, now: Instant) -> f32 {
+        self.lifted.map_or(0., |lifted| flowed(lifted, now))
+    }
     fn span(&self) -> Range<f32> {
         let top = self.top + self.moved();
         top..top + self.height
+    }
+    /// The rows that made way, or came back, as the gap went on from `was`, and how far each still is from there.
+    fn passed(&self, was: usize) -> impl Iterator<Item = (usize, f32)> + use<> {
+        let (held, target, height) = (self.index, self.target, self.height);
+        // A row the gap is under stands one up, one it is over one down.
+        let aside = move |gap: usize, row: usize| {
+            if held < row && row <= gap {
+                -height
+            } else if gap <= row && row < held {
+                height
+            } else {
+                0.
+            }
+        };
+        let rows = held.min(was).min(target)..=held.max(was).max(target);
+        rows.map(move |row| (row, aside(was, row) - aside(target, row)))
+            .filter(|(_, by)| *by != 0.)
     }
 }
 
@@ -63,19 +92,152 @@ struct Landing {
     offset: f32,
     height: f32,
     since: Instant,
+    shift_rows: bool,
+    /// How much of its ground there was when it was let go.
+    ground: f32,
 }
 impl Landing {
+    /// How much of its way is left, from 1 to 0. In the queue it slows down on it, on the spring of the other rows.
+    fn left(&self, now: Instant) -> f32 {
+        1. - if self.shift_rows {
+            progress(self.since, now)
+        } else {
+            flowed(self.since, now)
+        }
+    }
     /// How far row `index` still is from its place.
     fn offset(&self, index: usize, now: Instant) -> f32 {
-        let left = 1. - progress(self.since, now);
+        let left = self.left(now);
         if index == self.to {
             self.offset * left
+        } else if !self.shift_rows {
+            0.
         } else if self.from < self.to && (self.from..self.to).contains(&index) {
             self.height * left
         } else if self.to < self.from && (self.to + 1..=self.from).contains(&index) {
             -self.height * left
         } else {
             0.
+        }
+    }
+}
+
+/// How long a row takes to its new place, on the spring of Compose's animateItem.
+const FLOW: Duration = Duration::from_millis(450);
+/// The list draws rows this far past its edges (the queue's ListState), so nothing has to stand in for them there.
+pub const OVERDRAW: f32 = 200.;
+
+fn flowed(since: Instant, now: Instant) -> f32 {
+    let run = now.saturating_duration_since(since);
+    if run >= FLOW {
+        1.
+    } else {
+        Motion::Visibility.sample(run)
+    }
+}
+
+/// A row by its name, with its top edge under the list's own and its height.
+pub type Placed = (SharedString, f32, f32);
+
+/// A row the list draws no more, still seen where it was or on its way out.
+struct Leaving {
+    name: SharedString,
+    row: Row,
+    index: usize,
+    top: f32,
+    /// Where it goes, past an edge. None: it fades where it is.
+    to: Option<f32>,
+    since: Instant,
+}
+
+/// The rows on their way after the order has changed.
+#[derive(Default)]
+struct Flow {
+    /// How far each was from its new place when that became its place.
+    moved: HashMap<SharedString, (f32, Instant)>,
+    come: HashMap<SharedString, Instant>,
+    leaving: Vec<Leaving>,
+}
+
+impl Flow {
+    fn offset(&self, name: &SharedString, now: Instant) -> f32 {
+        self.moved
+            .get(name)
+            .map_or(0., |(by, since)| by * (1. - flowed(*since, now)))
+    }
+    fn shift(&mut self, name: &SharedString, by: f32, now: Instant) {
+        let by = by + self.offset(name, now);
+        self.moved.insert(name.clone(), (by, now));
+    }
+    /// Lets go of what has arrived; whether anything still moves.
+    fn runs(&mut self, now: Instant) -> bool {
+        let on = |since: &Instant| now.saturating_duration_since(*since) < FLOW;
+        self.moved.retain(|_, (_, since)| on(since));
+        self.come.retain(|_, since| on(since));
+        self.leaving.retain(|row| on(&row.since));
+        !(self.moved.is_empty() && self.come.is_empty() && self.leaving.is_empty())
+    }
+    /// The rows stood as `before` and stand as `after`, in a list `view` high whose rows `drawn` drew.
+    fn change(
+        &mut self,
+        before: &[Placed],
+        after: &[Placed],
+        view: f32,
+        drawn: Option<&Row>,
+        now: Instant,
+    ) {
+        let places: HashMap<&SharedString, f32> =
+            after.iter().map(|(name, top, _)| (name, *top)).collect();
+        let mut seen: HashMap<&SharedString, f32> = HashMap::new();
+        self.leaving.retain(|row| !places.contains_key(&row.name));
+        for (index, (name, top, height)) in before.iter().enumerate() {
+            let shown = top + self.offset(name, now);
+            let on_screen = shown + height > 0. && shown < view;
+            // From past an edge it comes in at that edge, however far away it stood.
+            seen.insert(
+                name,
+                if on_screen {
+                    shown
+                } else {
+                    shown.clamp(-height, view)
+                },
+            );
+            if !on_screen {
+                continue;
+            }
+            let to = match places.get(name) {
+                None => None,
+                Some(&top) if top >= view + OVERDRAW => Some(view),
+                Some(&top) if top + 2. * height <= -OVERDRAW => Some(-height),
+                Some(_) => continue,
+            };
+            if let Some(row) = drawn {
+                self.leaving.push(Leaving {
+                    name: name.clone(),
+                    row: row.clone(),
+                    index,
+                    top: shown,
+                    to,
+                    since: now,
+                });
+            }
+        }
+        for (name, top, height) in after {
+            if top + height <= -OVERDRAW || *top >= view + OVERDRAW {
+                self.moved.remove(name);
+                continue;
+            }
+            match seen.get(name) {
+                Some(from) if (from - top).abs() < 0.5 => {
+                    self.moved.remove(name);
+                }
+                Some(from) => {
+                    self.moved.insert(name.clone(), (from - top, now));
+                }
+                None => {
+                    self.come.insert(name.clone(), now);
+                }
+            }
         }
     }
 }
@@ -97,6 +259,11 @@ struct State {
     held: Option<Held>,
     landing: Option<Landing>,
     scrolling: Option<Scrolling>,
+    /// When the list last went on under a row held over its edge, in the queue.
+    edged: Option<Instant>,
+    flow: Flow,
+    /// What drew the rows last, for those that leave.
+    drawn: Option<Row>,
 }
 
 impl State {
@@ -109,6 +276,7 @@ impl State {
             return false;
         };
         self.landing = None;
+        self.edged = None;
         self.held = Some(Held {
             index,
             top: place.start,
@@ -116,6 +284,7 @@ impl State {
             pressed: y,
             pointer: y,
             target: index,
+            lifted: None,
         });
         true
     }
@@ -128,6 +297,40 @@ pub struct Reorder(Rc<RefCell<State>>);
 impl Reorder {
     pub fn is_carrying(&self) -> bool {
         self.0.borrow().held.is_some()
+    }
+
+    pub fn positions(&self) -> Option<(usize, usize)> {
+        self.0.borrow().held.map(|held| (held.index, held.target))
+    }
+
+    pub fn cancel_pending_press(&self) {
+        self.0.borrow_mut().press = None;
+    }
+
+    pub fn rebase(&self, index: usize, target: usize) {
+        if let Some(held) = &mut self.0.borrow_mut().held {
+            held.index = index;
+            held.target = target;
+        }
+    }
+
+    pub fn lift_handle(&self, at: Point<Pixels>, scroll: &ListState, index: usize) {
+        self.0.borrow_mut().lift(at, scroll, &(index..index + 1));
+    }
+
+    /// The rows go from where they stood to where they stand, those that left fade out and new ones fade in.
+    pub fn flow(&self, before: &[Placed], after: &[Placed], view: f32, now: Instant) {
+        let mut state = self.0.borrow_mut();
+        let drawn = state.drawn.clone();
+        state.flow.change(before, after, view, drawn.as_ref(), now);
+    }
+
+    /// They are where they are: another list, or one that is shown anew.
+    pub fn settle(&self) {
+        let mut state = self.0.borrow_mut();
+        state.flow = Flow::default();
+        // What draws the rows holds on to this very state.
+        let _drawn = state.drawn.take();
     }
 
     /// The rows are not the ones the pointer went down on any more.
@@ -167,6 +370,38 @@ fn target(held: &Held, rows: &[(usize, Range<f32>)]) -> usize {
         .map_or(held.index, |(index, _)| *index)
 }
 
+/// The same in the queue: a row makes way once half of it is covered, from either side.
+fn half_target(held: &Held, rows: &[(usize, Range<f32>)]) -> usize {
+    let span = held.span();
+    let middle = |place: &Range<f32>| (place.start + place.end) / 2.;
+    let below = rows
+        .iter()
+        .filter(|(index, place)| *index > held.index && middle(place) <= span.end);
+    let above = rows
+        .iter()
+        .filter(|(index, place)| *index < held.index && middle(place) >= span.start);
+    let passed =
+        (below.map(|(index, _)| *index).max()).or_else(|| above.map(|(index, _)| *index).min());
+    passed.unwrap_or_else(|| match (rows.first(), rows.last()) {
+        // Scrolled away: it stands before or behind all that is on screen.
+        (Some((first, _)), _) if *first > held.index => first - 1,
+        (_, Some((last, _))) if *last < held.index => last + 1,
+        _ => held.index,
+    })
+}
+
+/// How far past the edge it moves towards a row of the queue is held.
+fn past_edge(held: &Held, viewport: Range<f32>) -> f32 {
+    let middle = held.span().start + held.height / 2.;
+    if held.moved() > 0. {
+        (middle - viewport.end + EDGE).max(0.)
+    } else if held.moved() < 0. {
+        (middle - viewport.start - EDGE).min(0.)
+    } else {
+        0.
+    }
+}
+
 /// How far the list should go on for a row held over its edge.
 fn overscroll(held: &Held, viewport: Range<f32>) -> Option<f32> {
     let span = held.span();
@@ -190,6 +425,9 @@ pub struct ReorderList {
     movable: Range<usize>,
     in_page: bool,
     room: Option<(f32, f32)>,
+    by_handle: bool,
+    divider: Option<usize>,
+    names: Rc<[SharedString]>,
     row: Row,
     moved: Option<Moved>,
 }
@@ -209,6 +447,9 @@ impl ReorderList {
             movable: 0..movable,
             in_page: false,
             room: None,
+            by_handle: false,
+            divider: None,
+            names: Rc::default(),
             row: Rc::new(row),
             moved: None,
         }
@@ -226,6 +467,15 @@ impl ReorderList {
         self
     }
 
+    /// Queue mode: the row can also be lifted from its handle, and the gap follows its hand. `names` tells the rows
+    /// apart, so that each finds its way when the order changes.
+    pub fn by_handle(mut self, divider: Option<usize>, names: Rc<[SharedString]>) -> Self {
+        self.by_handle = true;
+        self.divider = divider;
+        self.names = names;
+        self
+    }
+
     /// Called with the row's old and new place once it is let go somewhere else.
     pub fn on_move(
         mut self,
@@ -233,6 +483,36 @@ impl ReorderList {
     ) -> Self {
         self.moved = Some(Rc::new(moved));
         self
+    }
+}
+
+/// The gap follows the row, and the rows it passes start on their way.
+fn retarget(
+    state: &mut State,
+    rows: &[(usize, Range<f32>)],
+    in_queue: bool,
+    divider: Option<usize>,
+    name_of: impl Fn(usize) -> Option<SharedString>,
+    now: Instant,
+) {
+    let Some(held) = &mut state.held else { return };
+    let candidate = if in_queue {
+        half_target(held, rows)
+    } else {
+        target(held, rows)
+    };
+    let was = held.target;
+    let crosses = |line| candidate == line || (candidate < line) != (held.index < line);
+    held.target = if divider.is_some_and(crosses) {
+        held.index
+    } else {
+        candidate
+    };
+    let held = *held;
+    for (index, by) in held.passed(was) {
+        if let Some(name) = name_of(index) {
+            state.flow.shift(&name, by, now);
+        }
     }
 }
 
@@ -256,6 +536,13 @@ impl RenderOnce for ReorderList {
         let (scroll, shared) = (self.scroll, self.reorder.0);
         let in_page = self.in_page;
         let room = self.room;
+        let live_gap = self.by_handle;
+        let divider = self.divider.map(|index| index + lead);
+        let names = self.names;
+        let name_of = {
+            let names = names.clone();
+            move |index: usize| names.get(index.checked_sub(lead)?).cloned()
+        };
         let bar = (!in_page).then(|| {
             let (top, bottom) = room.unwrap_or_default();
             div()
@@ -281,15 +568,69 @@ impl RenderOnce for ReorderList {
             let still = cx.reduce_motion();
             if state
                 .landing
-                .is_some_and(|row| still || progress(row.since, now) >= 1.)
+                .is_some_and(|row| still || row.left(now) <= 0.)
             {
                 state.landing = None;
             }
-            if state.scrolling.is_some() || state.landing.is_some() {
+            if still {
+                state.flow = Flow::default();
+            }
+            if live_gap && let Some(held) = &mut state.held {
+                let lifted = *held.lifted.get_or_insert(now);
+                if now.saturating_duration_since(lifted) < FLOW {
+                    window.request_animation_frame();
+                }
+                let held = *held;
+                let view = scroll.viewport_bounds();
+                let past = past_edge(&held, f32::from(view.top())..f32::from(view.bottom()));
+                let last = state.edged.take();
+                if past != 0. {
+                    state.edged = Some(now);
+                    let run =
+                        last.map_or(Duration::ZERO, |last| now.saturating_duration_since(last));
+                    // A frame that took long moves it no farther than a row nearly is high.
+                    let by = (past * EDGE_SPEED * run.as_secs_f32()).clamp(-EDGE, EDGE);
+                    scroll.scroll_by(px(by));
+                    window.request_animation_frame();
+                }
+                // The wheel takes the list on under a row held still, too.
+                let rows = on_screen(&scroll, &movable);
+                retarget(&mut state, &rows, true, divider, &name_of, now);
+            }
+            if state.flow.runs(now) || state.scrolling.is_some() || state.landing.is_some() {
                 window.request_animation_frame();
+            }
+            if live_gap {
+                state.drawn = Some(self.row.clone());
             }
             (state.held, state.landing)
         };
+        let leaving: Vec<_> = {
+            let state = shared.borrow();
+            let rows = state.flow.leaving.iter();
+            rows.map(|row| {
+                let gone = flowed(row.since, now);
+                let (top, shown) = match row.to {
+                    Some(to) => (row.top + (to - row.top) * gone, 1.),
+                    None => (row.top, 1. - gone),
+                };
+                (row.row.clone(), row.index, top, shown)
+            })
+            .collect()
+        };
+        let leaving: Vec<_> = leaving
+            .into_iter()
+            .map(|(row, index, top, shown)| {
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(top))
+                    .when(shown < 1., |el| el.layer_opacity(shown))
+                    .child(row(index, window, cx))
+            })
+            .collect();
+        let flowing = shared.clone();
         let viewport = scroll.viewport_bounds();
         // The one that moves is drawn over the others, and its own place stays empty.
         let floating = held
@@ -300,10 +641,22 @@ impl RenderOnce for ReorderList {
                 let top = f32::from(place.top()) + row.offset(row.to, now);
                 Some((row.to, top, row.height))
             });
+        // The ground under a row comes as it is picked up, and goes as it comes to rest.
+        let ground = match (held, landing) {
+            _ if !live_gap => 0.,
+            (Some(held), _) => held.ground(now),
+            (None, Some(landing)) => landing.ground * landing.left(now),
+            (None, None) => 0.,
+        };
         let row = self.row.clone();
         let items = scroll.item_count();
         let rows = list(scroll.clone(), move |index, window, cx| {
-            if let Some((_, _, height)) = floating.filter(|(own, ..)| *own == index) {
+            let blank = if live_gap {
+                held.map(|held| held.target).or(floating.map(|f| f.0))
+            } else {
+                floating.map(|f| f.0)
+            };
+            if let Some((_, _, height)) = floating.filter(|_| blank == Some(index)) {
                 return div().w_full().h(px(height)).into_any_element();
             }
             if let Some((top, bottom)) = room {
@@ -316,19 +669,41 @@ impl RenderOnce for ReorderList {
                     return div().w_full().h(px(height)).into_any_element();
                 }
             }
+            let source = if live_gap {
+                held.map_or(index, |held| {
+                    if held.index < held.target && (held.index..held.target).contains(&index) {
+                        index + 1
+                    } else if held.index > held.target
+                        && (held.target + 1..=held.index).contains(&index)
+                    {
+                        index - 1
+                    } else {
+                        index
+                    }
+                })
+            } else {
+                index
+            };
             let offset = landing.map_or(0., |landing| landing.offset(index, now));
+            let (flow, shown) = name_of(source).map_or((0., 1.), |name| {
+                let flow = &flowing.borrow().flow;
+                let shown = flow.come.get(&name).map_or(1., |since| flowed(*since, now));
+                (flow.offset(&name, now), shown)
+            });
             div()
                 .w_full()
                 .relative()
-                .top(px(offset))
-                .child(row(index - lead, window, cx))
+                .top(px(offset + flow))
+                .when(shown < 1., |el| el.layer_opacity(shown))
+                .child(row(source - lead, window, cx))
                 .into_any_element()
         })
         .size_full();
         let (pressed, scrolled) = (shared.clone(), scroll.clone());
         let (dragged, over) = (shared.clone(), scroll.clone());
         let (released, moved) = (shared, self.moved);
-        let drag_span = movable.clone();
+        let (drag_span, drop_span) = (movable.clone(), movable.clone());
+        let drop_names = names.clone();
         div()
             .id(self.id)
             .relative()
@@ -355,19 +730,26 @@ impl RenderOnce for ReorderList {
                             state.lift(start, &over, &drag_span);
                         }
                     }
-                    let scrolls = state.scrolling.is_none();
                     let Some(held) = &mut state.held else {
                         return;
                     };
                     held.pointer = at.y.into();
-                    held.target = target(held, &on_screen(&over, &drag_span));
+                    let now = cx.background_executor().now();
                     let viewport = over.viewport_bounds();
                     let edges = f32::from(viewport.top())..f32::from(viewport.bottom());
-                    if let Some(distance) = overscroll(held, edges).filter(|_| scrolls) {
+                    let on = overscroll(held, edges);
+                    let rows = on_screen(&over, &drag_span);
+                    let name = |index: usize| names.get(index.checked_sub(lead)?).cloned();
+                    retarget(&mut state, &rows, live_gap, divider, name, now);
+                    // The queue goes on by itself, frame after frame.
+                    if let Some(distance) = on
+                        && !live_gap
+                        && state.scrolling.is_none()
+                    {
                         state.scrolling = Some(Scrolling {
                             distance,
                             done: 0.,
-                            since: cx.background_executor().now(),
+                            since: now,
                         });
                     }
                     cx.stop_propagation();
@@ -377,6 +759,13 @@ impl RenderOnce for ReorderList {
                     let mut state = released.borrow_mut();
                     state.press = None;
                     state.scrolling = None;
+                    let now = cx.background_executor().now();
+                    if live_gap {
+                        // The wheel may have turned since the last frame.
+                        let rows = on_screen(&scroll, &drop_span);
+                        let name = |index: usize| drop_names.get(index.checked_sub(lead)?).cloned();
+                        retarget(&mut state, &rows, true, divider, name, now);
+                    }
                     let Some(held) = state.held.take() else {
                         return;
                     };
@@ -387,7 +776,9 @@ impl RenderOnce for ReorderList {
                         to: held.target,
                         offset: held.span().start - f32::from(place.top()),
                         height: held.height,
-                        since: cx.background_executor().now(),
+                        since: now,
+                        shift_rows: !live_gap,
+                        ground: held.ground(now),
                     });
                     drop(state);
                     if held.target != held.index
@@ -424,23 +815,42 @@ impl RenderOnce for ReorderList {
                                 return;
                             }
                             if state.lift(at, &scroll, &movable) {
-                                window.refresh();
+                                if state.held.is_some_and(|held| Some(held.index) == divider) {
+                                    state.held = None;
+                                } else {
+                                    window.refresh();
+                                }
                             }
                         });
                     })
                     .detach();
             })
+            .children(leaving)
             .child(rows)
-            .children(floating.map(|(index, top, height)| {
-                div()
-                    .id("moving-row")
-                    .test_support()
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .top(px(top) - viewport.top())
-                    .h(px(height))
-                    .child((self.row)(index - lead, window, cx))
+            .children(floating.into_iter().flat_map(|(index, top, height)| {
+                let place = || {
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(px(top) - viewport.top())
+                        .h(px(height))
+                };
+                let color = Theme::current(cx).scheme.surface_container_high;
+                // The row itself has the very name it has in the list, and with it all it remembers: that the pointer is
+                // over it, and what fades on it.
+                [
+                    place()
+                        .id("moving-row")
+                        .test_support()
+                        .when(ground > 0., |row| {
+                            row.rounded(px(8.)).bg(color.opacity(ground))
+                        })
+                        .into_any_element(),
+                    place()
+                        .child((self.row)(index - lead, window, cx))
+                        .into_any_element(),
+                ]
             }))
             .children(bar)
     }
@@ -465,6 +875,7 @@ mod tests {
             pressed: top + 30.,
             pointer: top + 30. + by,
             target: index,
+            lifted: None,
         }
     }
 
@@ -483,6 +894,88 @@ mod tests {
         ] {
             assert_eq!(target(&held(12, 220., by), &rows), target_row, "{by}");
         }
+    }
+
+    #[::core::prelude::v1::test]
+    fn in_the_queue_half_a_row_is_enough() {
+        let rows = rows(10);
+        for (by, target_row) in [
+            (0., 12),
+            (29., 12),
+            (31., 13),
+            (91., 14),
+            (-29., 12),
+            (-31., 11),
+            (-91., 10),
+        ] {
+            assert_eq!(half_target(&held(12, 220., by), &rows), target_row, "{by}");
+        }
+        // Scrolled away meanwhile, over the first row on screen and in the middle of them.
+        assert_eq!(half_target(&held(3, 100., -40.), &rows), 9);
+        assert_eq!(half_target(&held(3, 100., 130.), &rows), 12);
+        assert_eq!(half_target(&held(40, 500., -130.), &rows), 14);
+    }
+
+    #[::core::prelude::v1::test]
+    fn the_queue_goes_on_faster_the_farther_past_its_edge() {
+        let viewport = 100.0..580.0;
+        let past = |top, by| past_edge(&held(12, top, by), viewport.clone());
+        assert_eq!(past(220., 270.), 0.);
+        assert_eq!((past(220., 290.), past(220., 310.)), (10., 30.));
+        assert_eq!(past(220., -110.), -10.);
+        // Picked up right at the bottom edge: it stays until it is moved there.
+        assert_eq!((past(520., 0.), past(520., -10.)), (0., 0.));
+    }
+
+    #[::core::prelude::v1::test]
+    fn the_rows_the_gap_passes_start_where_they_stood() {
+        let gap = |was, target| {
+            let held = Held {
+                target,
+                ..held(12, 220., 0.)
+            };
+            held.passed(was).collect::<Vec<_>>()
+        };
+        assert_eq!(gap(12, 14), [(13, 60.), (14, 60.)]);
+        assert_eq!(gap(14, 13), [(14, -60.)]);
+        assert_eq!(gap(12, 10), [(10, -60.), (11, -60.)]);
+        assert_eq!(gap(13, 11), [(11, -60.), (13, -60.)]);
+        assert_eq!(gap(13, 13), []);
+    }
+
+    #[::core::prelude::v1::test]
+    fn rows_go_from_where_they_were_drawn_to_where_they_stand() {
+        let now = Instant::now();
+        let list = |names: &str| -> Vec<Placed> {
+            let rows = names.split(' ').enumerate();
+            rows.map(|(at, name)| (name.to_owned().into(), at as f32 * 60., 60.))
+                .collect()
+        };
+        let row: Row = Rc::new(|_, _, _| Empty.into_any_element());
+        let at = |flow: &Flow, name: &str, now| flow.offset(&name.to_owned().into(), now);
+        let mut flow = Flow::default();
+        // d goes up to the front, b leaves and x is new.
+        flow.change(&list("a b c d"), &list("d a c x"), 240., Some(&row), now);
+        assert_eq!(
+            ["d", "a", "c"].map(|name| at(&flow, name, now)),
+            [180., -60., 0.]
+        );
+        assert!(flow.come.contains_key("x") && flow.come.len() == 1);
+        assert_eq!((flow.leaving.len(), flow.leaving[0].index), (1, 1));
+        // Another change in the middle goes on from where they are.
+        let half = now + Duration::from_millis(80);
+        let d = at(&flow, "d", half);
+        assert!(d > 20. && d < 160., "{d}");
+        flow.change(&list("d a c x"), &list("a d c x"), 240., Some(&row), half);
+        assert!((at(&flow, "d", half) - (d - 60.)).abs() < 0.01);
+        assert!(flow.runs(half) && !flow.runs(half + FLOW));
+        // One that was far below comes in at the edge, and one that goes far below leaves by it.
+        let far: Vec<Placed> = vec![("a".into(), 0., 60.), ("z".into(), 6000., 60.)];
+        let near: Vec<Placed> = vec![("z".into(), 0., 60.), ("a".into(), 6000., 60.)];
+        let mut flow = Flow::default();
+        flow.change(&far, &near, 240., Some(&row), now);
+        assert_eq!(at(&flow, "z", now), 240.);
+        assert_eq!((flow.leaving.len(), flow.leaving[0].to), (1, Some(240.)));
     }
 
     #[::core::prelude::v1::test]
@@ -513,6 +1006,8 @@ mod tests {
             offset: 12.,
             height: 60.,
             since: now,
+            shift_rows: true,
+            ground: 1.,
         };
         let down = landing(2, 4);
         assert_eq!(

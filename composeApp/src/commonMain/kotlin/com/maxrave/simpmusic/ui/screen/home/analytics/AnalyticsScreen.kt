@@ -139,6 +139,7 @@ import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
+import com.maxrave.simpmusic.ui.icon.KeyboardArrowRight
 import com.maxrave.simpmusic.ui.icon.ReceiptLong
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
@@ -421,7 +422,7 @@ fun AnalyticsScreen(
             }
 
             if (isPortrait) {
-                item { QuickFactsSection(uiState, CONTENT_INSET, 2) }
+                item { QuickFactsSection(uiState, navController, CONTENT_INSET, 2) }
                 if (hasListeningYear) {
                     item { ListeningCalendarSection(uiState, CONTENT_INSET) }
                     item { MilestonesSection(uiState, CONTENT_INSET) }
@@ -449,7 +450,7 @@ fun AnalyticsScreen(
             } else {
                 // Full width, above the split: it is a reading about the whole period, and a
                 // strip across the top says that in a way a block inside one column cannot.
-                item { QuickFactsSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET, 4) }
+                item { QuickFactsSection(uiState, navController, LANDSCAPE_GUTTER + CONTENT_INSET, 4) }
                 if (hasListeningYear) {
                     item { ListeningCalendarSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET) }
                     item { MilestonesSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET) }
@@ -1064,8 +1065,16 @@ private fun HeadlineCount(
     }
 }
 
+/** One reading: its name, its value, how it moved, and what it opens when it leads anywhere. */
+private class QuickFact(
+    val label: String,
+    val value: String,
+    val delta: Int?,
+    val onClick: (() -> Unit)? = null,
+)
+
 /**
- * Four readings about the period, each against the same span one period earlier.
+ * Six readings about the period, each against the same span one period earlier.
  *
  * No container: these are facts about the period named above them, not separable objects, and the
  * page behind them is a flat palette tone with nothing to separate from.
@@ -1073,6 +1082,7 @@ private fun HeadlineCount(
 @Composable
 private fun QuickFactsSection(
     uiState: AnalyticsUiState,
+    navController: NavController,
     gutter: Dp,
     columns: Int,
 ) {
@@ -1083,38 +1093,55 @@ private fun QuickFactsSection(
     // and "Most active day: 101 · 10 Mar" read as bare magnitudes. The same word already labels the
     // bars in DateRangeSection, so the unit is spelled the same way in both places.
     val plays = stringResource(Res.string.lower_plays)
+    val open: (LibraryDynamicPlaylistType) -> Unit = {
+        navController.navigate(LibraryDynamicPlaylistDestination(type = it.toStringParams()))
+    }
+    val start = uiState.periodStart
+    val end = uiState.periodEnd
+    val firstPlay = stats.longestSessionFirstPlay
+    val lastPlay = stats.longestSessionLastPlay
     val facts =
         listOf(
-            Triple(
+            QuickFact(
                 stringResource(Res.string.total_listened_time),
                 formatListeningTime(stats.listenedSeconds),
                 percentDelta(stats.listenedSeconds, prev?.listenedSeconds),
             ),
-            Triple(
+            QuickFact(
                 stringResource(Res.string.analytics_avg_per_day),
                 "${stats.playsPerActiveDay} $plays",
                 percentDelta(stats.playsPerActiveDay.toLong(), prev?.playsPerActiveDay?.toLong()),
             ),
-            Triple(
+            QuickFact(
                 stringResource(Res.string.analytics_busiest_day),
                 stats.busiestDay?.let { "${stats.busiestDayPlays} $plays · ${formatChartDayShort(it)}" } ?: "—",
                 percentDelta(stats.busiestDayPlays.toLong(), prev?.busiestDayPlays?.toLong()),
             ),
-            Triple(
+            QuickFact(
                 stringResource(Res.string.artists),
                 "${stats.distinctArtists}",
                 percentDelta(stats.distinctArtists.toLong(), prev?.distinctArtists?.toLong()),
             ),
             // Sessions: a break over 30 minutes starts a new one; see listeningSessions.
-            Triple(
+            QuickFact(
                 stringResource(Res.string.analytics_sessions),
                 "${stats.sessions}",
                 percentDelta(stats.sessions.toLong(), prev?.sessions?.toLong()),
+                if (start != null && end != null) {
+                    { open(LibraryDynamicPlaylistType.Sessions(start, end, uiState.dayRange.takeIf { uiState.customRange == null })) }
+                } else {
+                    null
+                },
             ),
-            Triple(
+            QuickFact(
                 stringResource(Res.string.analytics_longest_session),
                 stats.longestSessionDay?.let { "${formatListeningTime(stats.longestSessionSeconds)} · ${formatChartDayShort(it)}" } ?: "—",
                 null,
+                if (firstPlay != null && lastPlay != null) {
+                    { open(LibraryDynamicPlaylistType.Session(firstPlay, lastPlay)) }
+                } else {
+                    null
+                },
             ),
         )
     Column {
@@ -1126,23 +1153,43 @@ private fun QuickFactsSection(
         ) {
             facts.chunked(columns).forEach { rowFacts ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    rowFacts.forEach { (label, value, delta) ->
+                    rowFacts.forEach { fact ->
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .then(
+                                        fact.onClick?.let { Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = it) } ?: Modifier,
+                                    ),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(label, style = typo().bodySmall, maxLines = 2)
+                            Text(fact.label, style = typo().bodySmall, maxLines = 2)
                             Row(
                                 verticalAlignment = Alignment.Bottom,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(value, style = typo().labelMedium, color = Color.White, maxLines = 2)
-                                if (delta != null) {
+                                // Weighted without filling, so a value of two lines leaves the arrow its place.
+                                Text(
+                                    fact.value,
+                                    style = typo().labelMedium,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (fact.delta != null) {
                                     Text(
-                                        text = if (delta >= 0) "+$delta%" else "$delta%",
+                                        text = if (fact.delta >= 0) "+${fact.delta}%" else "${fact.delta}%",
                                         style = typo().bodySmall,
                                         color = seed,
                                         maxLines = 1,
+                                    )
+                                }
+                                if (fact.onClick != null) {
+                                    Icon(
+                                        imageVector = SimpIcons.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.7f),
+                                        modifier = Modifier.padding(bottom = 2.dp).size(18.dp),
                                     )
                                 }
                             }

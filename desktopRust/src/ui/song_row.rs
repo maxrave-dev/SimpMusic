@@ -50,7 +50,6 @@ struct Seen {
     stored: Option<StoredSong>,
     selecting: bool,
     selected: bool,
-    plays_next: bool,
 }
 
 impl Seen {
@@ -62,7 +61,6 @@ impl Seen {
             stored: songs::stored(id, cx),
             selecting: picked.is_some_and(Selection::is_active),
             selected: picked.is_some_and(|picked| picked.is_active() && picked.has(track)),
-            plays_next: songs::plays_next(cx),
         }
     }
 }
@@ -175,7 +173,7 @@ pub fn song_row(
     let queued = track.clone();
     let (track, menu) = (track.clone(), options.menu);
     if !options.still {
-        row = row.on_swipe(seen.plays_next, move |_, cx| {
+        row = row.on_swipe(move |_, cx| {
             songs::add_to_queue(vec![queued.clone()], cx);
         });
     }

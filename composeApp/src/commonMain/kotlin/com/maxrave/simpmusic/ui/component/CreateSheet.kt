@@ -306,16 +306,17 @@ internal fun SheetHandle() {
     }
 }
 
-/** Name a new local playlist. Shared by Library's create tile and the Create sheet. */
+/** Name a new local playlist, [initialName] standing there first. Shared by everything that makes one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateLocalPlaylistSheet(
     onDismiss: () -> Unit,
     onCreate: (String) -> Unit,
+    initialName: String = "",
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
-    var newTitle by remember { mutableStateOf("") }
+    var newTitle by remember { mutableStateOf(initialName) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,

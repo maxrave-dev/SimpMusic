@@ -106,6 +106,8 @@ fn list_name(list: &str) -> &'static str {
         ("top_tracks", "top_tracks"),
         ("top_artists", "top_artists"),
         ("top_albums", "top_albums"),
+        ("sessions_", "listening_sessions"),
+        ("session_", "listening_session"),
     ] {
         if list.starts_with(prefix) {
             return name;
@@ -138,6 +140,14 @@ mod tests {
             (
                 Route::Collection("top_tracks_WEEK_1_2".into()),
                 "top_tracks",
+            ),
+            (
+                Route::Collection("sessions_LAST_7_DAYS_2026-12-15_2026-12-21".into()),
+                "listening_sessions",
+            ),
+            (
+                Route::Collection("session_2026-12-21T20:18:03_2026-12-21T22:03:09".into()),
+                "listening_session",
             ),
             (
                 Route::Collection("something_new".into()),

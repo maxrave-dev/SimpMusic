@@ -255,6 +255,7 @@ pub struct Fact {
     label: SharedString,
     value: SharedString,
     change: Option<i64>,
+    open: Option<(ElementId, Click)>,
 }
 impl Fact {
     pub fn new(
@@ -266,36 +267,73 @@ impl Fact {
             label: label.into(),
             value: value.into(),
             change,
+            open: None,
         }
+    }
+    /// Leads to what the figure counts.
+    pub fn on_open(
+        mut self,
+        id: impl Into<ElementId>,
+        open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.open = Some((id.into(), Box::new(open)));
+        self
     }
 }
 impl RenderOnce for Fact {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .child(Text::new(self.label).role(Role::BodySmall).lines(2))
-            .child(
-                row(cx)
-                    .items_end()
-                    .gap(px(8.))
-                    .child(
-                        div().min_w_0().child(
-                            Text::new(self.value)
-                                .role(Role::LabelMedium)
-                                .color(white())
-                                .lines(2),
-                        ),
-                    )
-                    .children(
-                        self.change.map(|moved| {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let more = self.open.is_some().then(|| {
+            div().flex_shrink_0().pb(px(2.)).child(icon(
+                Icon::KeyboardArrowRight,
+                18.,
+                white().opacity(0.7),
+            ))
+        });
+        let face =
+            div()
+                .relative()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(Text::new(self.label.clone()).role(Role::BodySmall).lines(2))
+                .child(
+                    row(cx)
+                        .items_end()
+                        .gap(px(8.))
+                        .child(
+                            div().min_w_0().child(
+                                Text::new(self.value)
+                                    .role(Role::LabelMedium)
+                                    .color(white())
+                                    .lines(2),
+                            ),
+                        )
+                        .children(self.change.map(|moved| {
                             div().flex_shrink_0().child(change(moved, Role::BodySmall))
-                        }),
-                    ),
-            )
+                        }))
+                        .children(more),
+                );
+        let fact = div().flex_1().min_w_0();
+        match self.open {
+            None => fact.child(face),
+            Some((id, open)) => fact.child(
+                Clickable {
+                    id,
+                    label: self.label,
+                    face,
+                    ink: white(),
+                    radius: 8.,
+                    dense: true,
+                    disabled: false,
+                    glass: false,
+                    checked: None,
+                    click: Some(open),
+                }
+                .render(window, cx)
+                .w_full(),
+            ),
+        }
     }
 }
 

@@ -319,6 +319,11 @@ fn command(archived: bool) -> (Command, Option<PathBuf>) {
     if let Some(path) = mpv {
         cmd.arg(option("-Dmpv.bundled.path=", path));
     }
+    // The program AI apps speak to lies beside this one. run.sh names its own, which the server inherits.
+    if packaged && let Some(exe) = &exe {
+        let name = format!("simpmusic-mcp{}", env::consts::EXE_SUFFIX);
+        cmd.env("SIMPMUSIC_MCP", exe.with_file_name(name));
+    }
     // Out of a build folder it is ours, whatever profile it was built with: the statistics count it apart.
     if !packaged {
         cmd.arg("-Dsimpmusic.dev=true");

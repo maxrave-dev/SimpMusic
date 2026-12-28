@@ -189,7 +189,6 @@ class NowPlayingContentState(
 @Stable
 class NowPlayingContentActions(
     val onUIEvent: (UIEvent) -> Unit,
-    val onSeekToQueueIndex: (Int) -> Unit,
     val onArtworkBitmap: (ImageBitmap) -> Unit,
     val onSliderChange: (Float) -> Unit,
     val onSliderChangeFinished: () -> Unit,
@@ -212,10 +211,5 @@ class NowPlayingContentActions(
     val onEnterFullscreenVideo: () -> Unit,
     val onDismiss: () -> Unit,
     val onToolbarVisibilityChange: (Boolean) -> Unit,
-    /** Reorders the queue. `from`/`to` are absolute indices into [NowPlayingContentState.artworkQueue]. */
-    val onMoveQueueItem: (from: Int, to: Int) -> Unit,
-    /** Removes one queue entry. `index` is an absolute index into [NowPlayingContentState.artworkQueue]. */
-    val onRemoveQueueItem: (index: Int) -> Unit,
-    /** Opens the full song sheet for one queue entry; `index` is absolute, as above. */
-    val onQueueItemMore: (index: Int, track: Track) -> Unit,
+    val onQueueItemMore: (Track) -> Unit,
 )

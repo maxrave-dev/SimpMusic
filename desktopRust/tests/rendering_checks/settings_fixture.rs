@@ -55,8 +55,12 @@ impl Kept {
     /// The answer to a request under /settings.
     pub fn answer(&self, path: &str, body: &Value) -> Option<(&'static str, Value)> {
         let (route, query) = path.split_once('?').unwrap_or((path, ""));
-        let part = route.strip_prefix("/settings")?;
         let ok = json!({ "ok": true });
+        if let Some(part) = route.strip_prefix("/ai-tools") {
+            self.change(|kept| answer_ai_tools(&mut kept["aiTools"], part, body));
+            return Some(("application/json", ok));
+        }
+        let part = route.strip_prefix("/settings")?;
         let answer = match part {
             "" if body.is_null() => {
                 let seen = query.strip_prefix("seen=").and_then(|it| it.parse().ok());
@@ -356,6 +360,31 @@ fn values() -> Value {
     values.into()
 }
 
+/// What an AI app on this computer starts.
+pub const COMMAND: &str = "/Applications/SimpMusic.app/Contents/MacOS/simpmusic-mcp";
+pub const KEY: &str = "smp_7Qd4_A_KEY_FOR_CHECKS_ONLY_x9";
+
+/// The door opens at once, with an address and a key, while both switches are on.
+fn answer_ai_tools(kept: &mut Value, part: &str, body: &Value) {
+    if part == "/settings" {
+        for (name, value) in body.as_object().expect("the switches") {
+            kept[name] = value.clone();
+        }
+    }
+    let open = kept["enabled"] == true && kept["otherDevices"] == true;
+    kept["door"] = if open { "on" } else { "off" }.into();
+    kept["addresses"] = if open {
+        json!(["computer.local"])
+    } else {
+        json!([])
+    };
+    kept["key"] = match (open, part) {
+        (false, _) => Value::Null,
+        (true, "/new-key") => "smp_9new_ANOTHER_KEY_FOR_CHECKS_z1".into(),
+        (true, _) => KEY.into(),
+    };
+}
+
 fn document() -> Value {
     let named = |pairs: &[(&str, &str)]| -> Vec<Value> {
         pairs
@@ -402,6 +431,10 @@ fn document() -> Value {
             { "id": "UC2", "name": "Another one", "thumbnail": null },
         ],
         "importing": null,
+        "aiTools": {
+            "enabled": false, "library": false, "history": false, "otherDevices": false, "door": "off", "port": 2608,
+            "addresses": [], "key": null, "command": COMMAND, "arguments": [], "lastCaller": null, "lastCallAt": null,
+        },
         "options": {
             "languages": named(&[("en-US", "English"), ("vi-VN", "Tiếng Việt"), ("it-IT", "Italiano"), ("de-DE", "Deutsch"),
                 ("ru-RU", "Русский"), ("tr-TR", "Türkçe"), ("fi-FI", "Suomi"), ("he-IL", "עברית"), ("ar-SA", "العربية")]),

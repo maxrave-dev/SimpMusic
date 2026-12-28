@@ -174,7 +174,10 @@ impl Render for Create {
                     t!(create_playlist_description),
                 )
                 .on_click(move |_, _, cx| {
-                    me.close_then(Rc::new(|_, cx| playlist::create(None, cx)), cx)
+                    me.close_then(
+                        Rc::new(|_, cx| playlist::create(SharedString::default(), None, cx)),
+                        cx,
+                    )
                 }),
             )
             .child(

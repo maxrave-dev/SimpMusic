@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic.server.route.player
 
+import com.maxrave.data.lyrics.LyricsQuery
+import com.maxrave.data.lyrics.SourceLyrics
 import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -56,12 +58,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-
-// The keys SettingsViewModel keeps the two switches of the lyrics background under.
-
-private const val SOURCE_TIMEOUT_MS = 12_000L
 
 /** How far apart the bass of a song is told, which is one slot of BassEnvelope. */
 private const val BASS_STEP_MS = 25L
@@ -178,6 +175,7 @@ internal fun Route.lyricsRoutes(
     lyrics: LyricsCanvasRepository,
     romanizer: LyricsRomanizerRepository,
     handler: MediaPlayerHandler,
+    sourceLyrics: SourceLyrics,
 ) {
     route("/lyrics") {
         install(HttpRequestLifecycle) { cancelCallOnClose = true }
@@ -203,13 +201,9 @@ internal fun Route.lyricsRoutes(
         }
         post("/source") {
             val request = call.receiveText().decodeBody<LyricsLookupDto>()
-            val source = sourceFor(request.source)
-            val found =
-                withTimeoutOrNull(SOURCE_TIMEOUT_MS) { loadLyrics(lyrics, settings, source, request) }
-                    ?.takeUnless { it.lyrics.lines.isNullOrEmpty() }
-            val id = found?.lyrics?.id
-            val deleted = id != null && lyrics.isLyricsDeleted(request.videoId, source.name, id)
-            call.respondJson(found.takeUnless { deleted })
+            val query = LyricsQuery(request.videoId, request.title, request.artist, request.artists, request.duration)
+            val found = sourceLyrics.ask(sourceFor(request.source), query)
+            call.respondJson(found?.let { LyricsLookupAnswer(it.lyrics, it.translation) })
         }
         post("/search") {
             val request = call.receiveText().decodeBody<LyricsLookupDto>()
@@ -242,11 +236,7 @@ internal fun Route.lyricsRoutes(
             call.respondJson(request.text.map { line -> romanizer.romanize(line, languages) })
         }
         get("/translation/simpmusic") {
-            val videoId = call.query("videoId")
-            val found = lyrics.getSimpMusicTranslatedLyrics(videoId, call.query("language")).firstOrNull { it is Resource.Success }?.data
-            val id = found?.id
-            val deleted = id != null && lyrics.isLyricsDeleted(videoId, LyricsSource.SIMPMUSIC.name, id)
-            call.respondJson(found.takeUnless { deleted })
+            call.respondJson(sourceLyrics.simpMusicTranslation(call.query("videoId"), call.query("language")))
         }
         post("/translation/ai") {
             val request = call.receiveText().decodeBody<TranslateLyricsDto>()
@@ -327,29 +317,3 @@ private suspend fun DataStoreManager.aiTranslationEnabled(): Boolean =
     useAITranslation.first() == TRUE &&
         enableTranslateLyric.first() == FALSE &&
         (aiApiKey.first().isNotEmpty() || aiProvider.first() == DataStoreManager.AI_PROVIDER_KILO)
-
-private suspend fun loadLyrics(
-    lyrics: LyricsCanvasRepository,
-    settings: DataStoreManager,
-    source: LyricsSource,
-    request: LyricsLookupDto,
-): LyricsLookupAnswer? {
-    if (source == LyricsSource.YOUTUBE) {
-        val captions =
-            lyrics
-                .getYouTubeCaption(settings.youtubeSubtitleLanguage.first(), request.videoId, settings.youtubeAutoCaptions.first())
-                .firstOrNull()
-                ?.data ?: return null
-        return LyricsLookupAnswer(captions.first, captions.second)
-    }
-    val asked =
-        when (source) {
-            LyricsSource.SIMPMUSIC -> lyrics.getSimpMusicLyrics(request.videoId)
-            LyricsSource.SPOTIFY ->
-                lyrics.getSpotifyLyrics(settings, "${request.title} ${request.artist}", request.duration, request.title, request.artists)
-            LyricsSource.LRCLIB -> lyrics.getLrclibLyricsData(request.artist, request.title, request.duration)
-            LyricsSource.BETTER_LYRICS -> lyrics.getBetterLyrics(request.artist, request.title, request.duration)
-            else -> lyrics.getLyricsFrom(source, request.title, request.artist, request.duration)
-        }
-    return asked.firstOrNull { it is Resource.Success }?.data?.let { LyricsLookupAnswer(it) }
-}

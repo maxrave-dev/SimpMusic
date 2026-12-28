@@ -330,8 +330,6 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="play_video_instead_of_audio_warning">פעולה זו תמחק את מטמון הנגן. להמשיך?</string>
     <string name="quality_video">איכות וידאו</string>
     <string name="add_to_queue">הוסף לתור</string>
-    <string name="add_to_queue_disabled_radio">הוסף לתור (מושבת כאשר רדיו או מיקס מתנגן)</string>
-    <string name="add_to_queue_disabled_endless">הוסף לתור (מושבת כאשר 'תור ללא הפסקה' מופעל)</string>
     <string name="download_disabled_live">הורד (מושבת עבור שידורים חיים)</string>
     <string name="added_to_queue">נוסף לתור</string>
     <string name="new_release">שחרור חדש</string>
@@ -520,7 +518,6 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="lyrics_provider_lrc">מילים מסופקות על ידי LRCLIB</string>
     <string name="sync_first">סנכרן את הפלייליסט הזה ל-YouTube Music קודם</string>
     <string name="endless_queue">תור ללא הפסקה</string>
-    <string name="continue_playing">המשך לנגן</string>
     <string name="continue_playing_endless_subtitle">מוסיף שירים דומים אוטומטית כשתור ההשמעה נגמר</string>
     <string name="do_not_show_again">אל תציג שוב</string>
     <string name="auto_check_for_update">בדיקת עדכונים אוטומטית</string>

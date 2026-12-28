@@ -17,6 +17,7 @@
  * hosting service or app store.
  */
 
+mod ai_view;
 pub mod dialogs;
 pub mod home;
 pub mod lyrics;

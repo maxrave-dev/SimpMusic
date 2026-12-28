@@ -20,8 +20,6 @@
 package com.maxrave.simpmusic.server.route.player
 
 import com.maxrave.domain.data.model.browse.album.Track
-import com.maxrave.domain.repository.LocalPlaylistRepository
-import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.simpmusic.server.bridge.PlayEndpointDto
 import com.maxrave.simpmusic.server.bridge.PlayQueueDto
 import com.maxrave.simpmusic.server.bridge.PlayerBridge
@@ -43,7 +41,7 @@ internal data class PlayTrackDto(val track: Track, val name: String? = null)
 @Serializable
 internal data class VolumeDto(val volume: Float)
 
-internal fun Route.playbackRoutes(bridge: PlayerBridge, playlists: PlaylistRepository, localPlaylists: LocalPlaylistRepository) {
+internal fun Route.playbackRoutes(bridge: PlayerBridge) {
     postCommand("/play/song") { body ->
         val (card, name) = body.decodeBody<PlaySongDto>()
         if (card.videoId.isNullOrBlank()) throw HttpFailure(HttpStatusCode.BadRequest, "Video id is required")
@@ -60,7 +58,7 @@ internal fun Route.playbackRoutes(bridge: PlayerBridge, playlists: PlaylistRepos
         if (!queue.shuffle && queue.index !in queue.tracks.indices) {
             throw HttpFailure(HttpStatusCode.BadRequest, "Track index is out of range")
         }
-        bridge.playQueue(queue, playlists, localPlaylists)
+        bridge.playQueue(queue)
     }
     postCommand("/play/endpoint") { body -> bridge.playEndpoint(body.decodeBody<PlayEndpointDto>()) }
     postCommand("/player/play-pause") { bridge.playPause() }

@@ -20,8 +20,11 @@
 //! The lists the library makes itself.
 
 use super::{Client, Request};
-use crate::models::library::{ArtistRow, PlayedAlbum, PlayedArtist, PlayedTrack, SongList};
-use jiff::civil::Date;
+use crate::models::{
+    analytics::{ListeningSession, SessionSongs},
+    library::{ArtistRow, PlayedAlbum, PlayedArtist, PlayedTrack, SongList},
+};
+use jiff::civil::{Date, DateTime};
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
@@ -67,7 +70,7 @@ pub struct Days {
 }
 
 /// Without `days` it follows the period Analytics shows.
-fn top<T: DeserializeOwned + Send + 'static>(
+fn of_days<T: DeserializeOwned + Send + 'static>(
     client: &Client,
     path: &str,
     days: Option<Days>,
@@ -86,15 +89,28 @@ fn top<T: DeserializeOwned + Send + 'static>(
 }
 
 pub fn top_tracks(client: &Client, days: Option<Days>) -> Request<Vec<PlayedTrack>> {
-    top(client, "/collection/top-tracks", days)
+    of_days(client, "/collection/top-tracks", days)
 }
 
 pub fn top_artists(client: &Client, days: Option<Days>) -> Request<Vec<PlayedArtist>> {
-    top(client, "/collection/top-artists", days)
+    of_days(client, "/collection/top-artists", days)
 }
 
 pub fn top_albums(client: &Client, days: Option<Days>) -> Request<Vec<PlayedAlbum>> {
-    top(client, "/collection/top-albums", days)
+    of_days(client, "/collection/top-albums", days)
+}
+
+/// The newest first.
+pub fn sessions(client: &Client, days: Days) -> Request<Vec<ListeningSession>> {
+    of_days(client, "/collection/sessions", Some(days))
+}
+
+/// The session between two of its plays, the first and the last.
+pub fn session(client: &Client, first: DateTime, last: DateTime) -> Request<SessionSongs> {
+    client.get(
+        "/collection/session",
+        &[("first", &first.to_string()), ("last", &last.to_string())],
+    )
 }
 
 pub fn pause_downloads(client: &Client) -> Request<()> {
@@ -141,6 +157,10 @@ mod tests {
             (
                 asked(|client| recap(client, 2026, 3)),
                 "/collection/recap?year=2026&month=3",
+            ),
+            (
+                asked(|client| sessions(client, picked.unwrap())),
+                "/collection/sessions?start=2026-08-01&end=2026-08-31&whole=true",
             ),
         ] {
             assert_eq!(address, expected);

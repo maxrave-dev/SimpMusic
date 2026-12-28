@@ -237,11 +237,10 @@ impl RenderOnce for ArtworkTile {
                                                     .ceil()
                                                     as u32;
                                                 art.update(cx, |cache, cx| {
+                                                    let key = cache.key(url, w, h);
                                                     cache
                                                         .load(
-                                                            &Resource::Embedded(
-                                                                format!("{w}x{h} {url}").into(),
-                                                            ),
+                                                            &Resource::Embedded(key.into()),
                                                             window,
                                                             cx,
                                                         )

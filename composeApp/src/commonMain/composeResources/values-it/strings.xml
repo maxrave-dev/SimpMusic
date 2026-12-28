@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Questa azione eliminerà la cache del lettore. Continuare?</string>
     <string name="quality_video">Qualità video</string>
     <string name="add_to_queue">Aggiungi alla coda</string>
-    <string name="add_to_queue_disabled_radio">Aggiungi alla coda (disabilitato mentre è in riproduzione una radio o un mix)</string>
-    <string name="add_to_queue_disabled_endless">Aggiungi alla coda (disabilitato quando la coda infinita è abilitata)</string>
     <string name="download_disabled_live">Download (disabilitato per gli stream in diretta)</string>
     <string name="added_to_queue">Aggiunto alla coda</string>
     <string name="new_release">Nuova versione</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Testi forniti da LRCLIB</string>
     <string name="sync_first">Sincronizza prima questa playlist con YouTube Music</string>
     <string name="endless_queue">Coda infinita</string>
-    <string name="continue_playing">Riproduzione continua</string>
     <string name="continue_playing_endless_subtitle">Aggiunge automaticamente brani simili alla fine della coda</string>
     <string name="do_not_show_again">Non mostrare più</string>
     <string name="auto_check_for_update">Controllo automatico degli aggiornamenti</string>

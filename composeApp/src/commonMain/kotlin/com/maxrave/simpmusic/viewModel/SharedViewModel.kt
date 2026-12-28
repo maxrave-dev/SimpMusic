@@ -53,6 +53,7 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.entities.SongInfoEntity
 import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.model.canvas.CanvasResult
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.intent.GenericIntent
@@ -82,7 +83,6 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.mediaservice.handler.SleepTimerState
-import com.maxrave.domain.mediaservice.handler.addToQueueBlock
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.CacheRepository
@@ -97,7 +97,6 @@ import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
-import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.toLyrics
 import com.maxrave.domain.utils.toLyricsEntity
 import com.maxrave.domain.utils.toSongEntity
@@ -164,7 +163,7 @@ import simpmusic.composeapp.generated.resources.discord_login_failed
 import simpmusic.composeapp.generated.resources.lastfm_login_failed
 import simpmusic.composeapp.generated.resources.librefm_login_failed
 import simpmusic.composeapp.generated.resources.login_success
-import simpmusic.composeapp.generated.resources.play_next
+import simpmusic.composeapp.generated.resources.queue
 import simpmusic.composeapp.generated.resources.removed_from_youtube_liked
 import simpmusic.composeapp.generated.resources.shared
 import simpmusic.composeapp.generated.resources.updated
@@ -792,6 +791,7 @@ class SharedViewModel(
                             ?: -1L
                     _timeline.update { it.copy(total = seededTotal) }
                     state.songEntity?.let { track ->
+                        val source = mediaPlayerHandler.queueData.value?.data
                         _nowPlayingScreenData.value =
                             NowPlayingScreenData(
                                 nowPlayingTitle = track.title,
@@ -804,15 +804,8 @@ class SharedViewModel(
                                 canvasData = null,
                                 lyricsData = null,
                                 songInfoData = null,
-                                playlistName =
-                                    mediaPlayerHandler.queueData.value
-                                        ?.data
-                                        ?.playlistName ?: "",
-                                isRadioQueue =
-                                    mediaPlayerHandler.queueData.value
-                                        ?.data
-                                        ?.playlistId
-                                        ?.isEndlessQueueId() == true,
+                                playlistName = queueSourceName(source),
+                                isRadioQueue = source?.isRadio == true,
                             )
                     }
                     state.mediaItem.let { now ->
@@ -953,10 +946,11 @@ class SharedViewModel(
             val playlistNameJob =
                 launch {
                     mediaPlayerHandler.queueData.collectLatest { queue ->
+                        val sourceName = queueSourceName(queue?.data)
                         _nowPlayingScreenData.update {
                             it.copy(
-                                playlistName = queue?.data?.playlistName ?: "",
-                                isRadioQueue = queue?.data?.playlistId?.isEndlessQueueId() == true,
+                                playlistName = sourceName,
+                                isRadioQueue = queue?.data?.isRadio == true,
                             )
                         }
                     }
@@ -1486,7 +1480,6 @@ class SharedViewModel(
         index: Int? = null,
     ) {
         viewModelScope.launch {
-            mediaPlayerHandler.clearMediaItems()
             mediaPlayerHandler.onSongChosen(track.videoId)
             songRepository.insertSong(track.toSongEntity()).lastOrNull()?.let {
                 println("insertSong: $it")
@@ -2442,18 +2435,13 @@ class SharedViewModel(
         _recreateActivity.value = false
     }
 
+    private suspend fun queueSourceName(data: QueueData.Data?): String =
+        if (data?.playing?.queueSource == QueueSource.QUEUED) getString(Res.string.queue) else data?.playlistName.orEmpty()
+
     fun addListToQueue(listTrack: ArrayList<Track>) {
         viewModelScope.launch {
-            // A radio, a mix or an Endless queue has no end to append to, so a single song (the swipe
-            // on a song row) goes right after the current one instead.
-            val endlessQueue = dataStoreManager.endlessQueue.first() == TRUE
-            if (listTrack.size == 1 && mediaPlayerHandler.queueData.value.addToQueueBlock(endlessQueue) != null) {
-                mediaPlayerHandler.playNext(listTrack.first())
-                makeToast(getString(Res.string.play_next))
-            } else {
-                mediaPlayerHandler.loadMoreCatalog(listTrack)
-                makeToast(getString(Res.string.added_to_queue))
-            }
+            mediaPlayerHandler.addToQueue(listTrack)
+            makeToast(getString(Res.string.added_to_queue))
         }
     }
 

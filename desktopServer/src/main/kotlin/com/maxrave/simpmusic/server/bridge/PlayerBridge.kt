@@ -19,13 +19,14 @@
 
 package com.maxrave.simpmusic.server.bridge
 
-import com.maxrave.common.Config
-import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.common.MERGING_DATA_TYPE
+import com.maxrave.data.mediaservice.ListStart
+import com.maxrave.data.mediaservice.OutputChoice
+import com.maxrave.data.mediaservice.QueueStarter
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.download.DownloadProgress
-import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
+import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.extension.isVideo
@@ -35,23 +36,19 @@ import com.maxrave.domain.mediaservice.handler.ControlState
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.NowPlayingTrackState
 import com.maxrave.domain.mediaservice.handler.PlayerEvent
-import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.domain.mediaservice.player.CastFailure
+import com.maxrave.domain.mediaservice.player.MUSIC_BANDS
+import com.maxrave.domain.mediaservice.player.MUSIC_LEVELS_PER_SECOND
+import com.maxrave.domain.mediaservice.player.MusicLevels
 import com.maxrave.domain.mediaservice.player.OutputSwitcher
 import com.maxrave.domain.mediaservice.player.RemoteOutputs
-import com.maxrave.domain.repository.LocalPlaylistRepository
-import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
-import com.maxrave.domain.utils.Resource
-import com.maxrave.domain.utils.isEndlessQueueId
-import com.maxrave.domain.utils.isRadioQueueId
 import com.maxrave.domain.utils.toTrack
-import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.server.http.CardDto
 import com.maxrave.simpmusic.server.http.DownloadDto
@@ -73,10 +70,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,7 +82,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -121,13 +114,6 @@ internal fun DownloadProgress.toDto() =
 @Serializable
 internal data class QueueDto(val revision: Long, val tracks: List<Track>)
 
-/** A row of the queue as the client saw it: its place, and the song that stood there. */
-@Serializable
-internal data class QueueRowDto(val index: Int, val videoId: String)
-
-@Serializable
-internal data class QueueMoveDto(val from: Int, val to: Int, val videoId: String)
-
 /** Levels from 0 to 255 at the pace of the player's loadWaveform, 0 where nothing is known yet. */
 @Serializable
 internal data class WaveformDto(val bars: List<Int>, val isComplete: Boolean)
@@ -149,6 +135,8 @@ internal class PlayerBridge(
     private val songRepository: SongRepository,
     private val streamRepository: StreamRepository,
     private val switcher: OutputSwitcher,
+    private val outputChoice: OutputChoice,
+    private val queueStarter: QueueStarter,
     private val scope: CoroutineScope,
 ) {
     private val _timeline = MutableStateFlow(TimelineDto())
@@ -189,7 +177,6 @@ internal class PlayerBridge(
     private val _downloads = MutableSharedFlow<DownloadDto>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val downloads = _downloads.asSharedFlow()
 
-    private var playJob: Job? = null
     private var isLookingForReceivers = false
 
     init {
@@ -303,9 +290,8 @@ internal class PlayerBridge(
     fun playPause() = send(PlayerEvent.PlayPause)
 
     fun close() {
+        queueStarter.cancel()
         scope.launch {
-            playJob?.cancel()
-            playJob = null
             handler.resetSongAndQueue()
             handler.onPlayerEvent(PlayerEvent.Stop)
         }
@@ -341,169 +327,87 @@ internal class PlayerBridge(
         }
     }
 
-    fun playSong(card: CardDto, name: String) = launchPlay { startRadio(card.toContent().toTrack(), name) }
+    fun playSong(card: CardDto, name: String) {
+        queueStarter.start(::playFailure) { radio(card.toContent().toTrack(), name) }
+    }
 
     /** [name] is what the queue says it plays from; without one, the song's radio. */
-    fun playTrack(track: Track, name: String? = null) = launchPlay { startRadio(track, name) }
-
-    private suspend fun startRadio(track: Track, name: String? = null) {
-        Logger.i("Play", "radio of ${track.videoId}")
-        handler.reset()
-        handler.setQueueData(
-            QueueData.Data(
-                listTracks = listOf(track),
-                firstPlayedTrack = track,
-                playlistId = "RDAMVM${track.videoId}",
-                playlistName = name ?: "\"${track.title}\" Radio",
-                playlistType = PlaylistType.RADIO,
-            ),
-        )
-        handler.loadMediaItem(track, Config.SONG_CLICK, index = null)
+    fun playTrack(track: Track, name: String? = null) {
+        queueStarter.start(::playFailure) { radio(track, name) }
     }
 
-    fun playQueue(request: PlayQueueDto, playlists: PlaylistRepository, localPlaylists: LocalPlaylistRepository) =
-        launchPlay {
-            val id = request.playlistId
-            val localId = id?.takeIf { it.startsWith(LOCAL_PLAYLIST_ID) }?.removePrefix(LOCAL_PLAYLIST_ID)?.toLongOrNull()
-            if (request.shuffle && request.type == QueueKind.LOCAL_PLAYLIST && localId != null) {
-                val row = localPlaylists.getPlaylistRows(localId).randomOrNull()
-                    ?: throw IllegalStateException("Playlist is empty")
-                val track = songRepository.getSongById(row.songId).firstOrNull()?.toTrack()
-                    ?: throw IllegalStateException("Track not found")
-                currentCoroutineContext().ensureActive()
-                handler.reset()
-                handler.setQueueData(
-                    QueueData.Data(listOf(track), track, id, request.name, PlaylistType.LOCAL_PLAYLIST, ""),
-                )
-                handler.shufflePlaylist(row.id)
-                return@launchPlay
-            }
-
-            val album = request.type == QueueKind.ALBUM
-            val remoteId = id?.removePrefix("VL")
-            if (request.shuffle && (request.type == QueueKind.PLAYLIST || request.type == QueueKind.RADIO) &&
-                !remoteId.isNullOrBlank() && !AppNetwork.current.offlineOnly
-            ) {
-                val endpoint = playlists.getPlaylistData(remoteId, "%1\$s views").firstOrNull()?.data?.first?.shuffleEndpoint
-                    ?: YouTubeWatchEndpoint(
-                        playlistId = remoteId,
-                        params = if (remoteId.startsWith("RD")) "wAEB8gECGAE%3D" else "wAEB8gECKAE%3D",
-                    )
-                val result = songRepository.getRadioFromEndpoint(endpoint).firstOrNull()
-                val data = result?.data
-                if (result is Resource.Success && data != null && data.first.isNotEmpty()) {
-                    startQueue(data.first, 0, endpoint.playlistId, request.name, PlaylistType.RADIO, data.second, Config.RADIO_CLICK)
-                    return@launchPlay
-                }
-            }
-
-            val tracks = if (request.shuffle) request.tracks.shuffled() else request.tracks
-            val index = when {
-                !request.shuffle -> request.index
-                album -> tracks.indices.random()
-                else -> 0
-            }
+    fun playQueue(request: PlayQueueDto) {
+        queueStarter.start(::playFailure) {
             val type = when (request.type) {
-                QueueKind.ALBUM -> if (request.shuffle) PlaylistType.PLAYLIST else PlaylistType.ALBUM
-                QueueKind.LOCAL_PLAYLIST -> PlaylistType.LOCAL_PLAYLIST
-                QueueKind.RADIO -> if (request.shuffle) PlaylistType.PLAYLIST else PlaylistType.RADIO
-                QueueKind.PLAYLIST -> PlaylistType.PLAYLIST
+                QueueKind.PLAYLIST -> ListStart.Kind.PLAYLIST
+                QueueKind.ALBUM -> ListStart.Kind.ALBUM
+                QueueKind.LOCAL_PLAYLIST -> ListStart.Kind.LOCAL_PLAYLIST
+                QueueKind.RADIO -> ListStart.Kind.RADIO
             }
-            startQueue(
-                tracks, index, if (album) remoteId else id, request.name, type,
-                request.continuation.takeUnless { request.shuffle },
-                when {
-                    album -> Config.ALBUM_CLICK
-                    type == PlaylistType.RADIO -> Config.RADIO_CLICK
-                    else -> Config.PLAYLIST_CLICK
-                },
-            )
+            list(ListStart(request.tracks, request.index, request.playlistId, request.name, type, request.continuation, request.shuffle))
         }
-
-    private suspend fun startQueue(
-        tracks: List<Track>,
-        index: Int,
-        playlistId: String?,
-        name: String?,
-        type: PlaylistType,
-        continuation: String?,
-        click: String,
-    ) {
-        currentCoroutineContext().ensureActive()
-        val track = tracks[index]
-        Logger.i("Play", "${tracks.size} songs of $playlistId from ${track.videoId}")
-        handler.reset()
-        handler.setQueueData(QueueData.Data(tracks, track, playlistId, name, type, continuation))
-        handler.loadMediaItem(track, click, index)
     }
 
-    fun playEndpoint(request: PlayEndpointDto) =
-        launchPlay {
-            val endpoint = request.endpoint.toEndpoint()
-            val result = songRepository.getRadioFromEndpoint(endpoint).firstOrNull()
-            currentCoroutineContext().ensureActive()
-            val data = result?.data
-            val track = data?.first?.firstOrNull()
-            if (result !is Resource.Success || data == null || track == null) {
-                _toasts.tryEmit(ToastDto("error", result?.message ?: "No tracks found"))
-                return@launchPlay
-            }
-
-            val isRadio = endpoint.playlistId?.isRadioQueueId() == true
-            startQueue(
-                data.first, 0, endpoint.playlistId, request.name,
-                if (isRadio) PlaylistType.RADIO else PlaylistType.PLAYLIST,
-                data.second, if (isRadio) Config.RADIO_CLICK else Config.PLAYLIST_CLICK,
-            )
-        }
+    fun playEndpoint(request: PlayEndpointDto) {
+        queueStarter.start(::playFailure) { endpoint(request.endpoint.toEndpoint(), request.name) }
+    }
 
     private fun publishQueue(queue: QueueData?, isEndless: Boolean) {
-        val tracks = queue?.data?.listTracks.orEmpty()
-        if (tracks !== queueTracks.tracks) queueTracks = QueueDto(queueTracks.revision + 1, tracks)
+        val data = queue?.data
+        val tracks = data?.reachable.orEmpty()
+        val playingIndex = data?.playingRowId?.let { id -> tracks.indexOfFirst { it.rowId == id } } ?: -1
+        if (tracks !== queueTracks.tracks && tracks != queueTracks.tracks) queueTracks = QueueDto(queueTracks.revision + 1, tracks)
         _queue.value =
             QueueEventDto(
                 revision = queueTracks.revision,
-                index = handler.currentOrderIndex(),
-                name = queue?.data?.playlistName,
-                isRadio = queue?.data?.playlistId?.isEndlessQueueId() == true,
+                index = if (playingIndex >= 0) playingIndex else handler.currentOrderIndex(),
+                name = data?.playlistName,
+                isRadio = data?.isRadio == true,
                 isEndless = isEndless,
                 canLoadMore = queue?.queueState == QueueData.StateSource.STATE_INITIALIZED,
                 isLoadingMore = queue?.queueState == QueueData.StateSource.STATE_INITIALIZING,
+                playingRowId = data?.playingRowId,
+                undoCount = data?.undoCount ?: 0,
+                fromQueue = data?.playing?.queueSource == QueueSource.QUEUED,
             )
     }
 
-    fun playFromQueue(row: QueueRowDto) {
-        scope.launch {
-            // A radio drops songs it has played off the front, so the row may stand further up than the client saw it.
-            val tracks = handler.queueData.value?.data?.listTracks.orEmpty()
-            val index =
-                tracks
-                    .take((row.index + 1).coerceAtLeast(0))
-                    .indexOfLast { it.videoId == row.videoId }
-                    .takeIf { it >= 0 }
-                    ?: tracks.indexOfFirst { it.videoId == row.videoId }
-            if (index >= 0) handler.playMediaItemInMediaSource(index)
-        }
+    /** The song's [MusicLevels] from [fromMs] on, slot after slot, one band after the other, as far as they are measured. */
+    fun musicLevels(videoId: String, fromMs: Long, durationMs: Long): List<Int> {
+        val step = 1000L / MUSIC_LEVELS_PER_SECOND
+        fun read() = (fromMs until fromMs + durationMs step step).map { handler.player.musicLevels(videoId, it) }
+        var levels = read()
+        if (levels.all { it == null }) return emptyList()
+        // Asking has them loaded, and they can come in halfway through.
+        if (levels.first() == null) levels = read()
+        return levels.dropLastWhile { it == null }.flatMap { slot -> (slot ?: FloatArray(MUSIC_BANDS)).map { (it * 100f).roundToInt() } }
     }
 
-    suspend fun moveInQueue(move: QueueMoveDto) =
-        withContext(Dispatchers.Main) {
-            requireRow(move.from, move.videoId)
-            handler.swap(move.from, move.to)
-        }
-
-    suspend fun removeFromQueue(row: QueueRowDto) =
-        withContext(Dispatchers.Main) {
-            requireRow(row.index, row.videoId)
-            handler.removeMediaItem(row.index)
-        }
-
-    /** Moving or removing goes by place: once another song stands there, it must not be the one that goes. */
-    private fun requireRow(index: Int, videoId: String) {
-        if (handler.queueData.value?.data?.listTracks?.getOrNull(index)?.videoId != videoId) {
-            throw HttpFailure(HttpStatusCode.Conflict, "The queue has changed")
-        }
+    fun playFromQueue(rowId: Long) {
+        // What was asked for before and is still being looked up must not take the row's place.
+        queueStarter.cancel()
+        handler.playQueueRow(rowId)
     }
+
+    suspend fun moveInQueue(rowId: Long, afterRowId: Long) =
+        editQueue { handler.moveQueueRow(rowId, afterRowId) }
+
+    suspend fun removeFromQueue(rowIds: Set<Long>) =
+        editQueue { handler.removeFromQueue(rowIds) }
+
+    suspend fun moveRowsUp(rowIds: Set<Long>) =
+        editQueue { handler.moveQueueRowsUp(rowIds) }
+
+    suspend fun clearQueued() = editQueue { handler.clearQueued() }
+
+    fun undo() = handler.undoQueueRemoval()
+
+    fun reshuffle() = handler.reshuffleQueue()
+
+    private suspend fun editQueue(edit: suspend () -> Boolean): Unit =
+        withContext(Dispatchers.Main) {
+            if (!edit()) throw HttpFailure(HttpStatusCode.Conflict, "The queue has changed")
+        }
 
     fun loadMoreOfQueue() {
         scope.launch {
@@ -570,11 +474,7 @@ internal class PlayerBridge(
     }
 
     fun selectOutput(id: String) {
-        scope.launch {
-            // The pick would route a player here that is not the one playing.
-            if (RemoteOutputs.lanDevices.value.any { it.connected }) scope.launch { switcher.disconnectLan() }
-            handler.player.selectAudioOutput(id)
-        }
+        scope.launch { outputChoice.select(id) }
     }
 
     fun connectReceiver(id: String) = switcher.switchToLan(id, leaveGoogle = null)
@@ -583,22 +483,8 @@ internal class PlayerBridge(
         scope.launch { handler.onPlayerEvent(event) }
     }
 
-    private fun launchPlay(load: suspend () -> Unit) {
-        scope.launch {
-            playJob?.cancel()
-            playJob =
-                launch {
-                    try {
-                        load()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        currentCoroutineContext().ensureActive()
-                        Logger.e("DesktopServer", "Play command failed (${error.javaClass.simpleName})")
-                        _toasts.tryEmit(ToastDto("error", error.message ?: "Could not play track"))
-                    }
-                }
-        }
+    private fun playFailure(message: String) {
+        _toasts.tryEmit(ToastDto("error", message))
     }
 }
 

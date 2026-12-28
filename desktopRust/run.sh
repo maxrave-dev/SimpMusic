@@ -129,6 +129,14 @@ if [ -z "${SIMPMUSIC_SERVER_LIB:-}" ]; then
     rm -rf desktopServer/build/install/desktopServer
     ./gradlew :desktopServer:installDist
   fi
+  if [ $hot = yes ]; then
+    # For the next one, while this one runs (src/hot/kotlin.rs). Gradle becomes the program itself, to be ended with it,
+    # and does without what is set for the server further down: it would look for its own files in the other home.
+    export SIMPMUSIC_HOT_JAVA_HOME="${JAVA_HOME:-}"
+    export SIMPMUSIC_HOT_SERVER_BUILD='cd .. && rm -rf desktopServer/build/install/next && unset JAVA_TOOL_OPTIONS JAVA_HOME
+if [ -n "$SIMPMUSIC_HOT_JAVA_HOME" ]; then export JAVA_HOME="$SIMPMUSIC_HOT_JAVA_HOME"; fi
+exec ./gradlew --console=plain :desktopServer:installDist -PserverFolder=build/install/next 1>&2'
+  fi
 fi
 
 # Everything that can fail comes before the data is touched.
@@ -142,7 +150,16 @@ if [ $prebuilt = no ]; then
   else
     cargo build --release --locked --bin simpmusic-desktop-rust
   fi
+  # What AI apps talk to (Settings, AI apps). The app does without it when it does not build.
+  mcp_target="${CARGO_TARGET_DIR:-$PWD/target}/mcp"
+  if cargo build --locked --manifest-path mcp/Cargo.toml --target-dir "$mcp_target"; then
+    export SIMPMUSIC_MCP="$mcp_target/debug/simpmusic-mcp"
+  else
+    echo "simpmusic-mcp did not build: AI apps cannot connect in this run." >&2
+  fi
   cd ..
+elif [ -x desktopRust/prebuilt/simpmusic-mcp ]; then
+  export SIMPMUSIC_MCP="$PWD/desktopRust/prebuilt/simpmusic-mcp"
 fi
 
 home="$HOME/Library/SimpMusicRustTest"

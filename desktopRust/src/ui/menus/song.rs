@@ -21,8 +21,8 @@
 
 use super::{
     Act, Host, Me, Menu, ShareKind, SongMenu, ask, begin_pictures, block, client, end, facts, host,
-    leave, lyrics, picture, playlists, post, post_for, queue_row, share, share_image, simple,
-    sleep, wire::Download,
+    leave, lyrics, picture, playlists, post_for, queue_row, share, share_image, simple, sleep,
+    wire::Download,
 };
 use crate::{
     api::{
@@ -37,7 +37,10 @@ use crate::{
         tip::Tipped,
     },
     icons::Icon,
-    models::{home::Endpoint, track::Track},
+    models::{
+        home::Endpoint,
+        track::{QueueSource, Track},
+    },
     t,
     theme::{self, Theme, typography::Role},
     ui::{nav::Route, play::radio_name, session, songs},
@@ -62,6 +65,8 @@ pub(super) struct SongSheet {
     asked: Asking,
     reading: Task<()>,
     _stored: Subscription,
+    /// Its place in the queue decides what can be done with it.
+    _queue: Option<Subscription>,
 }
 
 pub(super) fn open(track: &Track, menu: SongMenu, cx: &mut App) {
@@ -92,6 +97,8 @@ pub(super) fn open(track: &Track, menu: SongMenu, cx: &mut App) {
 impl SongSheet {
     fn new(me: Me, song: Song, menu: SongMenu, cx: &mut Context<Self>) -> Self {
         let stored = cx.observe(&songs::store(cx), |this, _, cx| this.read(cx));
+        let now = menu.queue_row.as_ref().and_then(|(_, now)| now.upgrade());
+        let queue = now.map(|now| cx.observe(&now, |_, _, cx| cx.notify()));
         Self {
             me,
             song,
@@ -101,6 +108,7 @@ impl SongSheet {
             asked: Asking::StopSleeping,
             reading: Task::ready(()),
             _stored: stored,
+            _queue: queue,
         }
     }
 
@@ -188,16 +196,6 @@ impl SongSheet {
                 ask(cx);
             },
         );
-    }
-
-    /// Acts on the queue row the menu was opened from, if it still holds this song.
-    fn move_row(&self, index: usize, action: &str, cx: &mut App) {
-        post(
-            |client| api::menu::queue_row(client, index, &self.song.video_id, action),
-            cx,
-            |_| {},
-        );
-        self.me.close(cx);
     }
 
     fn dislike(&mut self, disliked: bool, cx: &mut Context<Self>) {
@@ -292,44 +290,72 @@ impl SongSheet {
         }
     }
 
-    fn queue_rows(&self, index: usize, facts: &Facts, cx: &mut Context<Self>) -> Vec<SheetRow> {
-        let row = |id: &'static str, symbol, label, action: &'static str| {
-            SheetRow::new(id, symbol, label)
-                .on_click(cx.listener(move |this, _, _, cx| this.move_row(index, action, cx)))
+    fn queue_rows(&self, cx: &mut Context<Self>) -> Vec<SheetRow> {
+        let Some((id, now)) = &self.menu.queue_row else {
+            return Vec::new();
         };
-        let (at, queue) = (index as i64, &facts.queue);
+        let Some(now) = now.upgrade() else {
+            return Vec::new();
+        };
+        let id = *id;
+        let upcoming = now.read(cx).upcoming();
+        let Some(place) = upcoming.iter().position(|row| row.row_id == id) else {
+            return Vec::new();
+        };
+        // A queued song that is already next has nowhere to go.
+        let is_next = place == 0 && upcoming[0].queue_source == QueueSource::Queued;
         let mut rows = Vec::new();
-        if index > 0 {
-            rows.push(row(
-                "menu-move-up",
-                Icon::KeyboardDoubleArrowUp,
-                t!(move_up),
-                "up",
-            ));
+        for (down, symbol, label) in [
+            (false, Icon::KeyboardDoubleArrowUp, t!(move_up)),
+            (true, Icon::KeyboardDoubleArrowDown, t!(move_down)),
+        ] {
+            if now.read(cx).adjacent_queue_anchor(id, down).is_none() {
+                continue;
+            }
+            let now = now.clone();
+            rows.push(
+                SheetRow::new(
+                    if down {
+                        "menu-move-down"
+                    } else {
+                        "menu-move-up"
+                    },
+                    symbol,
+                    label,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    now.update(cx, |now, cx| {
+                        if let Some(after) = now.adjacent_queue_anchor(id, down) {
+                            now.move_row(id, after, cx);
+                        }
+                    });
+                    this.me.close(cx);
+                })),
+            );
         }
-        if index + 1 < queue.size {
-            rows.push(row(
-                "menu-move-down",
-                Icon::KeyboardDoubleArrowDown,
-                t!(move_down),
-                "down",
-            ));
+        if !is_next {
+            rows.push(
+                SheetRow::new("menu-move-next", Icon::SkipNext, t!(move_to_play_next)).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        if let Some(client) = client(cx) {
+                            api::player::move_rows_up(&client, vec![id]);
+                        }
+                        this.me.close(cx);
+                    }),
+                ),
+            );
         }
-        // Neither the playing song nor the one already next has anywhere to go.
-        if queue.current >= 0 && at != queue.current && at != queue.current + 1 {
-            rows.push(row(
-                "menu-move-next",
-                Icon::SkipNext,
-                t!(move_to_play_next),
-                "next",
-            ));
-        }
-        rows.push(row(
-            "menu-remove-from-queue",
-            Icon::Delete,
-            t!(delete_from_queue),
-            "delete",
-        ));
+        rows.push(
+            SheetRow::new(
+                "menu-remove-from-queue",
+                Icon::Delete,
+                t!(delete_from_queue),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                now.read(cx).remove_row(id, cx);
+                this.me.close(cx);
+            })),
+        );
         rows
     }
 
@@ -426,11 +452,7 @@ impl Render for SongSheet {
             .id("song-menu")
             .child(SheetGrip::new(32., 8., 6.))
             .child(SheetHeader::new(song.title.clone(), artwork).subtitle(song.artist_names()))
-            .children(
-                menu.queue_position
-                    .map(|index| self.queue_rows(index, &facts, cx))
-                    .unwrap_or_default(),
-            )
+            .children(self.queue_rows(cx))
             .children(act_row(
                 "menu-remove",
                 Icon::Delete,
@@ -478,7 +500,7 @@ impl Render for SongSheet {
                     playlists::open_song(this.song.video_id.clone(), cx)
                 })),
             )
-            .children(menu.queue_position.is_none().then(|| {
+            .children(menu.queue_row.is_none().then(|| {
                 div()
                     .child(
                         SheetRow::new("menu-play-next", Icon::PlayCircle, t!(play_next)).on_click(

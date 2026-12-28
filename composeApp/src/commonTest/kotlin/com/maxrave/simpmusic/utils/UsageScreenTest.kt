@@ -38,6 +38,8 @@ class UsageScreenTest {
         assertEquals("monthly_recap", usageScreenName("x.LibraryDynamicPlaylistDestination/{type}", "recap_2026_11"))
         assertEquals("artist_liked", usageScreenName("x.LibraryDynamicPlaylistDestination/{type}", "artist_liked_UCabc"))
         assertEquals("top_tracks", usageScreenName("x.LibraryDynamicPlaylistDestination/{type}", "top_tracks_2026"))
+        assertEquals("listening_sessions", usageScreenName("x.LibraryDynamicPlaylistDestination/{type}", "sessions_LAST_7_DAYS_2026-12-15_2026-12-21"))
+        assertEquals("listening_session", usageScreenName("x.LibraryDynamicPlaylistDestination/{type}", "session_2026-12-21T20:18:03_2026-12-21T22:03:09"))
         assertEquals("other_library_list", usageScreenName("x.LibraryDynamicPlaylistDestination/{type}", "something_new"))
     }
 }

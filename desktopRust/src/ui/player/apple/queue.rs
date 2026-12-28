@@ -18,12 +18,12 @@
  */
 
 use super::{
-    super::{show_info, show_playlists},
-    Apple, NowPlaying, Tab, Tones, lyrics,
+    super::{queue::toggle_endless, show_info, show_playlists},
+    Apple, Tab, Tones, lyrics,
 };
-use crate::components::{
-    Act,
-    apple::{ContinuePlaying, QueuePills},
+use crate::{
+    components::{Act, apple::QueuePills, queue::QueueFoot},
+    t,
 };
 use gpui_kit::{base::TestSupportExt as _, prelude::*, *};
 use std::rc::Rc;
@@ -49,42 +49,35 @@ impl Apple {
             tones,
             shuffle: state.player.is_shuffle,
             repeat: state.player.repeat,
+            endless: state.queue.is_radio || state.queue.is_endless,
+            toggle_endless: toggle_endless(self.now.clone()),
             info: Rc::new(|_, cx| show_info(cx)),
             add_to_playlist: Rc::new(show_playlists),
             toggle_shuffle: send("shuffle"),
             toggle_repeat: send("repeat"),
         };
-        let now = self.now.clone();
-        let heading = ContinuePlaying {
-            tones,
-            radio: state.queue.is_radio,
-            source: state
-                .queue
-                .name
-                .clone()
-                .filter(|name| !name.trim().is_empty())
-                .map(Into::into),
-            endless: state.queue.is_endless,
-            change: Box::new(move |on, _, cx| {
-                now.update(cx, |now: &mut NowPlaying, cx| now.set_endless(on, cx));
-            }),
-        };
+        let rows = self.queue.read(cx);
+        let editing = rows.editing();
+        let heading = rows.heading(self.queue.clone(), cx);
+        let actions = rows.edit_bar(self.queue.downgrade());
+        let mut header = lyrics::header(&self.now, None, cx);
+        if state.queue.from_queue {
+            header.artists = format!("{} · {}", t!(from_queue), header.artists).into();
+        }
         div()
             .id("apple-queue-page")
             .test_support()
             .size_full()
             .flex()
             .flex_col()
-            .child(div().pt(px(20.)).child(lyrics::header(&self.now, None, cx)))
+            .child(div().pt(px(20.)).child(header))
             .child(pills)
             .child(heading)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .fade_edges(px(TOP_FADE), px(FOOT_FADE))
-                    .child(self.queue.clone()),
-            )
-            .child(self.dock(Tab::Queue, 8., width, tones, cx))
+            .child(div().flex_1().min_h_0().child(self.queue.clone()))
+            .child(QueueFoot::new(
+                editing,
+                actions,
+                self.dock(Tab::Queue, 8., width, tones, cx),
+            ))
     }
 }

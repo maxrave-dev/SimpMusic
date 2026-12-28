@@ -19,8 +19,9 @@
 
 package com.maxrave.simpmusic.server.bridge
 
+import com.maxrave.data.library.LibraryEdits
+import com.maxrave.data.library.PlaylistWords
 import com.maxrave.domain.data.entities.DownloadState
-import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.blocked.BlockedArtist
@@ -41,7 +42,6 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.collectResource
 import com.maxrave.domain.utils.isLive
-import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.server.http.AlbumDto
@@ -83,7 +83,7 @@ internal data class MenuStateDto(
 )
 
 @Serializable
-internal data class MenuQueueDto(val size: Int, val current: Int, val id: String?, val album: Boolean)
+internal data class MenuQueueDto(val size: Int, val current: Int, val neverEnds: Boolean, val album: Boolean)
 
 @Serializable
 internal data class MenuSongDto(
@@ -114,24 +114,6 @@ internal data class MenuLikeSongsDto(val ids: List<String>, val liked: Boolean)
 
 @Serializable
 internal data class MenuDownloadSongsDto(val ids: List<String>, val message: String)
-
-@Serializable
-internal enum class MenuQueueRowAction {
-    @SerialName("up")
-    UP,
-
-    @SerialName("down")
-    DOWN,
-
-    @SerialName("next")
-    NEXT,
-
-    @SerialName("delete")
-    DELETE,
-}
-
-@Serializable
-internal data class MenuQueueRowDto(val index: Int, val videoId: String, val action: MenuQueueRowAction)
 
 @Serializable
 internal data class MenuDislikeDto(val videoId: String, val dislike: Boolean)
@@ -220,6 +202,7 @@ internal class Menus(
     private val artists: ArtistRepository,
     private val blockedContent: BlockedContentRepository,
     private val listenTogether: ListenTogetherRepository,
+    private val libraryEdits: LibraryEdits,
 ) {
     // What a menu starts goes on after the request that asked for it is answered or gone.
     private val scope =
@@ -248,7 +231,7 @@ internal class Menus(
                 MenuQueueDto(
                     size = queue?.listTracks?.size ?: 0,
                     current = withContext(Dispatchers.Main) { handler.currentOrderIndex() },
-                    id = queue?.playlistId,
+                    neverEnds = queue?.neverEnds == true,
                     album = queue?.playlistType == PlaylistType.ALBUM,
                 ),
         )
@@ -258,24 +241,17 @@ internal class Menus(
         songs.getSongById(id).firstOrNull()?.toMenuDto()
             ?: throw HttpFailure(HttpStatusCode.NotFound, "Song not found")
 
-    /** The song's row, made first when there is none; a row stored before its LIVE chip was seen learns it here. */
-    suspend fun song(track: Track): MenuSongDto {
-        // toSongEntity takes the last thumbnail of the list, which an empty list does not have.
-        val row = track.copy(thumbnails = track.thumbnails?.ifEmpty { null }).toSongEntity()
-        val stored = songs.getSongById(row.videoId).firstOrNull()
-        if (stored == null || (row.isLive && !stored.isLive)) songs.insertSong(row).firstOrNull()
-        return song(row.videoId)
-    }
+    suspend fun song(track: Track): MenuSongDto =
+        libraryEdits.stored(track)?.toMenuDto()
+            ?: throw HttpFailure(HttpStatusCode.NotFound, "Song not found")
 
     suspend fun like(request: MenuLikeSongsDto) {
-        val changed = songsOf(request.ids).filterNot { it.liked == request.liked }
-        scope.launch { changed.forEach { songs.updateLikeStatus(it.videoId, if (request.liked) 1 else 0) } }
-        changed.firstOrNull()?.let { song -> awaitRow(song.videoId) { it.liked == request.liked } }
+        libraryEdits.like(request.ids, request.liked)
     }
 
     /** Starts the songs that are neither downloaded nor on their way. */
     suspend fun download(request: MenuDownloadSongsDto) {
-        val pending = songsOf(request.ids).filter { it.downloadState == DownloadState.STATE_NOT_DOWNLOADED }
+        val pending = libraryEdits.songsOf(request.ids).filter { it.downloadState == DownloadState.STATE_NOT_DOWNLOADED }
         if (pending.isEmpty()) return
         scope.launch {
             pending.forEach { song ->
@@ -292,34 +268,14 @@ internal class Menus(
         songs.updateDownloadState(id, DownloadState.STATE_NOT_DOWNLOADED)
     }
 
-    /** Each call inserts right after the current track, so the list is walked backwards to keep its order. */
-    suspend fun playNext(ids: List<String>): Int =
+    suspend fun playNext(ids: List<String>): Int = addToQueue(ids, next = true)
+
+    suspend fun addToQueue(ids: List<String>, next: Boolean = false): Int =
         withContext(Dispatchers.Main) {
-            val picked = songsOf(ids)
-            picked.asReversed().forEach { handler.playNext(it.toTrack()) }
+            val picked = libraryEdits.songsOf(ids)
+            if (picked.isNotEmpty()) handler.addToQueue(picked.map { it.toTrack() }, next = next)
             picked.size
         }
-
-    suspend fun addToQueue(ids: List<String>): Int =
-        withContext(Dispatchers.Main) {
-            val picked = songsOf(ids)
-            if (picked.isNotEmpty()) handler.loadMoreCatalog(ArrayList(picked.map { it.toTrack() }), isAddToQueue = true)
-            picked.size
-        }
-
-    suspend fun changeRow(row: MenuQueueRowDto) {
-        withContext(Dispatchers.Main) {
-            // The queue may have moved on since the menu opened: act only while the row still holds that song.
-            if (handler.queueData.value?.data?.listTracks?.getOrNull(row.index)?.videoId == row.videoId) {
-                when (row.action) {
-                    MenuQueueRowAction.UP -> handler.moveItemUp(row.index)
-                    MenuQueueRowAction.DOWN -> handler.moveItemDown(row.index)
-                    MenuQueueRowAction.NEXT -> handler.moveItemToPlayNext(row.index)
-                    MenuQueueRowAction.DELETE -> handler.removeMediaItem(row.index)
-                }
-            }
-        }
-    }
 
     suspend fun dislike(request: MenuDislikeDto): Boolean {
         if (request.dislike) handler.onSongDisliked(request.videoId)
@@ -339,23 +295,16 @@ internal class Menus(
     /** Goes on in the background: a downloaded playlist also downloads the song, and the call lasts as long. */
     fun addToPlaylist(request: MenuAddToPlaylistDto) {
         scope.launch {
-            val playlist = localPlaylists.getAllLocalPlaylists().first().find { it.id == request.playlistId }
-            val already = playlist?.tracks.orEmpty()
-            val picked = songsOf(request.ids).filterNot { it.videoId in already }
+            val picked = libraryEdits.newTo(request.playlistId, request.ids)
+            if (picked.isEmpty()) return@launch
+            val words = PlaylistWords(request.added, request.addedToYouTube ?: request.added, request.error)
+            val edits = libraryEdits.add(request.playlistId, picked, words).map { it.said }
             if (request.addedToYouTube != null) {
-                picked.forEach { song ->
-                    localPlaylists
-                        .addTrackToLocalPlaylist(request.playlistId, song, request.added, request.addedToYouTube, request.error)
-                        .toastEach()
-                }
-            } else if (picked.isNotEmpty()) {
-                var added = 0
-                picked.forEach { song ->
-                    localPlaylists
-                        .addTrackToLocalPlaylist(request.playlistId, song, request.added, request.added, request.error)
-                        .collectResource(onSuccess = { added++ })
-                }
-                toast(if (added > 0) request.added else request.error)
+                edits.toastEach()
+            } else {
+                var added = false
+                edits.collectResource(onSuccess = { added = true })
+                toast(if (added) request.added else request.error)
             }
         }
     }
@@ -364,14 +313,12 @@ internal class Menus(
         scope.launch { localPlaylists.addYouTubePlaylistItem(request.browseId, request.videoId).toastEach() }
     }
 
-    suspend fun createPlaylist(request: MenuCreatePlaylistDto): Long {
-        val result = localPlaylists.insertLocalPlaylist(LocalPlaylistEntity(title = request.title), request.message).lastOrNull()
-        if (result !is LocalResource.Success) {
-            throw HttpFailure(HttpStatusCode.InternalServerError, result?.message ?: "The playlist was not created")
+    suspend fun createPlaylist(request: MenuCreatePlaylistDto): Long =
+        try {
+            libraryEdits.createPlaylist(request.title, request.message)
+        } catch (failure: LibraryEdits.PlaylistNotCreated) {
+            throw HttpFailure(HttpStatusCode.InternalServerError, failure.message)
         }
-        // The repository does not say which row it made: ids only grow, so the newest of that name is it.
-        return localPlaylists.getAllLocalPlaylists().first().filter { it.title == request.title }.maxOf { it.id }
-    }
 
     suspend fun playlist(id: String) =
         MenuPlaylistStateDto(
@@ -379,12 +326,11 @@ internal class Menus(
             saved = localPlaylists.getAllLocalPlaylists().first().any { it.youtubePlaylistId == id },
         )
 
-    /** The heart of a playlist's own page, for a card whose page was never opened. */
     suspend fun likePlaylist(request: MenuLikePlaylistDto) {
-        playlists.insertPlaylist(
+        libraryEdits.likePlaylist(
             PlaylistEntity(id = request.id, author = request.author, thumbnails = request.thumbnail, title = request.title),
+            request.liked,
         )
-        playlists.updatePlaylistLiked(request.id, if (request.liked) 1 else 0)
     }
 
     suspend fun blocked(song: String?, credits: List<Pair<String, String>>): MenuBlockedStateDto {
@@ -436,11 +382,7 @@ internal class Menus(
         dataStore.setPitch(request.pitch)
     }
 
-    /** In the order the user picked them. */
-    private suspend fun songsOf(ids: List<String>): List<SongEntity> =
-        songs.getSongsByListVideoId(ids).firstOrNull().orEmpty().sortedBy { ids.indexOf(it.videoId) }
-
-    /** A like or a download returns only once the file is there; the menu needs the row's new state, not the file. */
+    /** A download can wait for the file; the menu needs the row's new state, not the file. */
     private suspend fun awaitRow(id: String, changed: (SongEntity) -> Boolean) {
         withTimeoutOrNull(ROW_TIMEOUT_MS) { songs.getSongAsFlow(id).first { it != null && changed(it) } }
     }

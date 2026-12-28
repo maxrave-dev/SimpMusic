@@ -19,7 +19,7 @@
 
 package com.maxrave.simpmusic.server.route.page
 
-import com.maxrave.common.Config
+import com.maxrave.data.library.remember
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.model.browse.album.Track
@@ -36,7 +36,6 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioPlaylistId
 import com.maxrave.domain.utils.toPlaylistEntity
-import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.simpmusic.server.http.ArtistDto
@@ -227,9 +226,6 @@ internal fun Route.playlistRoutes(
         call.respondJson(SavedToLocalDto(saved.data ?: save.synced))
     }
 }
-
-internal suspend fun SongRepository.remember(tracks: List<Track>) =
-    tracks.forEach { insertSong(it.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)).firstOrNull() }
 
 private fun PlaylistBrowse.toPage(isRadio: Boolean, continuation: String?, stored: PlaylistEntity?) =
     PlaylistPageDto(

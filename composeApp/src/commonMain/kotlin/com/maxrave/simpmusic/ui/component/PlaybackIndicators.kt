@@ -22,12 +22,15 @@ package com.maxrave.simpmusic.ui.component
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -40,9 +43,19 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import com.maxrave.domain.mediaservice.player.MUSIC_BANDS
+import com.maxrave.domain.mediaservice.player.MUSIC_LEVELS_PER_SECOND
+import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberSweepPlayhead
+import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
+import org.koin.compose.koinInject
 
 /**
  * The two looping indicators that used to be Lottie files.
@@ -134,6 +147,67 @@ private fun audioBarHeight(
     val index = position.toInt().coerceAtMost(steps - 1)
     return lerpSmooth(position - index, heights[index], heights[index + 1])
 }
+
+// ---------------------------------------------------------------------------------------------
+// The song playing, by its own sound
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A wave of bars that goes up and down with the sound of [videoId] as it plays, from its bass to its treble
+ * ([com.maxrave.domain.mediaservice.player.MediaPlayerInterface.musicLevels]), and each shrinks to a dot
+ * where it stands while the song rests, or is not measured there. Beside a live stream they sway by themselves.
+ */
+@Composable
+fun SoundBars(
+    videoId: String,
+    isPlaying: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val player = koinInject<MediaPlayerHandler>().player
+    val timeline by koinInject<SharedViewModel>().timeline.collectAsStateWithLifecycle()
+    val playhead = rememberSweepPlayhead(timeline.current, running = isPlaying)
+    val up by animateFloatAsState(if (isPlaying) 1f else 0f, tween(250))
+    // Up with the sound at once, and down again a little after it.
+    val shown = remember(videoId) { FloatArray(MUSIC_BANDS) }
+    val drawnAt = remember(videoId) { longArrayOf(0L) }
+    Canvas(modifier.size(SOUND_WIDTH, SOUND_HEIGHT)) {
+        val position = playhead.value
+        // The levels come in steps; between two of them the bars are on their way.
+        val step = 1_000L / MUSIC_LEVELS_PER_SECOND
+        val from = if (up > 0f) player.musicLevels(videoId, position) else null
+        val to = if (from != null) player.musicLevels(videoId, position + step) ?: from else null
+        val share = (position % step).toFloat() / step
+        val fall = exp(-abs(position - drawnAt[0]) / SOUND_FALL_MS)
+        drawnAt[0] = position
+        val width = SOUND_BAR.toPx()
+        repeat(MUSIC_BANDS) { band ->
+            val level =
+                if (from != null && to != null) {
+                    from[band] + (to[band] - from[band]) * share
+                } else if (!timeline.isLive) {
+                    0f
+                } else {
+                    0.5f + 0.4f * sin((position / 1_000f * SWAY_HZ[band] + band * 0.37f) * 2f * PI.toFloat())
+                }
+            shown[band] = maxOf(level, shown[band] * fall).coerceIn(0f, 1f)
+            val height = width + (size.height - width) * shown[band] * up
+            val left = (size.width - width) / (MUSIC_BANDS - 1) * band
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(left, (size.height - height) / 2f),
+                size = Size(width, height),
+                cornerRadius = CornerRadius(width / 2f),
+            )
+        }
+    }
+}
+
+private val SOUND_WIDTH = 20.dp
+private val SOUND_HEIGHT = 18.dp
+private val SOUND_BAR = 2.4.dp
+private const val SOUND_FALL_MS = 140f
+private val SWAY_HZ = floatArrayOf(1.3f, 1.9f, 1.1f, 2.3f, 1.6f)
 
 // ---------------------------------------------------------------------------------------------
 // Downloading — from files/downloading_animation.json

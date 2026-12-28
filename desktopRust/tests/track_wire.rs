@@ -28,3 +28,19 @@ fn core_track_round_trips_nested_and_optional_fields() {
     assert_eq!(track.artist_names(), "A, B");
     assert_eq!(serde_json::to_value(track).unwrap(), wire);
 }
+
+#[test]
+fn a_received_queue_row_is_sent_back_as_an_ordinary_track() {
+    let id = 9_007_199_254_740_993_i64;
+    let wire = json!({"title":"Track","videoId":"example","isAvailable":true,"isExplicit":false,
+        "queueSource":"RECOMMENDED","rowId":id});
+    let track: Track = serde_json::from_value(wire).unwrap();
+    assert_eq!(track.row_id, id);
+    assert_eq!(
+        track.queue_source,
+        simpmusic_desktop::models::track::QueueSource::Recommended
+    );
+    let sent = serde_json::to_value(track).unwrap();
+    assert!(sent.get("rowId").is_none());
+    assert!(sent.get("queueSource").is_none());
+}

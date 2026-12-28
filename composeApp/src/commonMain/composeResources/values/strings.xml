@@ -354,8 +354,24 @@
     <string name="play_video_instead_of_audio_warning">This action will delete player cache. Continue?</string>
     <string name="quality_video">Video Quality</string>
     <string name="add_to_queue">Add to queue</string>
-    <string name="add_to_queue_disabled_radio">Add to queue (disabled while a radio or mix is playing)</string>
-    <string name="add_to_queue_disabled_endless">Add to queue (disabled when endless queue is enabled)</string>
+    <string name="edit_queue">Edit queue</string>
+    <string name="playing_from">Playing %1$s</string>
+    <string name="playing_from_queue">Playing from queue</string>
+    <string name="from_queue">From queue</string>
+    <string name="next_recommended">Next: recommended</string>
+    <string name="reshuffle">Reshuffle</string>
+    <string name="undo">Undo</string>
+    <string name="endless">Endless</string>
+    <string name="timer">Timer</string>
+    <string name="done_editing_queue">Done editing queue</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="drag_to_reorder_queue">Drag to reorder</string>
+    <string name="remove_from_queue_selection">Remove</string>
+    <string name="song_info">Song info</string>
+    <plurals name="songs_removed">
+        <item quantity="one">Removed %1$d song</item>
+        <item quantity="other">Removed %1$d songs</item>
+    </plurals>
     <string name="download_disabled_live">Download (disabled for live streams)</string>
     <string name="added_to_queue">Added to queue</string>
     <string name="new_release">New release</string>
@@ -650,7 +666,6 @@
     <string name="lyrics_provided_by">Lyrics provided by %1$s</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
-    <string name="continue_playing">Continue Playing</string>
     <string name="continue_playing_endless_subtitle">Automatically adds similar songs when the queue ends</string>
     <string name="lyrics_sync_provider_footer" translatable="false">%1$s • %2$s</string>
     <string name="do_not_show_again">Do not show again</string>
@@ -1420,6 +1435,11 @@
     </plurals>
     <string name="analytics_sessions">Listening sessions</string>
     <string name="analytics_longest_session">Longest session</string>
+    <plurals name="session_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="session_playlist_name">Session %1$s</string>
     <string name="custom_range">Custom range…</string>
     <string name="analytics_custom">Custom</string>
     <string name="you_and_artist">You and %1$s</string>
@@ -1501,7 +1521,7 @@
     <string name="tip_settings_devices_title">Devices</string>
     <string name="tip_settings_devices_body">Use your existing phone sign-ins on your computer without typing your passwords.</string>
     <string name="tip_settings_android_auto_title">Android Auto</string>
-    <string name="tip_settings_android_auto_body">Pin playlists for the car, quick-add songs and set up car lights.</string>
+    <string name="tip_settings_android_auto_body">Pin playlists for the car and quick-add songs.</string>
     <string name="tip_settings_scrobbling_title">Scrobbling</string>
     <string name="tip_settings_scrobbling_body">Keep track of what you listen to on the services you use.</string>
     <string name="tip_desktop_sidebar_title">Collapse the sidebar</string>
@@ -1509,7 +1529,7 @@
     <string name="tip_desktop_mini_player_title">Mini player</string>
     <string name="tip_desktop_mini_player_body">Open a small always-on-top player window.</string>
     <string name="android_auto">Android Auto</string>
-    <string name="android_auto_summary_none">Pinned playlists, quick add and car lights</string>
+    <string name="android_auto_summary_none">Pinned playlists and quick add</string>
     <string name="android_auto_car_screen">Car screen</string>
     <string name="android_auto_quick_add">Quick-add playlist</string>
     <string name="android_auto_quick_add_none">Choose the playlist the car's add button puts songs in</string>
@@ -1519,33 +1539,6 @@
     <string name="android_auto_add_pin">Pin playlists</string>
     <string name="android_auto_pinned_count">%1$d of %2$d · shown first on the car's Home</string>
     <string name="android_auto_pinned_section">Pinned</string>
-    <string name="car_lights">Car lights</string>
-    <string name="car_lights_enable">Car lights</string>
-    <string name="car_lights_enable_info">Send the app's theme colours to Magic CarLight lights over Bluetooth</string>
-    <string name="car_lights_permission_needed">Allow Bluetooth access to find and control your lights</string>
-    <string name="car_lights_auto_connect">Auto-connect</string>
-    <string name="car_lights_auto_connect_info">Connect to the saved lights in range while SimpMusic runs. On Android 10 and 11, only while the app is open.</string>
-    <string name="car_lights_status">Status</string>
-    <string name="car_lights_status_off">Not connected</string>
-    <string name="car_lights_status_waiting">Waiting for %1$s</string>
-    <string name="car_lights_status_connecting">Connecting to %1$s</string>
-    <string name="car_lights_status_connected">Connected to %1$s</string>
-    <string name="car_lights_zone_all">Light colour</string>
-    <string name="car_lights_zone_central">Center console</string>
-    <string name="car_lights_zone_doors">Doors</string>
-    <string name="car_lights_zone_rear">Rear and trunk</string>
-    <string name="car_lights_role_primary">Primary</string>
-    <string name="car_lights_role_secondary">Secondary</string>
-    <string name="car_lights_role_off">Off (leave unchanged)</string>
-    <string name="car_lights_search">Search for car lights</string>
-    <string name="car_lights_search_info">Switch the lights on and keep the phone close</string>
-    <string name="car_lights_location_off">Location is off</string>
-    <string name="car_lights_location_off_info">Android needs Location on to find Bluetooth lights. Tap to turn it on</string>
-    <string name="car_lights_bluetooth_off">Bluetooth is off</string>
-    <string name="car_lights_bluetooth_off_info">Turn on Bluetooth to find your lights. Tap to open Bluetooth settings</string>
-    <string name="car_lights_searching">Searching…</string>
-    <string name="car_lights_no_devices">No car lights found yet</string>
-    <string name="car_lights_forget">Forget saved lights</string>
     <string name="cast_protocol_dlna">DLNA</string>
     <string name="cast_protocol_sonos">Sonos</string>
     <string name="cast_protocol_fcast">FCast</string>
@@ -1555,4 +1548,70 @@
     <string name="cast_unreachable">Lost the connection to the TV or speaker</string>
     <string name="cast_incompatible">This FCast receiver needs a newer protocol version</string>
     <string name="cast_ended_in_background">Casting stopped while SimpMusic was in the background</string>
+    <string name="ai_apps">AI apps</string>
+    <string name="ai_apps_enabled">Let AI apps control SimpMusic</string>
+    <string name="ai_apps_enabled_summary">Claude, ChatGPT and others on this computer can find and play music, and change the queue, the sound and the page on screen</string>
+    <string name="ai_apps_library">Change my library</string>
+    <string name="ai_apps_library_summary">See and edit your playlists, like songs, follow artists</string>
+    <string name="ai_apps_history">Read my listening history</string>
+    <string name="ai_apps_history_summary">What you played is sent to the company behind the AI</string>
+    <string name="ai_apps_other_devices">Allow other devices</string>
+    <string name="ai_apps_other_devices_summary">AI apps on your Wi-Fi or Tailscale can connect with a key. The connection is not encrypted, so use it on networks you trust</string>
+    <string name="ai_apps_no_address">This computer is on no network</string>
+    <string name="ai_apps_key_warning">Key: %1$s · anyone with it can control your music</string>
+    <string name="ai_apps_copy_key">Copy key</string>
+    <string name="ai_apps_new_key">New key</string>
+    <string name="ai_apps_new_key_question">Make a new key?</string>
+    <string name="ai_apps_new_key_warning">Devices that use the old one can no longer connect until you give them the new one.</string>
+    <string name="ai_apps_door_off">Not open to other devices yet</string>
+    <string name="ai_apps_door_starting">Opening for other devices…</string>
+    <string name="ai_apps_door_port_taken">Another program uses port %1$d. Close it, then turn this off and on again</string>
+    <string name="ai_apps_door_failed">Could not open for other devices. Turn this off and on again</string>
+    <string name="ai_apps_connect">Connect an AI app</string>
+    <string name="ai_apps_last_used">Last used by %1$s, %2$s</string>
+    <string name="ai_apps_cursor">Cursor and others</string>
+    <string name="ai_apps_another_computer">Another computer</string>
+    <string name="ai_apps_claude_open">Open Claude, then Settings › Developer › Edit Config</string>
+    <string name="ai_apps_claude_paste">Paste this into the file and save it. If other servers are in it already, add only the simpmusic part next to them</string>
+    <string name="ai_apps_claude_restart">Quit Claude and open it again</string>
+    <string name="ai_apps_chatgpt_open">Open ChatGPT on this computer, then Settings › MCP servers › Add server</string>
+    <string name="ai_apps_chatgpt_paste">Choose STDIO and paste this as the command</string>
+    <string name="ai_apps_chatgpt_restart">Save, then select Restart</string>
+    <string name="ai_apps_terminal">Run this in a terminal</string>
+    <string name="ai_apps_cursor_paste">Add this to the app’s list of MCP servers</string>
+    <string name="ai_apps_remote_enable">Turn on Allow other devices</string>
+    <string name="ai_apps_remote_run">Run this in a terminal on the other computer, with the key in place of &lt;key&gt;</string>
+    <string name="ai_apps_remote_tunnel">Claude on the web or your phone needs a tunnel of your own to this port, with HTTPS.</string>
+    <string name="ai_apps_remote_firewall">The first time, your system may ask whether to let SimpMusic take connections.</string>
+    <string name="ai_apps_address_placeholder">&lt;address of this computer&gt;</string>
+    <string name="ai_apps_copy">Copy</string>
+    <string name="ai_apps_copied">Copied</string>
+    <string name="ai_apps_queue_cleared">%1$s cleared what you had queued</string>
+    <string name="ai_apps_playlist_created">%1$s created the playlist "%2$s"</string>
+    <string name="ai_apps_playlist_renamed">%1$s renamed a playlist to "%2$s"</string>
+    <string name="ai_apps_playlist_ordered">%1$s put "%2$s" in a new order</string>
+    <string name="ai_apps_playlist_deleted">%1$s deleted the playlist "%2$s"</string>
+    <string name="ai_apps_sound_changed">%1$s changed the sound</string>
+    <string name="ai_apps_saved">%1$s saved "%2$s" to your library</string>
+    <string name="ai_apps_unsaved">%1$s took "%2$s" out of your library</string>
+    <plurals name="ai_apps_queue_added">
+        <item quantity="one">%1$s added %2$d song to your queue</item>
+        <item quantity="other">%1$s added %2$d songs to your queue</item>
+    </plurals>
+    <plurals name="ai_apps_queue_removed">
+        <item quantity="one">%1$s removed %2$d song from your queue</item>
+        <item quantity="other">%1$s removed %2$d songs from your queue</item>
+    </plurals>
+    <plurals name="ai_apps_playlist_added">
+        <item quantity="one">%1$s added %2$d song to "%3$s"</item>
+        <item quantity="other">%1$s added %2$d songs to "%3$s"</item>
+    </plurals>
+    <plurals name="ai_apps_playlist_removed">
+        <item quantity="one">%1$s removed %2$d song from "%3$s"</item>
+        <item quantity="other">%1$s removed %2$d songs from "%3$s"</item>
+    </plurals>
+    <plurals name="ai_apps_playlist_not_on_youtube">
+        <item quantity="one">YouTube did not take over %2$d change %1$s made to "%3$s"</item>
+        <item quantity="other">YouTube did not take over %2$d changes %1$s made to "%3$s"</item>
+    </plurals>
 </resources>

@@ -20,10 +20,12 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,10 +80,12 @@ import com.maxrave.simpmusic.ui.component.SearchBarExit
 import com.maxrave.simpmusic.ui.component.SearchBarEnter
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
+import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistSheet
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.SleeveFan
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionAction
@@ -90,9 +95,11 @@ import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Delete
 import com.maxrave.simpmusic.ui.icon.PlayCircle
+import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullName
@@ -106,9 +113,15 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatChartDayShort
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatClock
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatDayHeading
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatDayLong
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatListeningTime
 import com.maxrave.simpmusic.ui.screen.home.analytics.formatNumericSpan
 import com.maxrave.simpmusic.ui.screen.home.analytics.labelRes
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -117,6 +130,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album_length
+import simpmusic.composeapp.generated.resources.analytics_sessions
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.cached
 import simpmusic.composeapp.generated.resources.downloaded
@@ -131,6 +145,8 @@ import simpmusic.composeapp.generated.resources.replay_mix
 import simpmusic.composeapp.generated.resources.replay_mix_subtitle
 import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.seconds
+import simpmusic.composeapp.generated.resources.session_playlist_name
+import simpmusic.composeapp.generated.resources.session_tracks
 import simpmusic.composeapp.generated.resources.wrapped
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
@@ -180,6 +196,9 @@ fun LibraryDynamicPlaylistScreen(
     val artistLiked by viewModel.listArtistLikedSong.collectAsStateWithLifecycle()
     val artistLikedName by viewModel.artistLikedName.collectAsStateWithLifecycle()
     var tempArtistLiked by remember { mutableStateOf(emptyList<SongEntity>()) }
+    val sessions by viewModel.listSession.collectAsStateWithLifecycle()
+    val sessionSongs by viewModel.sessionSongs.collectAsStateWithLifecycle()
+    var showSaveSession by rememberSaveable { mutableStateOf(false) }
     val analyticsUIState by analyticsViewModel.analyticsUIState.collectAsStateWithLifecycle()
     var tempTopTracks by remember { mutableStateOf(analyticsUIState.topTracks.data ?: emptyList()) }
     var tempTopArtists by remember { mutableStateOf(analyticsUIState.topArtists.data ?: emptyList()) }
@@ -206,6 +225,14 @@ fun LibraryDynamicPlaylistScreen(
         // Read on every visit too: the mix changes once a day.
         if (parsed == LibraryDynamicPlaylistType.ReplayMix) {
             viewModel.getReplayMixSong()
+        }
+        if (parsed is LibraryDynamicPlaylistType.Session) {
+            viewModel.getSession(parsed)
+        }
+        // It names a period as the top lists below do, but none of them is loaded for it.
+        if (parsed is LibraryDynamicPlaylistType.Sessions) {
+            viewModel.getListeningSessions(parsed)
+            return@LaunchedEffect
         }
         // A top list opened from an older period. This screen gets its own analytics view model,
         // which starts on the latest period, so without this every older period opened as the
@@ -241,6 +268,10 @@ fun LibraryDynamicPlaylistScreen(
                 ?.filter { matchesQuery(it.second.title, it.second.artistName, query) }
                 ?: emptyList()
     }
+
+    // The day the session began, which the name of its first play does not tell when that was before midnight.
+    val sessionDay = (LibraryDynamicPlaylistType.toType(type) as? LibraryDynamicPlaylistType.Session)?.let { (sessionSongs?.start ?: it.firstPlay).date }
+    val sessionName = sessionDay?.let { stringResource(Res.string.session_playlist_name, formatChartDayShort(it)) }.orEmpty()
 
     val listState = rememberLazyListState()
     LazyColumn(
@@ -418,6 +449,65 @@ fun LibraryDynamicPlaylistScreen(
 
                 else -> {}
             }
+        } else if (type is LibraryDynamicPlaylistType.Sessions) {
+            itemsIndexed(sessions, key = { _, item -> item.session.firstPlay.toString() }) { index, item ->
+                val session = item.session
+                val day = session.start.date
+                Column {
+                    if (sessions.getOrNull(index - 1)?.session?.start?.date != day) {
+                        Text(
+                            text = formatDayHeading(day),
+                            style = typo().labelSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp),
+                        )
+                    }
+                    SessionRow(
+                        item = item,
+                        onClick = {
+                            navController.navigate(
+                                LibraryDynamicPlaylistDestination(
+                                    type = LibraryDynamicPlaylistType.Session(session.firstPlay, session.lastPlay).toStringParams(),
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+        } else if (type is LibraryDynamicPlaylistType.Session) {
+            itemsIndexed(sessionSongs?.songs.orEmpty(), key = { _, (_, song) -> song.videoId }) { index, (heard, song) ->
+                SongFullWidthItems(
+                    songEntity = song,
+                    isPlaying = song.videoId == nowPlayingVideoId,
+                    modifier = Modifier.fillMaxWidth(),
+                    onMoreClickListener = {
+                        chosenSong = song
+                        showBottomSheet = true
+                    },
+                    onClickListener = { viewModel.playSession(index, sessionName) },
+                    onAddToQueue = {
+                        sharedViewModel.addListToQueue(
+                            arrayListOf(song.toTrack()),
+                        )
+                    },
+                    selectionMode = selectionState.isActive,
+                    isSelected = selectionState.isSelected(song.videoId),
+                    onLongClick = { selectionState.start(it) },
+                    onSelectToggle = { selectionState.toggle(it) },
+                    rightView = {
+                        Column(
+                            modifier = Modifier.wrapContentWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            Text(text = formatClock(heard.startedAt), style = typo().bodySmall)
+                            if (heard.plays > 1) {
+                                Text(text = "${heard.plays} ${stringResource(Res.string.lower_plays)}", style = typo().bodySmall)
+                            }
+                        }
+                    },
+                )
+            }
         } else {
             // Read before the status card below: this `when` relies on the `if` chain around it having
             // ruled out the other types, which a statement in between can hide from the compiler.
@@ -530,6 +620,13 @@ fun LibraryDynamicPlaylistScreen(
         scrollState = listState,
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding(), bottom = DesktopMiniPlayerClearance),
     )
+    if (showSaveSession) {
+        CreateLocalPlaylistSheet(
+            onDismiss = { showSaveSession = false },
+            onCreate = viewModel::saveSession,
+            initialName = sessionName,
+        )
+    }
     if (showSelectionSheet) {
         val selectedIds = selectionState.selected.toList()
         val isDownloadedList = LibraryDynamicPlaylistType.toType(type) == LibraryDynamicPlaylistType.Downloaded
@@ -615,7 +712,8 @@ fun LibraryDynamicPlaylistScreen(
         val isSongType =
             type != LibraryDynamicPlaylistType.Followed &&
                 type !is LibraryDynamicPlaylistType.TopArtists &&
-                type !is LibraryDynamicPlaylistType.TopAlbums
+                type !is LibraryDynamicPlaylistType.TopAlbums &&
+                type !is LibraryDynamicPlaylistType.Sessions
         // Counts always come from the unfiltered lists, so the subtitle keeps reporting the
         // library total while the user is typing in the search bar.
         val subtitle =
@@ -641,7 +739,12 @@ fun LibraryDynamicPlaylistScreen(
                     ).joinToString(" · ")
                 is LibraryDynamicPlaylistType.TopTracks,
                 is LibraryDynamicPlaylistType.TopArtists,
-                is LibraryDynamicPlaylistType.TopAlbums -> topListSubtitle(type)
+                is LibraryDynamicPlaylistType.TopAlbums,
+                is LibraryDynamicPlaylistType.Sessions -> topListSubtitle(type)
+                is LibraryDynamicPlaylistType.Session ->
+                    sessionSongs?.let {
+                        "${formatClock(it.start)} – ${formatClock(it.end)} · ${pluralStringResource(Res.plurals.session_tracks, it.songs.size, it.songs.size)}"
+                    }
                 else -> null
             }
         Box {
@@ -649,7 +752,7 @@ fun LibraryDynamicPlaylistScreen(
                 title = {
                     Column {
                         Text(
-                            text = type.title(),
+                            text = sessionDay?.let { formatDayLong(it) } ?: type.title(),
                             style = typo().titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -707,6 +810,8 @@ fun LibraryDynamicPlaylistScreen(
                                         0,
                                     )
                                 }
+                            } else if (type is LibraryDynamicPlaylistType.Session) {
+                                viewModel.playSession(0, sessionName)
                             } else {
                                 viewModel.playAll(type)
                             }
@@ -738,20 +843,35 @@ fun LibraryDynamicPlaylistScreen(
                                         0,
                                     )
                                 }
+                            } else if (type is LibraryDynamicPlaylistType.Session) {
+                                viewModel.shuffleSession(sessionName)
                             } else {
                                 viewModel.shuffle(type)
                             }
                         }
                     }
-                    Box(Modifier.padding(horizontal = 5.dp)) {
-                        RippleIconButton(
-                            if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
-                            Modifier
-                                .size(32.dp),
-                            true,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        ) {
-                            showSearchBar = !showSearchBar
+                    if (type is LibraryDynamicPlaylistType.Session) {
+                        Box(Modifier.padding(horizontal = 5.dp)) {
+                            RippleIconButton(
+                                SimpIcons.PlaylistAdd,
+                                Modifier.size(32.dp),
+                                true,
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            ) {
+                                if (sessionSongs != null) showSaveSession = true
+                            }
+                        }
+                    } else if (type !is LibraryDynamicPlaylistType.Sessions) {
+                        Box(Modifier.padding(horizontal = 5.dp)) {
+                            RippleIconButton(
+                                if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
+                                Modifier
+                                    .size(32.dp),
+                                true,
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            ) {
+                                showSearchBar = !showSearchBar
+                            }
                         }
                     }
                 },
@@ -804,6 +924,9 @@ fun LibraryDynamicPlaylistScreen(
                                     (if (query.isNotEmpty() && showSearchBar) tempArtistLiked else artistLiked)
                                         .map { it.videoId }
 
+                                is LibraryDynamicPlaylistType.Session ->
+                                    sessionSongs?.songs.orEmpty().map { it.second.videoId }
+
                                 else -> emptyList()
                             }
                         selectionState.toggleSelectAll(visible)
@@ -848,6 +971,50 @@ fun LibraryDynamicPlaylistScreen(
                 windowInsets = WindowInsets(0, 0, 0, 0),
             ) {
             }
+        }
+    }
+}
+
+/** A listening session by some of its covers, when it was and how much was heard in it. */
+@Composable
+private fun SessionRow(
+    item: LibraryDynamicPlaylistViewModel.SessionItem,
+    onClick: () -> Unit,
+) {
+    val session = item.session
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SleeveFan(
+            thumbnails = item.covers,
+            slots = 3,
+            sleeve = 40.dp,
+            spread = 13.dp,
+            tilt = 7f,
+            round = false,
+            ring = MaterialTheme.colorScheme.background,
+            modifier = Modifier.size(width = 76.dp, height = 52.dp),
+        )
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 10.dp)) {
+            Text(
+                text = "${formatClock(session.start)} – ${formatClock(session.end)}",
+                style = typo().titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Text(
+                text =
+                    "${pluralStringResource(Res.plurals.session_tracks, session.songs.size, session.songs.size)} · " +
+                        formatListeningTime(session.listenedSeconds),
+                style = typo().bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -900,6 +1067,19 @@ sealed class LibraryDynamicPlaylistType {
         val dayRange: AnalyticsUiState.DayRange? = null,
     ) : LibraryDynamicPlaylistType()
 
+    /** The listening sessions of a period, opened from Analytics: see `listeningSessions` in core/domain. */
+    data class Sessions(
+        val start: LocalDate,
+        val end: LocalDate,
+        val dayRange: AnalyticsUiState.DayRange?,
+    ) : LibraryDynamicPlaylistType()
+
+    /** One listening session, by the first of its plays to end and the last: see `ListeningSession.firstPlay`. */
+    data class Session(
+        val firstPlay: LocalDateTime,
+        val lastPlay: LocalDateTime,
+    ) : LibraryDynamicPlaylistType()
+
     /**
      * One calendar month's top songs — the Wrapped tab's "Recap January".
      *
@@ -948,6 +1128,8 @@ sealed class LibraryDynamicPlaylistType {
             is TopTracks -> Res.string.your_top_tracks
             is MonthlyRecap -> Res.string.wrapped
             is ArtistLiked -> Res.string.liked_songs
+            // One session goes by its day, which [title] knows.
+            is Sessions, is Session -> Res.string.analytics_sessions
         }
 
     /**
@@ -972,6 +1154,8 @@ sealed class LibraryDynamicPlaylistType {
                     )
                 }
 
+            is Session -> formatDayLong(firstPlay.date)
+
             else -> stringResource(name())
         }
 
@@ -984,6 +1168,7 @@ sealed class LibraryDynamicPlaylistType {
                 is TopTracks -> Pair(start, end)
                 is TopArtists -> Pair(start, end)
                 is TopAlbums -> Pair(start, end)
+                is Sessions -> Pair(start, end)
                 else -> return null
             }
         return if (rangeStart != null && rangeEnd != null) Pair(rangeStart, rangeEnd) else null
@@ -995,6 +1180,7 @@ sealed class LibraryDynamicPlaylistType {
             is TopTracks -> dayRange
             is TopArtists -> dayRange
             is TopAlbums -> dayRange
+            is Sessions -> dayRange
             else -> null
         }
 
@@ -1022,6 +1208,8 @@ sealed class LibraryDynamicPlaylistType {
             // readable in a log or a deep link without parsing it back.
             is MonthlyRecap -> "${RECAP_PREFIX}${year}_${month.toString().padStart(2, '0')}"
             is ArtistLiked -> ARTIST_LIKED_PREFIX + channelId
+            is Sessions -> SESSIONS + periodSuffix()
+            is Session -> "${SESSION_PREFIX}${firstPlay}_$lastPlay"
         }
 
     companion object {
@@ -1030,6 +1218,8 @@ sealed class LibraryDynamicPlaylistType {
         private const val TOP_TRACKS = "top_tracks"
         private const val TOP_ARTISTS = "top_artists"
         private const val TOP_ALBUMS = "top_albums"
+        private const val SESSIONS = "sessions"
+        private const val SESSION_PREFIX = "session_"
 
         fun toType(input: String): LibraryDynamicPlaylistType =
             when (input) {
@@ -1046,6 +1236,7 @@ sealed class LibraryDynamicPlaylistType {
                     parseTopList(input)
                         ?: parseMonthlyRecap(input)
                         ?: parseArtistLiked(input)
+                        ?: parseSession(input)
                         ?: throw IllegalArgumentException("Unknown type: $input")
             }
 
@@ -1061,6 +1252,15 @@ sealed class LibraryDynamicPlaylistType {
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::ArtistLiked)
 
+        /** `session_2026-12-21T20:18:03.125_2026-12-21T22:03:09` back into a [Session], or null. */
+        private fun parseSession(input: String): Session? {
+            val parts = input.takeIf { it.startsWith(SESSION_PREFIX) }?.removePrefix(SESSION_PREFIX)?.split("_") ?: return null
+            if (parts.size != 2) return null
+            val first = runCatching { LocalDateTime.parse(parts[0]) }.getOrNull() ?: return null
+            val last = runCatching { LocalDateTime.parse(parts[1]) }.getOrNull() ?: return null
+            return Session(first, last).takeIf { first <= last }
+        }
+
         /**
          * `top_tracks_2026-08-01_2026-08-31` back into a top list with its period, or null.
          *
@@ -1069,7 +1269,7 @@ sealed class LibraryDynamicPlaylistType {
          * query that would quietly return nothing.
          */
         private fun parseTopList(input: String): LibraryDynamicPlaylistType? {
-            val key = listOf(TOP_TRACKS, TOP_ARTISTS, TOP_ALBUMS).firstOrNull { input.startsWith("${it}_") } ?: return null
+            val key = listOf(TOP_TRACKS, TOP_ARTISTS, TOP_ALBUMS, SESSIONS).firstOrNull { input.startsWith("${it}_") } ?: return null
             // Read from the RIGHT: the two dates are last and never contain an underscore, while the
             // range name before them is an enum name that does (`LAST_30_DAYS`).
             val parts = input.removePrefix("${key}_").split("_")
@@ -1087,6 +1287,7 @@ sealed class LibraryDynamicPlaylistType {
             return when (key) {
                 TOP_TRACKS -> TopTracks(start, end, dayRange)
                 TOP_ARTISTS -> TopArtists(start, end, dayRange)
+                SESSIONS -> Sessions(start, end, dayRange)
                 else -> TopAlbums(start, end, dayRange)
             }
         }

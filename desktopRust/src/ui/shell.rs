@@ -18,7 +18,7 @@
  */
 
 use super::{
-    dialogs,
+    ai_view, dialogs,
     home::{Home, links},
     menus::{self, Host},
     nav::{self, Navigator, Route},
@@ -40,7 +40,7 @@ use crate::{
     effects, i18n,
     icons::Assets,
     last_start,
-    models::player::{Event, Player},
+    models::player::{AiView, Event, Player},
     platform,
     prefs::Preferences,
     server::Server,
@@ -165,6 +165,8 @@ pub struct Shell {
     library_dirty: bool,
     previous: Option<Player>,
     incoming_urls: Vec<String>,
+    /// The last page an AI asked for, until it can be opened.
+    incoming_view: Option<AiView>,
     link_preferences: Option<(bool, bool)>,
     _messages: Task<()>,
     _width: Subscription,
@@ -276,6 +278,7 @@ impl Shell {
             library_dirty: false,
             previous: None,
             incoming_urls: Vec::new(),
+            incoming_view: None,
             link_preferences: None,
             _messages: messages,
             _width: width,
@@ -537,9 +540,6 @@ impl Shell {
             Message::Event(Event::Lyrics) => player::lyrics_settings_changed(cx),
             Message::Event(Event::Local) => songs::local_changed(cx),
             Message::Event(Event::Downloads(status)) => songs::set_downloads(status, cx),
-            Message::Event(Event::AddToQueue { plays_next }) => {
-                songs::set_plays_next(plays_next, cx)
-            }
             Message::Event(Event::Sleep(sleep)) => {
                 self.menus.update(cx, |host, cx| host.sleep(sleep, cx));
                 self.dialogs.update(cx, |host, cx| host.sleep(sleep, cx));
@@ -579,6 +579,21 @@ impl Shell {
             Message::Event(Event::Toast { kind, detail }) => {
                 session::toast(kind.message(detail), cx)
             }
+            Message::Event(Event::AiChange {
+                caller,
+                change,
+                count,
+                name,
+            }) => {
+                if let Some(message) = change.message(&caller, count, name.as_deref()) {
+                    session::toast(message, cx);
+                }
+            }
+            Message::Event(Event::AiView(view)) => {
+                self.incoming_view = Some(view);
+                self.open_urls(cx);
+            }
+            Message::Event(Event::LocalOrder { id }) => songs::order_changed(id, cx),
             Message::Collapsed(revision, collapsed, result) => {
                 self.sidebar.update(cx, |this, cx| {
                     this.collapse_result(revision, collapsed, result.is_ok(), cx)
@@ -628,6 +643,9 @@ impl Shell {
             for url in self.incoming_urls.drain(..) {
                 links::external(&url, tracking, signed_in, cx);
             }
+        }
+        if let Some(view) = self.incoming_view.take() {
+            ai_view::open(view, tracking, cx);
         }
     }
 }
@@ -866,5 +884,12 @@ impl Render for Shell {
                     && !window.is_maximized(),
                 |shell| shell.children(edges("window-edge", true)),
             )
+            .children({
+                #[cfg(feature = "hot")]
+                let edge = Some(crate::hot::edge(cx));
+                #[cfg(not(feature = "hot"))]
+                let edge = None::<Empty>;
+                edge
+            })
     }
 }

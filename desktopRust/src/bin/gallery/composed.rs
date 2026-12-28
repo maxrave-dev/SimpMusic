@@ -234,7 +234,7 @@ pub(super) fn page(gallery: &Gallery, theme: &Theme, cx: &Context<Gallery>) -> D
                             .position(2)
                             .draggable(true)
                             .live(true)
-                            .on_swipe(false, |_, _| {}),
+                            .on_swipe(|_, _| {}),
                     )
                     .child(
                         MediaRow::new("gallery-row-playlist", RowKind::Playlist, TITLES[4])

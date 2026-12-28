@@ -23,7 +23,7 @@ use super::{Client, Request};
 use crate::{
     models::{
         collection::{Downloads, Message},
-        local::{Added, Done, LocalPage, OnYouTube, Order, Row, Rows, Suggestions},
+        local::{Added, Done, LocalPage, OnYouTube, Order, Row, Suggestions},
         track::Track,
     },
     t,
@@ -35,15 +35,11 @@ pub fn page(client: &Client, id: i64) -> Request<Option<LocalPage>> {
     client.get("/local", &[("id", &id.to_string())])
 }
 
-/// The songs from `after` on, which the page before names; "0" for the first.
-pub fn rows(client: &Client, id: i64, sort: Order, after: &str) -> Request<Rows> {
+/// All of its songs, in this order.
+pub fn rows(client: &Client, id: i64, sort: Order) -> Request<Vec<Row>> {
     client.get(
         "/local/rows",
-        &[
-            ("id", &id.to_string()),
-            ("sort", sort.name()),
-            ("after", after),
-        ],
+        &[("id", &id.to_string()), ("sort", sort.name())],
     )
 }
 

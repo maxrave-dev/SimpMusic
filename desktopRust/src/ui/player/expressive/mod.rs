@@ -208,7 +208,7 @@ impl Expressive {
 }
 
 fn state_queue(now: &Entity<NowPlaying>, cx: &App) -> SharedString {
-    now.read(cx).queue.name.clone().unwrap_or_default().into()
+    now.read(cx).queue_name().to_owned().into()
 }
 
 impl Render for Expressive {
@@ -237,7 +237,14 @@ fn covers(
     let (tracks, playing) = (state.tracks.clone(), state.index());
     let enabled = state.player.repeat != Repeat::One && !tracks.is_empty();
     let count = tracks.len().max(1);
-    let turning = pager::following("expressive-pager", playing, count, window, cx);
+    let turning = pager::following(
+        "expressive-pager",
+        playing,
+        state.queue.playing_row_id,
+        count,
+        window,
+        cx,
+    );
     let side = (width - 2. * GUTTER).max(0.);
     pager::read_ahead(&tracks, playing, size(px(side), px(side)), window, cx);
     let size = size(px(width), room(window, cx));

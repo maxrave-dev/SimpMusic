@@ -24,6 +24,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,12 +45,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -62,18 +67,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -88,6 +102,7 @@ import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.model.searchResult.albums.AlbumsResult
 import com.maxrave.domain.data.model.searchResult.artists.ArtistsResult
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
@@ -100,13 +115,13 @@ import com.maxrave.domain.utils.toListName
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.Check
+import com.maxrave.simpmusic.ui.icon.Delete
 import com.maxrave.simpmusic.ui.icon.DownloadForOffline
 import com.maxrave.simpmusic.ui.icon.DragHandle
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PushPin
 import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.icon.SkipNext
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.seed
@@ -119,7 +134,8 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_to_queue
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.artists
-import simpmusic.composeapp.generated.resources.play_next
+import simpmusic.composeapp.generated.resources.delete_from_queue
+import simpmusic.composeapp.generated.resources.from_queue
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.radio
@@ -151,12 +167,17 @@ fun SongFullWidthItems(
     modifier: Modifier,
     rightView: @Composable (() -> Unit)? = null,
     forceDark: Boolean = LocalForceDarkText.current,
+    onSwipeAway: (suspend () -> Boolean)? = null,
+    dragHandleModifier: Modifier = Modifier,
+    dragHandleDescription: String? = null,
+    pinnedPlayingRow: Boolean = false,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
     val maxOffset = 360f
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val songRepository: SongRepository = koinInject<SongRepository>()
     val storedSong by songRepository
         .getSongAsFlow(songEntity?.videoId ?: track?.videoId ?: "")
@@ -167,32 +188,41 @@ fun SongFullWidthItems(
     val isLive = track?.isLive == true || songEntity?.isLive == true || storedSong?.isLive == true
     val offsetX = remember { Animatable(initialValue = 0f) }
     var heightDp by remember { mutableStateOf(0.dp) }
+    val addToQueue by rememberUpdatedState(onAddToQueue)
+    val swipeAway by rememberUpdatedState(onSwipeAway)
+    val controlsColor = if (forceDark) Color.White else MaterialTheme.colorScheme.primary
+    val onControlsColor = if (forceDark) Color.Black else MaterialTheme.colorScheme.onPrimary
+    val queueRow = dragHandleDescription != null || pinnedPlayingRow
+    val selectionColor = if (queueRow) controlsColor else seed
+    val ticked by animateFloatAsState(if (isSelected) 1f else 0f, if (queueRow) tween(150) else snap())
 
-    Box(
-        modifier =
-        modifier,
-    ) {
-        Crossfade(
-            offsetX.value >= maxOffset / 2,
-        ) { shouldShowAddToQueue ->
-            if (shouldShowAddToQueue) {
-                // Where Add to queue is blocked the swipe plays the song next instead
-                // (SharedViewModel.addListToQueue), so the icon shows what will happen.
-                val playsNext = rememberAddToQueueBlock() != null
+    Box(modifier = if (queueRow) modifier.clipToBounds() else modifier) {
+        Crossfade(offsetX.value >= maxOffset / 2) { show ->
+            if (show) {
                 Box(
-                    modifier =
-                        Modifier
-                            .height(heightDp)
-                            .aspectRatio(1f)
-                            .padding(start = 15.dp)
-                            .align(Alignment.CenterStart),
+                    modifier = Modifier.height(heightDp).aspectRatio(1f).padding(start = 15.dp).align(Alignment.CenterStart),
                     contentAlignment = Alignment.Center,
                 ) {
+                    Icon(SimpIcons.QueueMusic, stringResource(Res.string.add_to_queue), tint = contentColor)
+                }
+            }
+        }
+        if (offsetX.value < 0f) {
+            // Only as wide as the row has moved: the row itself is see-through.
+            Box(Modifier.matchParentSize(), contentAlignment = AbsoluteAlignment.CenterRight) {
+                Box(
+                    Modifier
+                        .height(heightDp)
+                        .width(with(density) { (-offsetX.value).toDp() })
+                        .clipToBounds()
+                        .background(MaterialTheme.colorScheme.error),
+                    contentAlignment = AbsoluteAlignment.CenterRight,
+                ) {
                     Icon(
-                        tint = contentColor,
-                        imageVector = if (playsNext) SimpIcons.SkipNext else SimpIcons.QueueMusic,
-                        contentDescription =
-                            stringResource(if (playsNext) Res.string.play_next else Res.string.add_to_queue),
+                        SimpIcons.Delete,
+                        stringResource(Res.string.delete_from_queue),
+                        tint = MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.absolutePadding(right = 24.dp).requiredSize(24.dp),
                     )
                 }
             }
@@ -200,11 +230,13 @@ fun SongFullWidthItems(
         val itemVideoId = track?.videoId ?: songEntity?.videoId ?: ""
         Box(
             modifier =
-                modifier
-                    .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                    .background(
-                        if (isSelected) seed.copy(alpha = 0.18f) else Color.Transparent,
-                    ).combinedClickable(
+                (if (queueRow) Modifier else modifier)
+                    .offset {
+                        val offset = offsetX.value.roundToInt()
+                        IntOffset(if (offset < 0) offset * direction else offset, 0)
+                    }
+                    .background(selectionColor.copy(alpha = 0.18f * ticked)).then(if (queueRow && selectionMode) Modifier.semantics { selected = isSelected } else Modifier)
+                    .combinedClickable(
                         onClick = {
                             if (selectionMode) {
                                 onSelectToggle?.invoke(itemVideoId)
@@ -219,31 +251,34 @@ fun SongFullWidthItems(
                                 null
                             },
                     ).animateContentSize()
-                    // Keyed on selectionMode so the swipe detector is torn down when selection
-                    // starts — keyed on Unit it would keep running with the stale flag captured.
-                    .pointerInput(selectionMode) {
-                        if (!isPlaying && onAddToQueue != null && !selectionMode) {
+                    .pointerInput(selectionMode, isPlaying, itemVideoId, onAddToQueue != null, onSwipeAway != null) {
+                        if (!isPlaying && !selectionMode && (addToQueue != null || swipeAway != null)) {
+                            val removeThreshold = 110.dp.toPx()
+                            val minOffset = if (swipeAway != null) -removeThreshold * 1.6f else 0f
+                            val limit = if (addToQueue != null) maxOffset else 0f
+                            var dragged = 0f
                             detectHorizontalDragGestures(
-                                onHorizontalDrag = { change, dragAmount ->
-                                    if (offsetX.value + dragAmount > 0) {
-                                        change.consume()
-                                        coroutineScope.launch {
-                                            offsetX.snapTo(
-                                                (offsetX.value + dragAmount).coerceAtMost(maxOffset),
-                                            )
-                                        }
-                                    }
+                                onDragStart = { dragged = 0f },
+                                onHorizontalDrag = { change, amount ->
+                                    dragged = (dragged + amount).coerceIn(minOffset, limit)
+                                    val position = dragged
+                                    change.consume()
+                                    coroutineScope.launch { offsetX.snapTo(position) }
                                 },
                                 onDragEnd = {
-                                    if (offsetX.value == maxOffset) {
-                                        onAddToQueue(
-                                            track?.videoId ?: songEntity?.videoId ?: "",
-                                        )
-                                    }
+                                    val away = swipeAway.takeIf { dragged <= -removeThreshold }
+                                    if (dragged == maxOffset) addToQueue?.invoke(itemVideoId)
+                                    val width = size.width.toFloat()
                                     coroutineScope.launch {
+                                        if (away != null) {
+                                            // Out of the list first, and back only if it could not be removed.
+                                            offsetX.animateTo(-width, tween(180))
+                                            if (away()) return@launch
+                                        }
                                         offsetX.animateTo(0f)
                                     }
                                 },
+                                onDragCancel = { coroutineScope.launch { offsetX.animateTo(0f) } },
                             )
                         }
                     }.onGloballyPositioned { coordinates ->
@@ -270,20 +305,25 @@ fun SongFullWidthItems(
                                 Modifier
                                     .size(20.dp)
                                     .clip(CircleShape)
-                                    .background(if (isSelected) seed else Color.Transparent)
+                                    .background(selectionColor.copy(alpha = ticked))
                                     .border(
                                         width = 1.5.dp,
-                                        color = if (isSelected) seed else contentColor.copy(alpha = 0.6f),
+                                        color = lerp(contentColor.copy(alpha = 0.6f), selectionColor, ticked),
                                         shape = CircleShape,
                                     ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (isSelected) {
+                            if (ticked > 0f) {
                                 Icon(
                                     imageVector = SimpIcons.Check,
                                     contentDescription = null,
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(14.dp),
+                                    tint = if (queueRow) onControlsColor else Color.Black,
+                                    modifier =
+                                        Modifier.size(14.dp).graphicsLayer {
+                                            alpha = ticked
+                                            scaleX = ticked
+                                            scaleY = ticked
+                                        },
                                 )
                             }
                         }
@@ -294,7 +334,7 @@ fun SongFullWidthItems(
                     modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Crossfade(isPlaying) {
+                    Crossfade(isPlaying && !pinnedPlayingRow) {
                         if (it) {
                             AudioPlayingIndicator(
                                 modifier = Modifier.fillMaxSize(),
@@ -336,20 +376,22 @@ fun SongFullWidthItems(
                         .align(Alignment.CenterVertically),
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    Text(
-                        text = track?.title ?: songEntity?.title ?: "",
-                        style = typo().titleSmall,
-                        maxLines = 1,
-                        color = contentColor,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (pinnedPlayingRow) {
+                            SoundBars(itemVideoId, isPlaying, controlsColor)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = track?.title ?: songEntity?.title ?: "",
+                            style = typo().titleSmall,
+                            maxLines = 1,
+                            color = if (pinnedPlayingRow) controlsColor else contentColor,
+                            modifier = Modifier.weight(1f)
                                 .wrapContentHeight(align = Alignment.CenterVertically)
-                                .titleMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                ).focusable(),
-                    )
+                                .titleMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
+                                .focusable(),
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AnimatedVisibility(
                             visible =
@@ -383,6 +425,15 @@ fun SongFullWidthItems(
                         }
                         // Ahead of the artist, as on Home's cards.
                         if (isLive) LiveBadge(modifier = Modifier.padding(end = 6.dp))
+                        if (track?.queueSource == QueueSource.QUEUED) {
+                            Icon(
+                                SimpIcons.QueueMusic,
+                                stringResource(Res.string.from_queue),
+                                tint = controlsColor,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                        }
                         Text(
                             text =
                                 (
@@ -408,9 +459,14 @@ fun SongFullWidthItems(
                 }
                 // Hidden while selecting: the per-item menu moves up to the selection app bar,
                 // so one tap cannot mean both "act on this song" and "pick this song".
-                if (onMoreClickListener != null && !selectionMode) {
+                AnimatedVisibility(
+                    onMoreClickListener != null && !selectionMode,
+                    enter = fadeIn() + expandHorizontally(),
+                    exit = fadeOut() + shrinkHorizontally(),
+                ) {
                     RippleIconButton(imageVector = SimpIcons.MoreVert, fillMaxSize = false, tint = contentColor) {
-                        if (itemVideoId.isNotBlank()) onMoreClickListener.invoke(itemVideoId)
+                        // On its way out it is no button any more.
+                        if (itemVideoId.isNotBlank() && !selectionMode) onMoreClickListener?.invoke(itemVideoId)
                     }
                 }
                 AnimatedVisibility(
@@ -418,12 +474,13 @@ fun SongFullWidthItems(
                     enter = fadeIn() + expandHorizontally(),
                     exit = fadeOut() + shrinkHorizontally(),
                 ) {
-                    Icon(
-                        SimpIcons.DragHandle,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
+                    if (queueRow) {
+                        Box(dragHandleModifier.size(40.dp), contentAlignment = Alignment.Center) {
+                            Icon(SimpIcons.DragHandle, dragHandleDescription, tint = contentColor, modifier = Modifier.size(24.dp))
+                        }
+                    } else {
+                        Icon(SimpIcons.DragHandle, null, tint = contentColor, modifier = Modifier.padding(horizontal = 8.dp))
+                    }
                 }
             }
         }

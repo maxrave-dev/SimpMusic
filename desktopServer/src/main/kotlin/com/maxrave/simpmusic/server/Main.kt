@@ -23,6 +23,8 @@ import com.maxrave.common.AppIdentity
 import com.maxrave.data.di.databaseCacheKb
 import com.maxrave.data.di.loader.loadAllModules
 import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.data.library.LibraryEdits
+import com.maxrave.data.mediaservice.QueueStarter
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.notification.DesktopNotificationManager
@@ -40,6 +42,8 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.TasteRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.server.bridge.Accounts
+import com.maxrave.simpmusic.server.bridge.AiDoor
+import com.maxrave.simpmusic.server.bridge.AiProgram
 import com.maxrave.simpmusic.server.bridge.AppNotifications
 import com.maxrave.simpmusic.server.bridge.Duties
 import com.maxrave.simpmusic.server.bridge.Menus
@@ -59,6 +63,8 @@ import com.maxrave.simpmusic.server.route.account.roomEvents
 import com.maxrave.simpmusic.server.route.account.roomRoutes
 import com.maxrave.simpmusic.server.route.account.syncEvents
 import com.maxrave.simpmusic.server.route.account.syncRoutes
+import com.maxrave.simpmusic.server.route.aiGates
+import com.maxrave.simpmusic.server.route.aiToolRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
@@ -127,6 +133,7 @@ import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
+import org.simpmusic.loginsync.reachableAddresses
 
 private const val HOST = "127.0.0.1"
 private const val MAIN_CLASS = "com.maxrave.simpmusic.server.MainKt"
@@ -204,20 +211,29 @@ fun main() {
         Logger.e("DesktopServer", "Player task failed (${error.javaClass.simpleName})")
     }
     val scope = CoroutineScope(Dispatchers.Main + SupervisorJob() + uncaught)
-    val bridge = runBlocking(Dispatchers.Main) { PlayerBridge(handler, dataStore, koin.get(), koin.get(), koin.get(), scope) }
+    val queueStarter = koin.get<QueueStarter>()
+    val bridge = runBlocking(Dispatchers.Main) { PlayerBridge(handler, dataStore, koin.get(), koin.get(), koin.get(), koin.get(), queueStarter, scope) }
     val duties =
-        Duties(dataStore, identity, koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
+        Duties(
+            dataStore, identity, koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(),
+        )
+    val folder = getHomeFolderPath(listOf(".simpmusic"))
+    val aiProgram = AiProgram(System.getenv("SIMPMUSIC_MCP"), dataFolder = folder.takeIf { identity.isDevBuild })
+    val aiDoor = AiDoor(koin.get(), Path.of(folder), aiProgram, addresses = { reachableAddresses().map { it.ip } })
     val token = ByteArray(32).also(SecureRandom()::nextBytes).toHexString()
-    val server = embeddedServer(CIO, port = 0, host = HOST) { serverRoutes(token, bridge, dataStore, koin, restores.receiveAsFlow(), duties, notifications) }
+    val server = embeddedServer(CIO, port = 0, host = HOST) { serverRoutes(token, bridge, dataStore, koin, restores.receiveAsFlow(), duties, notifications, aiDoor) }
     server.start(wait = false)
     // The one the system gave it, which from then on is nobody else's.
     val port = runBlocking { server.engine.resolvedConnectors().first().port }
+    aiDoor.open(port)
     println("SIMPMUSIC_SERVER port=$port token=$token")
     System.out.flush()
 
     val end =
         lazy {
             try {
+                aiDoor.close()
+                queueStarter.cancel()
                 runBlocking(Dispatchers.Main) {
                     scope.cancel()
                     handler.release()
@@ -251,8 +267,9 @@ private fun Application.serverRoutes(
     restores: Flow<ServerEvent>,
     duties: Duties,
     notifications: AppNotifications,
+    aiDoor: AiDoor,
 ) {
-    installHttp(token)
+    installHttp(token, aiGates(aiDoor))
     val home = koin.get<HomeRepository>()
     val common = koin.get<CommonRepository>()
     val localPlaylists = koin.get<LocalPlaylistRepository>()
@@ -270,7 +287,7 @@ private fun Application.serverRoutes(
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
     val libraryEvents =
         merge(
-            songEvents(songs, albums, koin.get(), koin.get(), dataStore),
+            songEvents(songs, albums, koin.get()),
             localEvents(koin.get(), songs, localPlaylists),
             laterMessages,
             restores,
@@ -281,28 +298,30 @@ private fun Application.serverRoutes(
             notificationEvents(common),
             homeEvents(dataStore, koin.get()),
             notifications.posted,
+            aiDoor.events,
         )
-    val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room)
+    val libraryEdits = koin.get<LibraryEdits>()
+    val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room, libraryEdits)
     routing {
-        playbackRoutes(bridge, playlists, localPlaylists)
+        playbackRoutes(bridge)
         albumRoutes(this@serverRoutes, albums, songs, koin.get())
         playlistRoutes(this@serverRoutes, playlists, localPlaylists, songs, koin.get())
         podcastRoutes(this@serverRoutes, podcasts)
-        localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages)
+        localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages, libraryEdits)
         collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore)
         artistRoutes(artists, songs, analytics, koin.get(), dataStore)
         homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository)
         libraryRoutes(common, songs, albums, artists, podcasts, playlists, localPlaylists, analytics, room, dataStore, accountRepository)
         val handler = koin.get<MediaPlayerHandler>()
-        val jobs = SettingsJobs(dataStore, songs, artists, common, koin.get(), koin.get(), koin.get())
-        val pages = SettingsPages(dataStore, koin.get(), koin.get(), koin.get(), koin.get(), handler, jobs)
+        val jobs = SettingsJobs(dataStore, songs, artists, common, koin.get(), koin.get(), koin.get(), aiDoor)
+        val pages = SettingsPages(dataStore, koin.get(), koin.get(), koin.get(), koin.get(), handler, jobs, aiDoor)
         val audio = SettingsAudio(dataStore, koin.get(), handler.player)
         settingsRoutes(dataStore, handler, jobs, pages, audio, koin.get(), common, koin.get(), koin.get(), koin.get(), koin.get())
         accountRoutes(accounts)
         syncRoutes(this@serverRoutes, koin.get(), koin.get())
         roomRoutes(dataStore, room, koin.inject())
-        lyricsRoutes(dataStore, koin.get(), koin.get(), handler)
-        songRoutes(songs, koin.get(), handler, dataStore)
+        lyricsRoutes(dataStore, koin.get(), koin.get(), handler, koin.get())
+        songRoutes(songs, koin.get(), handler)
         videoRoutes(this@serverRoutes, koin.get(), songs, artists, koin.get(), dataStore)
         menuRoutes(menus)
         notificationRoutes(common)
@@ -317,6 +336,7 @@ private fun Application.serverRoutes(
         coverRoutes()
         analyticsRoutes(analytics, songs, artists, albums, dataStore, accountRepository)
         tasteRoutes(taste, analytics, songs, artists, albums, dataStore)
+        aiToolRoutes(koin.get(), aiDoor)
         eventRoutes(bridge, preferences, libraryEvents, menus)
     }
 }

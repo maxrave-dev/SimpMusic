@@ -25,40 +25,16 @@ use crate::{
     t, tn,
 };
 
-/// Why Add to queue is off (MediaPlayerHandler.kt AddToQueueBlock): a queue without an end has nowhere to add.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Block {
-    Radio,
-    EndlessQueue,
-}
-
-/// PlaylistId.kt isEndlessQueueId: any radio or mix, but not the curated `RDCLAK` lists.
-fn is_endless(id: &str) -> bool {
-    let id = id.strip_prefix("VL").unwrap_or(id);
-    id.starts_with("RD") && !id.starts_with("RDCLAK")
-}
-
 impl Facts {
     pub(super) fn queue_never_ends(&self) -> bool {
-        self.queue.id.as_deref().is_some_and(is_endless)
-    }
-
-    pub(super) fn add_to_queue_block(&self) -> Option<Block> {
-        if self.queue.size == 0 {
-            None
-        } else if self.queue_never_ends() {
-            Some(Block::Radio)
-        } else {
-            self.endless_queue.then_some(Block::EndlessQueue)
-        }
+        self.queue.never_ends
     }
 
     pub(super) fn add_to_queue_label(&self) -> &'static str {
-        match self.add_to_queue_block() {
-            Some(Block::Radio) => t!(add_to_queue_disabled_radio),
-            Some(Block::EndlessQueue) => t!(add_to_queue_disabled_endless),
-            None if self.queue.size == 0 => t!(create_new_queue_and_play),
-            None => t!(add_to_queue),
+        if self.queue.size == 0 {
+            t!(create_new_queue_and_play)
+        } else {
+            t!(add_to_queue)
         }
     }
 }
@@ -108,62 +84,7 @@ impl Sleep {
 
 #[cfg(test)]
 mod tests {
-    use super::{Block, Facts};
-    use crate::{api::menu::Queue, models::player::Sleep, t};
-
-    fn facts(id: Option<&str>, size: usize, endless_queue: bool) -> Facts {
-        Facts {
-            endless_queue,
-            queue: Queue {
-                size,
-                id: id.map(Into::into),
-                ..Queue::default()
-            },
-            ..Facts::default()
-        }
-    }
-
-    #[test]
-    fn add_to_queue_is_off_only_where_the_queue_has_no_end() {
-        for (id, size, endless, block, label) in [
-            (None, 0, true, None, t!(create_new_queue_and_play)),
-            (
-                Some("RDAMVMx"),
-                0,
-                false,
-                None,
-                t!(create_new_queue_and_play),
-            ),
-            (Some("PLx"), 3, false, None, t!(add_to_queue)),
-            (None, 3, false, None, t!(add_to_queue)),
-            (
-                Some("PLx"),
-                3,
-                true,
-                Some(Block::EndlessQueue),
-                t!(add_to_queue_disabled_endless),
-            ),
-            (
-                Some("RDAMVMx"),
-                3,
-                true,
-                Some(Block::Radio),
-                t!(add_to_queue_disabled_radio),
-            ),
-            (
-                Some("VLRDTMx"),
-                3,
-                false,
-                Some(Block::Radio),
-                t!(add_to_queue_disabled_radio),
-            ),
-            (Some("VLRDCLAKx"), 3, false, None, t!(add_to_queue)),
-        ] {
-            let facts = facts(id, size, endless);
-            assert_eq!(facts.add_to_queue_block(), block, "{id:?} {size} {endless}");
-            assert_eq!(facts.add_to_queue_label(), label);
-        }
-    }
+    use crate::{models::player::Sleep, t};
 
     #[test]
     fn a_running_timer_names_what_it_waits_for() {

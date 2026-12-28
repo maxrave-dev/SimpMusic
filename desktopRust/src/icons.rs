@@ -50,6 +50,10 @@ impl AssetSource for Assets {
         if path == "mono" {
             return Ok(Some(Cow::Borrowed(include_bytes!("../assets/mono.svg"))));
         }
+        #[cfg(feature = "hot")]
+        if let Some(picture) = crate::components::dev_tools::picture(path) {
+            return Ok(Some(Cow::Borrowed(picture)));
+        }
         Ok(ICONS
             .iter()
             .find_map(|&(_, name, bytes)| (name == path).then_some(Cow::Borrowed(bytes))))

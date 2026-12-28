@@ -97,11 +97,11 @@ import com.maxrave.simpmusic.ui.component.FullscreenLyricsSheet
 import com.maxrave.simpmusic.ui.component.CommentsBottomSheet
 import com.maxrave.simpmusic.ui.component.InfoPlayerBottomSheet
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.mediaservice.handler.playFromQueue
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
-import com.maxrave.simpmusic.ui.component.QueueBottomSheet
-import com.maxrave.simpmusic.ui.component.QueuePosition
+import com.maxrave.simpmusic.ui.component.queue.QueueBottomSheet
 import com.maxrave.simpmusic.ui.component.VoteLyricsDialog
 import com.maxrave.simpmusic.ui.component.YouTubeDislikeState
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
@@ -238,7 +238,7 @@ fun NowPlayingScreenContent(
     val nowPlayingState by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
     val queueDataState by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
     val artworkQueue by remember {
-        derivedStateOf { queueDataState?.data?.listTracks ?: emptyList() }
+        derivedStateOf { queueDataState?.data?.reachable.orEmpty() }
     }
     // ⚠️ Use track.videoId (already prefix-stripped at MediaServiceHandlerImpl.kt:386).
     // Do NOT use mediaItem.mediaId — it carries the "Video" prefix for video items.
@@ -250,14 +250,10 @@ fun NowPlayingScreenContent(
             ?.mediaItem
             ?.let { if (it.isVideo()) it.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO) else it.mediaId }
             ?.takeIf { it.isNotEmpty() }
-    // currentOrderIndex() is a plain getter over the player, NOT Compose state, so it is read
-    // inside this remember block — whose keys (the queue, and the track now playing) are exactly
-    // the two things that can move the player's position. nowPlayingState is published FROM the
-    // player's own transition callback, so by the time nowPlayingVideoId changes here the player
-    // index has already moved; reading it any earlier would sample the outgoing track.
-    val currentOrderIndex by remember(artworkQueue, nowPlayingVideoId) {
+    val playingRowId = queueDataState?.data?.playingRowId
+    val currentOrderIndex by remember(artworkQueue, nowPlayingVideoId, playingRowId) {
         derivedStateOf {
-            deriveOrderIndex(
+            artworkQueue.indexOfFirst { playingRowId != null && it.rowId == playingRowId }.takeIf { it >= 0 } ?: deriveOrderIndex(
                 queue = artworkQueue,
                 nowPlayingVideoId = nowPlayingVideoId,
                 playerOrderIndex = mediaPlayerHandler.currentOrderIndex(),
@@ -305,7 +301,10 @@ fun NowPlayingScreenContent(
     // repeatedly, so the size changed again and again and cut the animation short each time,
     // leaving the pager parked between two pages. The size is still read below — just as a value,
     // not as a trigger; ③ handles the case where the queue shrinks under the current page.
-    LaunchedEffect(currentOrderIndex) {
+    var followedRowId by remember { mutableStateOf(playingRowId) }
+    LaunchedEffect(currentOrderIndex, playingRowId) {
+        val sameRow = playingRowId != null && followedRowId == playingRowId
+        followedRowId = playingRowId
         val target = currentOrderIndex
         if (!isUserDraggingActive &&
             artworkQueue.isNotEmpty() &&
@@ -318,7 +317,7 @@ fun NowPlayingScreenContent(
                 // feedback. A jump of many pages is not: trimming a radio queue's history drops the
                 // current track's index by dozens without changing the track, and animating that
                 // flings the pager through dozens of covers to land on the same song.
-                if (abs(target - artworkPagerState.currentPage) <= 1) {
+                if (!sameRow && abs(target - artworkPagerState.currentPage) <= 1) {
                     artworkPagerState.animateScrollToPage(target)
                 } else {
                     artworkPagerState.scrollToPage(target)
@@ -331,7 +330,7 @@ fun NowPlayingScreenContent(
 
     // ② Pager → Player: seek when user settles on a different page.
     // Adjacent (±1) → Next/Previous (preserves crossfade flow on Android).
-    // Far skip → playMediaItemInMediaSource (handles unshuffling internally).
+    // Far skip → play the row the pager settled on.
     //
     // Keyed on artworkPagerState ALONE — deliberately NOT on currentOrderIndex/queue size, which
     // are read through rememberUpdatedState instead. This effect exists to catch a user SWIPE, and
@@ -345,9 +344,8 @@ fun NowPlayingScreenContent(
     // Tapping a row seeked correctly, the track changed, this effect was rebuilt, and it
     // immediately read the stale page — computeSeekAction(previous, current) == Previous — which
     // sent the player straight back to the song that had just been playing.
-    // AppleMusicQueueView already uses rememberUpdatedState for exactly this hazard (its offset).
     val latestOrderIndex by rememberUpdatedState(currentOrderIndex)
-    val latestQueueSize by rememberUpdatedState(artworkQueue.size)
+    val latestArtworkQueue by rememberUpdatedState(artworkQueue)
     LaunchedEffect(artworkPagerState) {
         snapshotFlow { artworkPagerState.settledPage }
             .distinctUntilChanged()
@@ -359,7 +357,7 @@ fun NowPlayingScreenContent(
                 // on the old page and "correct" it right back.
                 if (!pendingUserSwipe) return@collect
                 pendingUserSwipe = false
-                val queueSize = latestQueueSize
+                val queueSize = latestArtworkQueue.size
                 val orderIndex = latestOrderIndex
                 if (queueSize == 0) return@collect
                 if (settled !in 0 until queueSize) return@collect
@@ -377,7 +375,9 @@ fun NowPlayingScreenContent(
                             sharedViewModel.onUIEvent(UIEvent.SkipToPrevious)
                         }
                         is ArtworkSeekAction.Skip -> {
-                            mediaPlayerHandler.playMediaItemInMediaSource(action.index)
+                            latestArtworkQueue.getOrNull(action.index)?.let { track ->
+                                mediaPlayerHandler.playFromQueue(track, action.index)
+                            }
                         }
                         ArtworkSeekAction.NoOp -> {
                             Unit
@@ -426,7 +426,7 @@ fun NowPlayingScreenContent(
     }
     // A queue row's ⋯ in the Apple Music style, whose queue is a tab of this screen rather than a
     // sheet: its position and the track that was there. The other styles' queue sheet hosts its own.
-    var queueMoreFor by remember { mutableStateOf<Pair<Int, Track>?>(null) }
+    var queueMoreFor by remember { mutableStateOf<Track?>(null) }
     // The song Add lyrics was opened for, as its id, title and artist. Typing a song's lyrics by hand
     // can outlast the song, and Save must still go to this one; saveable, because a rotation or a
     // theme change recreates the activity mid-typing.
@@ -689,9 +689,6 @@ fun NowPlayingScreenContent(
     val actions =
         NowPlayingContentActions(
             onUIEvent = { sharedViewModel.onUIEvent(it) },
-            onSeekToQueueIndex = { index ->
-                mediaPlayerHandler.playMediaItemInMediaSource(index)
-            },
             onArtworkBitmap = { sharedViewModel.setBitmap(it) },
             onSliderChange = { newValue ->
                 sliderHandover.stop()
@@ -748,15 +745,7 @@ fun NowPlayingScreenContent(
             },
             onDismiss = onDismiss,
             onToolbarVisibilityChange = { shouldShowToolbar = it },
-            onMoveQueueItem = { from, to ->
-                coroutineScope.launch {
-                    mediaPlayerHandler.swap(from, to)
-                }
-            },
-            onRemoveQueueItem = { index ->
-                mediaPlayerHandler.removeMediaItem(index)
-            },
-            onQueueItemMore = { index, track -> queueMoreFor = index to track },
+            onQueueItemMore = { track -> queueMoreFor = track },
         )
 
     // Below `state`/`actions`: the landscape lyrics layout renders the current style's own track row
@@ -892,12 +881,12 @@ fun NowPlayingScreenContent(
         )
     }
 
-    queueMoreFor?.let { (index, track) ->
+    queueMoreFor?.let { track ->
         NowPlayingBottomSheet(
             onDismiss = { queueMoreFor = null },
             navController = navController,
             song = track.toSongEntity(),
-            queuePosition = QueuePosition(index, track.videoId),
+            queueRowId = track.rowId,
             onNavigateToOtherScreen = { onDismiss() },
         )
     }

@@ -208,6 +208,7 @@ fn difference(
 
 pub fn run() -> Result<()> {
     page()?;
+    sessions()?;
     ranges()?;
     little()?;
     looks()?;
@@ -312,6 +313,86 @@ fn page() -> Result<()> {
     ensure!(stage.saved("SimpMusic_receipt_")?.len() == 1);
     stage.sheet_back()?;
     ensure!(!stage.has("share-save")?, "the sheet stayed open");
+    Ok(())
+}
+
+fn sessions() -> Result<()> {
+    let mut stage = Stage::new(WIDE)?;
+    stage.open()?;
+    stage.wheel("analytics-viewport", 300.)?;
+    stage.picture("facts")?;
+    let now = |stage: &mut Stage| stage.screen.app.update(|cx| nav::current(cx));
+
+    // The longest one opens by itself, by its first play and its last as the server named them.
+    stage.press("longest-session")?;
+    let Route::Collection(longest) = now(&mut stage) else {
+        anyhow::bail!("the longest session opened nothing");
+    };
+    ensure!(
+        longest.starts_with("session_") && longest.contains("T20:18:03.125_"),
+        "the longest session opened {longest}"
+    );
+    stage.loaded("/collection/session")?;
+    stage.screen.app.update(|cx| nav::back(cx));
+    stage.rest()?;
+
+    stage.press("all-sessions")?;
+    let week = today() - 6.days();
+    let list = format!("sessions_LAST_7_DAYS_{week}_{}", today());
+    ensure!(
+        now(&mut stage) == Route::Collection(list),
+        "the sessions opened {:?}",
+        now(&mut stage)
+    );
+    stage.loaded("/collection/sessions")?;
+    let first = "session_2026-12-21T20:14:00.125_2026-12-21T22:03:09";
+    stage.screen.shown(first)?;
+    stage.picture("sessions")?;
+    ensure!(!stage.has("page-play")?, "a list of sessions can be played");
+    ensure!(!stage.has("page-search-open")?, "sessions can be searched");
+
+    stage.press(first)?;
+    stage.screen.shown("song-song0000002-4")?;
+    stage.picture("session")?;
+    let asked = stage.listener.last("/collection/session");
+    let asked = asked.context("never asked")?;
+    ensure!(
+        argument(&asked, "first") == "2026-12-21T20:14:00.125"
+            && argument(&asked, "last") == "2026-12-21T22:03:09",
+        "asked for {asked}"
+    );
+
+    // Each song stands there once and is queued once, however often it was heard.
+    stage.press("song-song0000002-4")?;
+    let server = stage.server.clone();
+    stage.screen.wait("the session to be played", |_| {
+        Ok(server.count("/play/queue") > 0)
+    })?;
+    let queue = server.body("/play/queue").context("no queue")?;
+    ensure!(
+        queue["index"] == 2
+            && queue["tracks"]
+                .as_array()
+                .is_some_and(|tracks| tracks.len() == 3)
+            // It began before midnight, though its first play ended after.
+            && queue["name"] == "Session 20 Dec",
+        "the session played {queue}"
+    );
+
+    stage.press("session-save")?;
+    stage.picture("session-save")?;
+    stage.press("playlist-name-save")?;
+    stage.screen.wait("the songs to be added", |_| {
+        Ok(server.count("/menu/playlists/add") > 0)
+    })?;
+    let made = server.body("/menu/playlists/create").context("no name")?;
+    ensure!(made["title"] == "Session 20 Dec", "it was called {made}");
+    let added = server.body("/menu/playlists/add").context("no songs")?;
+    ensure!(
+        added["playlistId"] == 7
+            && added["ids"] == json!(["song0000000", "song0000001", "song0000002"]),
+        "not the songs of the session: {added}"
+    );
     Ok(())
 }
 

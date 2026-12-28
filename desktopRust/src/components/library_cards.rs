@@ -60,6 +60,14 @@ const SMALL: Fan = Fan {
     width: 62.,
     height: 46.,
 };
+const SESSION: Fan = Fan {
+    slots: 3,
+    side: 40.,
+    spread: 13.,
+    tilt: 7.,
+    width: 76.,
+    height: 52.,
+};
 const RING: f32 = 2.;
 
 /// `side` across about `center`, its corners round and the whole of it leaning.
@@ -349,6 +357,72 @@ impl RenderOnce for CollectionCard {
             glass: false,
             checked: None,
             click: Some(self.click),
+        }
+        .render(window, cx)
+        .w_full()
+    }
+}
+
+/// A listening session by some of its covers, when it was and how much was heard in it.
+#[derive(IntoElement)]
+pub struct SessionRow {
+    pub id: ElementId,
+    pub title: SharedString,
+    pub detail: SharedString,
+    pub covers: Vec<SharedString>,
+    pub artwork: Entity<Artwork>,
+    pub open: Click,
+}
+
+impl RenderOnce for SessionRow {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = Theme::current(cx);
+        let c = &theme.scheme;
+        let rtl = LayoutDirection::global(cx).is_rtl();
+        let sleeves = Sleeves {
+            fan: SESSION,
+            covers: Some(self.covers),
+            round: false,
+            ring: theme.panel_bg(),
+            artwork: self.artwork,
+        };
+        let face = div()
+            .relative()
+            .w_full()
+            .px(px(24.))
+            .py(px(8.))
+            .flex()
+            .items_center()
+            .when(rtl, |d| d.flex_row_reverse())
+            .child(sleeves)
+            .child(
+                super::pad_inline(div(), 12., 10., rtl)
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        Text::new(self.title.clone())
+                            .role(Role::TitleSmall)
+                            .color(c.on_surface)
+                            .lines(1),
+                    )
+                    .child(
+                        Text::new(self.detail)
+                            .role(Role::BodySmall)
+                            .color(c.on_surface_variant)
+                            .lines(1),
+                    ),
+            );
+        Clickable {
+            id: self.id,
+            label: self.title,
+            face,
+            ink: c.on_surface,
+            radius: 0.,
+            dense: true,
+            disabled: false,
+            glass: false,
+            checked: None,
+            click: Some(self.open),
         }
         .render(window, cx)
         .w_full()

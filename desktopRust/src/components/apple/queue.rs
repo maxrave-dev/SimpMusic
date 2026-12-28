@@ -17,18 +17,17 @@
  * hosting service or app store.
  */
 
-use super::{GUTTER, Tones, WIDE_SWELL, secondary};
+use super::{GUTTER, Tones, WIDE_SWELL};
 use crate::{
     components::{
-        Act, Change,
+        Act,
         button::{Clickable, swelling},
-        switch::Switch,
-        text::Text,
+        queue::TINT,
     },
     icons::{Icon, icon},
     models::player::Repeat,
     t,
-    theme::typography::Role,
+    theme::motion::fade_color,
 };
 use gpui_kit::{base::LayoutDirection, prelude::FluentBuilder as _, *};
 
@@ -38,6 +37,8 @@ pub struct QueuePills {
     pub tones: Tones,
     pub shuffle: bool,
     pub repeat: Repeat,
+    pub endless: bool,
+    pub toggle_endless: Act,
     pub info: Act,
     pub add_to_playlist: Act,
     pub toggle_shuffle: Act,
@@ -54,6 +55,8 @@ impl RenderOnce for QueuePills {
             } else {
                 (white().opacity(0.24), white())
             };
+            let fill = fade_color((ElementId::from(id), "fill"), fill, TINT, window, cx);
+            let ink = fade_color((ElementId::from(id), "ink"), ink, TINT, window, cx);
             let control = Clickable {
                 id: id.into(),
                 label: label.into(),
@@ -115,6 +118,13 @@ impl RenderOnce for QueuePills {
                 self.repeat != Repeat::None,
                 self.toggle_repeat,
             ),
+            pill(
+                "endless-queue",
+                Icon::AllInclusive,
+                t!(endless),
+                self.endless,
+                self.toggle_endless,
+            ),
         ];
         div()
             .w_full()
@@ -125,59 +135,5 @@ impl RenderOnce for QueuePills {
             .gap(px(10.))
             .when(rtl, |row| row.flex_row_reverse())
             .children(pills)
-    }
-}
-
-/// What the songs under it are and where they come from, with the switch that keeps them coming.
-#[derive(IntoElement)]
-pub struct ContinuePlaying {
-    pub tones: Tones,
-    pub radio: bool,
-    /// The queue's own name; one without leaves the line out.
-    pub source: Option<SharedString>,
-    pub endless: bool,
-    pub change: Change,
-}
-
-impl RenderOnce for ContinuePlaying {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let rtl = LayoutDirection::global(cx).is_rtl();
-        let small = |text: &'static str| Text::new(text).role(Role::BodySmall).color(secondary());
-        let change = self.change;
-        let kind = if self.radio {
-            t!(radio_mix)
-        } else {
-            t!(now_playing)
-        };
-        let switch = Switch::new("endless-queue", t!(endless_queue))
-            .checked(self.endless)
-            .on(self.tones.container, self.tones.content)
-            // No ground of its own while it is off: the page has none for it either.
-            .off(white().opacity(0.75), white().opacity(0.45))
-            .swells(WIDE_SWELL)
-            .on_change(move |on, window, cx| change(on, window, cx));
-        div()
-            .w_full()
-            .px(px(GUTTER))
-            .pb(px(8.))
-            .flex()
-            .items_center()
-            .when(rtl, |row| row.flex_row_reverse())
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(small(kind))
-                    .children(self.source.map(|source| {
-                        Text::new(source)
-                            .role(Role::TitleMedium)
-                            .color(white())
-                            .lines(1)
-                    })),
-            )
-            .child(
-                crate::components::pad_inline(div(), 0., 8., rtl).child(small(t!(endless_queue))),
-            )
-            .child(switch)
     }
 }

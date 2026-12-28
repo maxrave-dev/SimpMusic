@@ -27,7 +27,6 @@ import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.manager.CarPrefs
 import com.maxrave.domain.manager.DataStoreManager
-import com.maxrave.domain.repository.CarLightsRepository
 import com.maxrave.domain.repository.CarRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.PlaylistRepository
@@ -40,15 +39,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 
 /**
- * The Android Auto page: playlists pinned to the car's Home tab, the playlist Quick add puts songs
- * in, and the car lights (Android only; [carLights] is null elsewhere).
+ * The Android Auto page: playlists pinned to the car's Home tab and the playlist Quick add puts songs in.
  */
 class AndroidAutoViewModel(
     private val dataStoreManager: DataStoreManager,
     private val carRepository: CarRepository,
     private val localPlaylistRepository: LocalPlaylistRepository,
     private val playlistRepository: PlaylistRepository,
-    val carLights: CarLightsRepository?,
 ) : ViewModel() {
     private val _pinned = MutableStateFlow<List<CarPinnedPlaylistEntity>>(emptyList())
     val pinned: StateFlow<List<CarPinnedPlaylistEntity>> = _pinned
@@ -63,41 +60,11 @@ class AndroidAutoViewModel(
     private val _quickAddPlaylist = MutableStateFlow<Long?>(null)
     val quickAddPlaylist: StateFlow<Long?> = _quickAddPlaylist
 
-    private val _lightsEnabled = MutableStateFlow(false)
-    val lightsEnabled: StateFlow<Boolean> = _lightsEnabled
-
-    private val _lightsAutoConnect = MutableStateFlow(true)
-    val lightsAutoConnect: StateFlow<Boolean> = _lightsAutoConnect
-
-    private val _zones = MutableStateFlow(Triple(CarPrefs.ROLE_PRIMARY, CarPrefs.ROLE_SECONDARY, CarPrefs.ROLE_OFF))
-
-    /** Roles of the central, door and rear zones. */
-    val zones: StateFlow<Triple<String, String, String>> = _zones
-
-    private val _savedLight = MutableStateFlow<String?>(null)
-
-    /** The saved light's name, null when none is saved. */
-    val savedLight: StateFlow<String?> = _savedLight
-
     init {
         viewModelScope.launch { carRepository.pinnedPlaylists.collect { _pinned.value = it } }
         viewModelScope.launch { localPlaylistRepository.getAllLocalPlaylists().collect { _localPlaylists.value = it } }
         viewModelScope.launch { playlistRepository.getLikedPlaylists().collect { _savedPlaylists.value = it } }
         viewModelScope.launch { dataStoreManager.getString(CarPrefs.QUICK_ADD_PLAYLIST).collect { _quickAddPlaylist.value = it?.toLongOrNull() } }
-        viewModelScope.launch { dataStoreManager.getString(CarPrefs.LIGHTS_ENABLED).collect { _lightsEnabled.value = it == DataStoreManager.TRUE } }
-        viewModelScope.launch {
-            dataStoreManager.getString(CarPrefs.LIGHTS_AUTO_CONNECT).collect { _lightsAutoConnect.value = it != DataStoreManager.FALSE }
-        }
-        viewModelScope.launch { dataStoreManager.getString(CarPrefs.LIGHTS_NAME).collect { _savedLight.value = it?.takeIf { name -> name.isNotEmpty() } } }
-        viewModelScope.launch {
-            dataStoreManager.getString(CarPrefs.LIGHTS_ZONE_CENTRAL).collect { _zones.value = _zones.value.copy(first = it ?: CarPrefs.ROLE_PRIMARY) }
-        }
-        viewModelScope.launch {
-            dataStoreManager.getString(CarPrefs.LIGHTS_ZONE_DOORS).collect { _zones.value = _zones.value.copy(second = it ?: CarPrefs.ROLE_SECONDARY) }
-        }
-        viewModelScope.launch {
-            dataStoreManager.getString(CarPrefs.LIGHTS_ZONE_REAR).collect { _zones.value = _zones.value.copy(third = it ?: CarPrefs.ROLE_OFF) }
-        }
     }
 
     // Each change starts from the last list written, one after another, so quick taps never lose one.
@@ -130,31 +97,6 @@ class AndroidAutoViewModel(
 
     fun setQuickAddPlaylist(id: Long?) {
         viewModelScope.launch { dataStoreManager.putString(CarPrefs.QUICK_ADD_PLAYLIST, id?.toString().orEmpty()) }
-    }
-
-    fun setLightsEnabled(on: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.putString(CarPrefs.LIGHTS_ENABLED, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
-            carLights?.refresh()
-        }
-    }
-
-    fun setLightsAutoConnect(on: Boolean) {
-        viewModelScope.launch {
-            dataStoreManager.putString(CarPrefs.LIGHTS_AUTO_CONNECT, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
-            carLights?.refresh()
-        }
-    }
-
-    /** [zone] is one of the CarPrefs.LIGHTS_ZONE_* keys, [role] one of the ROLE_* values. */
-    fun setZoneRole(
-        zone: String,
-        role: String,
-    ) {
-        viewModelScope.launch {
-            dataStoreManager.putString(zone, role)
-            carLights?.refresh()
-        }
     }
 
     companion object {

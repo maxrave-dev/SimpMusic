@@ -173,11 +173,7 @@ pub fn serving(size: (u32, u32)) -> Result<(Screen, Arc<Fixture>, u16, Arc<Datab
                     SYNCED => 24,
                     _ => 0,
                 };
-                let page: usize = asked("after").parse().unwrap_or(0);
-                let rows: Vec<_> = (page * 100..count.min(page * 100 + 100))
-                    .map(|i| row(port, i))
-                    .collect();
-                json!({"next": (!rows.is_empty()).then(|| (page + 1).to_string()), "rows": rows})
+                (0..count).map(|i| row(port, i)).collect()
             }
             "/local/search" => (0..180)
                 .map(|i| row(port, i))
@@ -240,7 +236,7 @@ pub fn serving(size: (u32, u32)) -> Result<(Screen, Arc<Fixture>, u16, Arc<Datab
                 json!({"title": "Singles", "albums": []}),
             "/menu/state" => {
                 json!({"endlessQueue": false, "crossfade": false, "speed": 1.0, "pitch": 0, "inRoom": false,
-                "queue": {"size": 8, "current": 2, "id": "PLmix1", "album": false}})
+                "queue": {"size": 8, "current": 2, "neverEnds": false, "album": false}})
             }
             "/menu/song" => {
                 let track = &body["track"];

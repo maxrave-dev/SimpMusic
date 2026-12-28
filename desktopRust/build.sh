@@ -181,22 +181,30 @@ print(next(os.path.dirname(p["manifest_path"]) for p in json.load(sys.stdin)["pa
 places=("$HOME" "${CARGO_HOME:-$HOME/.cargo}" "$rust" "$CARGO_TARGET_DIR" "$root")
 names=(home cargo rust target simpmusic)
 
-# compile TRIPLE FLAGS...: cargo's build of the app, in $binary.
+# compile TRIPLE FLAGS...: cargo's build of the app, in $binary, and of the program AI apps speak to, in $mcp.
 compile() {
-  local triple=$1 place
+  local triple=$1 place file
   shift
   local flags=("$@")
   binary=$CARGO_TARGET_DIR/$triple/release/simpmusic-desktop-rust
+  mcp=$CARGO_TARGET_DIR/mcp/$triple/release/simpmusic-mcp
   rustup target list --installed | grep -qx "$triple" || [ -d "$rust/lib/rustlib/$triple" ] ||
     rustup target add "$triple" || fail "Rust cannot build for $triple"
   # No path of this machine goes into the binary. The last one that fits wins, so the home folder comes first.
   for place in "${!places[@]}"; do flags+=("--remap-path-prefix=${places[$place]}=${names[$place]}"); done
   # Separated the one way that leaves spaces in a path alone.
-  CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f'; printf '%s' "${flags[*]}") \
+  local separated
+  separated=$(IFS=$'\x1f'; printf '%s' "${flags[*]}")
+  CARGO_ENCODED_RUSTFLAGS=$separated \
     cargo build --release --locked --target "$triple" --bin simpmusic-desktop-rust || fail "cargo could not build for $triple"
-  [ "$triple" != x86_64-pc-windows-msvc ] || binary=$binary.exe
+  CARGO_ENCODED_RUSTFLAGS=$separated \
+    cargo build --release --locked --target "$triple" --manifest-path mcp/Cargo.toml --target-dir "$CARGO_TARGET_DIR/mcp" ||
+    fail "cargo could not build simpmusic-mcp for $triple"
+  [ "$triple" != x86_64-pc-windows-msvc ] || binary=$binary.exe mcp=$mcp.exe
   for place in "${places[@]}"; do
-    if LC_ALL=C grep -aqF -- "$place" "$binary"; then fail "$binary names $place"; fi
+    for file in "$binary" "$mcp"; do
+      if LC_ALL=C grep -aqF -- "$place" "$file"; then fail "$file names $place"; fi
+    done
   done
 }
 
@@ -215,6 +223,7 @@ for slice in $slices; do
       [ $slice = macos-arm64 ] || triple=x86_64-apple-darwin
       compile $triple -Clink-arg=-Wl,-headerpad,0xFF
       cp "$binary" "$binaries/SimpMusic"
+      cp "$mcp" "$binaries/"
       ;;
     linux-x64)
       prepare_linux
@@ -225,6 +234,7 @@ for slice in $slices; do
       PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG=$bin/linux-pkg-config \
         compile x86_64-unknown-linux-gnu '-Clink-arg=-Wl,-rpath,$ORIGIN/lib' -Clink-arg=-Wl,--disable-new-dtags
       cp "$binary" "$binaries/simpmusic"
+      cp "$mcp" "$binaries/"
       ;;
     windows-x64)
       prepare_windows
@@ -239,6 +249,7 @@ for slice in $slices; do
         "-Clink-arg=/libpath:$sdk/crt/lib/x86_64" "-Clink-arg=/libpath:$sdk/sdk/lib/um/x86_64" \
         "-Clink-arg=/libpath:$sdk/sdk/lib/ucrt/x86_64"
       cp "$binary" "$binaries/SimpMusic.exe"
+      cp "$mcp" "$binaries/"
       # The names of the functions a crash report lists are in a file of their own.
       cp "${binary%/*}/simpmusic_desktop_rust.pdb" "$binaries/"
       # It also says how the linker was started. Written over in the same length, since it finds its parts by where they are.
@@ -261,6 +272,7 @@ for slice in $slices; do
   cp "$root/LICENSE" "$resources/licenses/SimpMusic-GPL-3.0.txt"
   # GPUI's two are those of the revision in Cargo.toml.
   cp "$packaging/licenses/"*.txt "$resources/licenses/"
+  python3 "$packaging/mcp-licenses.py" > "$resources/licenses/simpmusic-mcp.txt" || fail 'the licences of simpmusic-mcp could not be read'
   # The other two do not start here.
   case $slice in macos-*) "$packaging/check.sh" "$companion" ;; esac
 done
@@ -300,6 +312,31 @@ fi
 
 if wanted windows-x64; then
   step 'Making the Windows installer'
+  # What users copy into an AI app is the bare name "simpmusic-mcp", which Windows knows only by an alias in the package.
+  # Conveyor writes one for each program of the command line, and the app must not be taken for one.
+  python3 - "$work/site/"simpmusic-*.x64.msix <<'PYTHON' || fail 'the .msix does not hold what AI apps need'
+import re, struct, sys, zipfile
+
+package = zipfile.ZipFile(sys.argv[1])
+manifest = package.read("AppxManifest.xml").decode()
+
+
+def subsystem(program):
+    name = next(name for name in package.namelist() if name.lower().endswith(program))
+    data = package.read(name)
+    header = struct.unpack_from("<I", data, 0x3C)[0]
+    return struct.unpack_from("<H", data, header + 24 + 68)[0]
+
+
+wrong = []
+if subsystem("simpmusic.exe") != 2:
+    wrong.append("SimpMusic.exe would open a console")
+if subsystem("simpmusic-mcp.exe") != 3:
+    wrong.append("simpmusic-mcp.exe has no console to speak over")
+if not re.search(r'ExecutionAlias[^>]*Alias="simpmusic-mcp\.exe"', manifest, re.I):
+    wrong.append("no alias for simpmusic-mcp.exe: add it in conveyor.conf (app.windows.manifests.msix)")
+sys.exit("\n".join(wrong) or 0)
+PYTHON
   # install.bat trusts the certificate and puts the .msix on without the network. Conveyor's own installer asks GitHub
   # Releases for the package, where that of a build not released yet is not to be found.
   mkdir "$work/windows"

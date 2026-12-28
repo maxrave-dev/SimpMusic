@@ -38,9 +38,22 @@ pub struct Track {
     pub result_type: Option<String>,
     pub year: Option<String>,
     pub views: Option<String>,
+    #[serde(default, skip_serializing)]
+    pub queue_source: QueueSource,
+    #[serde(default, skip_serializing)]
+    pub row_id: i64,
     /// The row of a local playlist it stands in, which tells two copies of one song apart.
     #[serde(skip)]
     pub row: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum QueueSource {
+    Queued,
+    #[default]
+    Context,
+    Recommended,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

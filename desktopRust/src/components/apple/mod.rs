@@ -34,7 +34,7 @@ pub use ground::MeshPage;
 pub use header::{CompactHeader, HeaderActions, TitleRow};
 pub use lyrics::LyricsPage;
 pub use playback::{ThinSeekBar, Times, Transport};
-pub use queue::{ContinuePlaying, QueuePills};
+pub use queue::QueuePills;
 pub use strip::{LyricStrip, StripLine, StripWord};
 
 use super::{

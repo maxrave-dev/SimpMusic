@@ -180,7 +180,13 @@ impl Type {
         }
     }
 
+    /// As one line: a title from YouTube can hold a line break, and shaping one ends the app.
     pub(crate) fn shape(&self, text: SharedString, window: &Window) -> ShapedLine {
+        let text = if text.contains('\n') {
+            text.replace('\n', " ").into()
+        } else {
+            text
+        };
         let run = self.run(&text);
         window
             .text_system()

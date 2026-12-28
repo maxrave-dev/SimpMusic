@@ -16,14 +16,6 @@
         "optional": [],
         "nullable": []
     },
-    "AddToQueueDto": {
-        "sample": {
-            "type": "add_to_queue",
-            "playsNext": true
-        },
-        "optional": [],
-        "nullable": []
-    },
     "AddTrackDto": {
         "sample": {
             "id": 1,
@@ -60,7 +52,9 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             },
             "done": "2026-12-25T10:00:00",
             "onYouTube": "2026-12-25T10:00:00",
@@ -68,7 +62,9 @@
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -98,6 +94,35 @@
             ".row"
         ]
     },
+    "AiAnswerDto": {
+        "sample": {
+            "text": "2026-12-25T10:00:00",
+            "isError": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AiChangeDto": {
+        "sample": {
+            "type": "ai_change",
+            "caller": "2026-12-25T10:00:00",
+            "change": "2026-12-25T10:00:00",
+            "count": 1,
+            "name": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": [
+            ".name"
+        ]
+    },
+    "AiHelloDto": {
+        "sample": {
+            "nonce": "2026-12-25T10:00:00",
+            "door": true
+        },
+        "optional": [],
+        "nullable": []
+    },
     "AiModelsDto": {
         "sample": {
             "models": [
@@ -106,6 +131,71 @@
         },
         "optional": [],
         "nullable": []
+    },
+    "AiProofDto": {
+        "sample": {
+            "run": "2026-12-25T10:00:00",
+            "proof": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AiToolsChoiceDto": {
+        "sample": {
+            "enabled": true,
+            "library": true,
+            "history": true,
+            "otherDevices": true
+        },
+        "optional": [
+            ".enabled",
+            ".library",
+            ".history",
+            ".otherDevices"
+        ],
+        "nullable": [
+            ".enabled",
+            ".library",
+            ".history",
+            ".otherDevices"
+        ]
+    },
+    "AiToolsDto": {
+        "sample": {
+            "enabled": true,
+            "library": true,
+            "history": true,
+            "otherDevices": true,
+            "door": "off",
+            "port": 1,
+            "addresses": [
+                "2026-12-25T10:00:00"
+            ],
+            "key": "2026-12-25T10:00:00",
+            "command": "2026-12-25T10:00:00",
+            "arguments": [
+                "2026-12-25T10:00:00"
+            ],
+            "lastCaller": "2026-12-25T10:00:00",
+            "lastCallAt": 1
+        },
+        "optional": [],
+        "nullable": [
+            ".key",
+            ".lastCaller",
+            ".lastCallAt"
+        ]
+    },
+    "AiViewDto": {
+        "sample": {
+            "type": "ai_view",
+            "kind": "2026-12-25T10:00:00",
+            "id": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": [
+            ".id"
+        ]
     },
     "AlbumDto": {
         "sample": {
@@ -161,7 +251,9 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "otherVersions": [
@@ -177,7 +269,9 @@
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".thumbnail",
@@ -302,13 +396,17 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             },
             "topSongPlays": 1
         },
         "optional": [
             ".topSong.year",
-            ".topSong.views"
+            ".topSong.views",
+            ".topSong.queueSource",
+            ".topSong.rowId"
         ],
         "nullable": [
             ".firstPlayed",
@@ -403,7 +501,9 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "songsId": "2026-12-25T10:00:00",
@@ -457,7 +557,9 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "videosId": "2026-12-25T10:00:00",
@@ -496,8 +598,12 @@
             ".shuffle.index",
             ".songs.[].year",
             ".songs.[].views",
+            ".songs.[].queueSource",
+            ".songs.[].rowId",
             ".videos.[].year",
-            ".videos.[].views"
+            ".videos.[].views",
+            ".videos.[].queueSource",
+            ".videos.[].rowId"
         ],
         "nullable": [
             ".channelId",
@@ -608,14 +714,18 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 },
                 "topSongPlays": 1
             }
         },
         "optional": [
             ".listening.topSong.year",
-            ".listening.topSong.views"
+            ".listening.topSong.views",
+            ".listening.topSong.queueSource",
+            ".listening.topSong.rowId"
         ],
         "nullable": [
             ".listening",
@@ -1497,13 +1607,17 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             },
             "description": "2026-12-25T10:00:00"
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -1722,12 +1836,16 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             }
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -1783,12 +1901,16 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             }
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -2200,13 +2322,17 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             },
             "picture": "2026-12-25T10:00:00"
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -2383,7 +2509,9 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             },
             "removed": true,
             "item": {
@@ -2405,6 +2533,8 @@
             ".track",
             ".track.year",
             ".track.views",
+            ".track.queueSource",
+            ".track.rowId",
             ".removed",
             ".item",
             ".item.trackCount",
@@ -2587,13 +2717,17 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ]
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".tracks.[].album",
@@ -2612,6 +2746,21 @@
             ".tracks.[].year",
             ".tracks.[].views"
         ]
+    },
+    "ListeningSessionDto": {
+        "sample": {
+            "firstPlay": "2026-12-25T10:00:00",
+            "lastPlay": "2026-12-25T10:00:00",
+            "start": "2026-12-25T10:00:00",
+            "end": "2026-12-25T10:00:00",
+            "listenedSeconds": 1,
+            "songs": 1,
+            "covers": [
+                "2026-12-25T10:00:00"
+            ]
+        },
+        "optional": [],
+        "nullable": []
     },
     "ListeningYearDto": {
         "sample": {
@@ -2673,6 +2822,14 @@
         "optional": [],
         "nullable": []
     },
+    "LocalOrderDto": {
+        "sample": {
+            "type": "local_order",
+            "id": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
     "LocalPageDto": {
         "sample": {
             "title": "2026-12-25T10:00:00",
@@ -2727,12 +2884,16 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             }
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -2750,73 +2911,6 @@
             ".track.resultType",
             ".track.year",
             ".track.views"
-        ]
-    },
-    "LocalRowsDto": {
-        "sample": {
-            "rows": [
-                {
-                    "row": 1,
-                    "track": {
-                        "album": {
-                            "id": "2026-12-25T10:00:00",
-                            "name": "2026-12-25T10:00:00"
-                        },
-                        "artists": [
-                            {
-                                "id": "2026-12-25T10:00:00",
-                                "name": "2026-12-25T10:00:00"
-                            }
-                        ],
-                        "duration": "2026-12-25T10:00:00",
-                        "durationSeconds": 1,
-                        "isAvailable": true,
-                        "isExplicit": true,
-                        "likeStatus": "2026-12-25T10:00:00",
-                        "thumbnails": [
-                            {
-                                "height": 1,
-                                "url": "2026-12-25T10:00:00",
-                                "width": 1
-                            }
-                        ],
-                        "title": "2026-12-25T10:00:00",
-                        "videoId": "2026-12-25T10:00:00",
-                        "videoType": "2026-12-25T10:00:00",
-                        "category": "2026-12-25T10:00:00",
-                        "feedbackTokens": {
-                            "add": "2026-12-25T10:00:00",
-                            "remove": "2026-12-25T10:00:00"
-                        },
-                        "resultType": "2026-12-25T10:00:00",
-                        "year": "2026-12-25T10:00:00",
-                        "views": "2026-12-25T10:00:00"
-                    }
-                }
-            ],
-            "next": "2026-12-25T10:00:00"
-        },
-        "optional": [
-            ".rows.[].track.year",
-            ".rows.[].track.views"
-        ],
-        "nullable": [
-            ".rows.[].track.album",
-            ".rows.[].track.artists",
-            ".rows.[].track.artists.[].id",
-            ".rows.[].track.duration",
-            ".rows.[].track.durationSeconds",
-            ".rows.[].track.likeStatus",
-            ".rows.[].track.thumbnails",
-            ".rows.[].track.videoType",
-            ".rows.[].track.category",
-            ".rows.[].track.feedbackTokens",
-            ".rows.[].track.feedbackTokens.add",
-            ".rows.[].track.feedbackTokens.remove",
-            ".rows.[].track.resultType",
-            ".rows.[].track.year",
-            ".rows.[].track.views",
-            ".next"
         ]
     },
     "LogFilesDto": {
@@ -3292,19 +3386,8 @@
         "sample": {
             "size": 1,
             "current": 1,
-            "id": "2026-12-25T10:00:00",
+            "neverEnds": true,
             "album": true
-        },
-        "optional": [],
-        "nullable": [
-            ".id"
-        ]
-    },
-    "MenuQueueRowDto": {
-        "sample": {
-            "index": 1,
-            "videoId": "2026-12-25T10:00:00",
-            "action": "up"
         },
         "optional": [],
         "nullable": []
@@ -3404,14 +3487,12 @@
             "queue": {
                 "size": 1,
                 "current": 1,
-                "id": "2026-12-25T10:00:00",
+                "neverEnds": true,
                 "album": true
             }
         },
         "optional": [],
-        "nullable": [
-            ".queue.id"
-        ]
+        "nullable": []
     },
     "MenuYouTubePlaylistDto": {
         "sample": {
@@ -3500,12 +3581,16 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             }
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".artwork",
@@ -3572,7 +3657,9 @@
                                 },
                                 "resultType": "2026-12-25T10:00:00",
                                 "year": "2026-12-25T10:00:00",
-                                "views": "2026-12-25T10:00:00"
+                                "views": "2026-12-25T10:00:00",
+                                "queueSource": "QUEUED",
+                                "rowId": 1
                             }
                         }
                     ]
@@ -3581,7 +3668,9 @@
         },
         "optional": [
             ".shelves.[].cards.[].track.year",
-            ".shelves.[].cards.[].track.views"
+            ".shelves.[].cards.[].track.views",
+            ".shelves.[].cards.[].track.queueSource",
+            ".shelves.[].cards.[].track.rowId"
         ],
         "nullable": [
             ".shelves.[].cards.[].artwork",
@@ -3645,14 +3734,18 @@
                         },
                         "resultType": "2026-12-25T10:00:00",
                         "year": "2026-12-25T10:00:00",
-                        "views": "2026-12-25T10:00:00"
+                        "views": "2026-12-25T10:00:00",
+                        "queueSource": "QUEUED",
+                        "rowId": 1
                     }
                 }
             ]
         },
         "optional": [
             ".cards.[].track.year",
-            ".cards.[].track.views"
+            ".cards.[].track.views",
+            ".cards.[].track.queueSource",
+            ".cards.[].track.rowId"
         ],
         "nullable": [
             ".cards.[].artwork",
@@ -3722,14 +3815,18 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "continuation": "2026-12-25T10:00:00"
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".tracks.[].album",
@@ -3941,12 +4038,16 @@
             ],
             "sessions": 1,
             "longestSessionSeconds": 1,
-            "longestSessionDay": "2026-12-25T10:00:00"
+            "longestSessionDay": "2026-12-25T10:00:00",
+            "longestSessionFirstPlay": "2026-12-25T10:00:00",
+            "longestSessionLastPlay": "2026-12-25T10:00:00"
         },
         "optional": [],
         "nullable": [
             ".busiestDay",
-            ".longestSessionDay"
+            ".longestSessionDay",
+            ".longestSessionFirstPlay",
+            ".longestSessionLastPlay"
         ]
     },
     "PickedRowDto": {
@@ -4019,7 +4120,9 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "index": 1,
@@ -4032,6 +4135,8 @@
         "optional": [
             ".tracks.[].year",
             ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId",
             ".shuffle"
         ],
         "nullable": [
@@ -4172,13 +4277,17 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             },
             "name": "2026-12-25T10:00:00"
         },
         "optional": [
             ".track.year",
             ".track.views",
+            ".track.queueSource",
+            ".track.rowId",
             ".name"
         ],
         "nullable": [
@@ -4275,14 +4384,18 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             },
             "seconds": 1,
             "plays": 1
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -4384,7 +4497,9 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "continuation": "2026-12-25T10:00:00",
@@ -4394,7 +4509,9 @@
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".author.id",
@@ -4463,7 +4580,9 @@
                         },
                         "resultType": "2026-12-25T10:00:00",
                         "year": "2026-12-25T10:00:00",
-                        "views": "2026-12-25T10:00:00"
+                        "views": "2026-12-25T10:00:00",
+                        "queueSource": "QUEUED",
+                        "rowId": 1
                     },
                     "description": "2026-12-25T10:00:00"
                 }
@@ -4472,7 +4591,9 @@
         },
         "optional": [
             ".episodes.[].track.year",
-            ".episodes.[].track.views"
+            ".episodes.[].track.views",
+            ".episodes.[].track.queueSource",
+            ".episodes.[].track.rowId"
         ],
         "nullable": [
             ".author.id",
@@ -4627,13 +4748,17 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ]
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".tracks.[].album",
@@ -4662,7 +4787,10 @@
             "isRadio": true,
             "isEndless": true,
             "canLoadMore": true,
-            "isLoadingMore": true
+            "isLoadingMore": true,
+            "playingRowId": 1,
+            "undoCount": 1,
+            "fromQueue": true
         },
         "optional": [
             ".revision",
@@ -4671,25 +4799,36 @@
             ".isRadio",
             ".isEndless",
             ".canLoadMore",
-            ".isLoadingMore"
+            ".isLoadingMore",
+            ".playingRowId",
+            ".undoCount",
+            ".fromQueue"
         ],
         "nullable": [
-            ".name"
+            ".name",
+            ".playingRowId"
         ]
     },
     "QueueMoveDto": {
         "sample": {
-            "from": 1,
-            "to": 1,
-            "videoId": "2026-12-25T10:00:00"
+            "rowId": 1,
+            "afterRowId": 1
         },
         "optional": [],
         "nullable": []
     },
     "QueueRowDto": {
         "sample": {
-            "index": 1,
-            "videoId": "2026-12-25T10:00:00"
+            "rowId": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "QueueRowsDto": {
+        "sample": {
+            "rowIds": [
+                1
+            ]
         },
         "optional": [],
         "nullable": []
@@ -4881,12 +5020,16 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             }
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -5155,7 +5298,9 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "synced": "2026-12-25T10:00:00",
@@ -5163,7 +5308,9 @@
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".thumbnail",
@@ -5240,6 +5387,144 @@
         },
         "optional": [],
         "nullable": []
+    },
+    "SessionSongDto": {
+        "sample": {
+            "startedAt": "2026-12-25T10:00:00",
+            "plays": 1,
+            "track": {
+                "album": {
+                    "id": "2026-12-25T10:00:00",
+                    "name": "2026-12-25T10:00:00"
+                },
+                "artists": [
+                    {
+                        "id": "2026-12-25T10:00:00",
+                        "name": "2026-12-25T10:00:00"
+                    }
+                ],
+                "duration": "2026-12-25T10:00:00",
+                "durationSeconds": 1,
+                "isAvailable": true,
+                "isExplicit": true,
+                "likeStatus": "2026-12-25T10:00:00",
+                "thumbnails": [
+                    {
+                        "height": 1,
+                        "url": "2026-12-25T10:00:00",
+                        "width": 1
+                    }
+                ],
+                "title": "2026-12-25T10:00:00",
+                "videoId": "2026-12-25T10:00:00",
+                "videoType": "2026-12-25T10:00:00",
+                "category": "2026-12-25T10:00:00",
+                "feedbackTokens": {
+                    "add": "2026-12-25T10:00:00",
+                    "remove": "2026-12-25T10:00:00"
+                },
+                "resultType": "2026-12-25T10:00:00",
+                "year": "2026-12-25T10:00:00",
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
+            }
+        },
+        "optional": [
+            ".track.year",
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
+        ],
+        "nullable": [
+            ".track.album",
+            ".track.artists",
+            ".track.artists.[].id",
+            ".track.duration",
+            ".track.durationSeconds",
+            ".track.likeStatus",
+            ".track.thumbnails",
+            ".track.videoType",
+            ".track.category",
+            ".track.feedbackTokens",
+            ".track.feedbackTokens.add",
+            ".track.feedbackTokens.remove",
+            ".track.resultType",
+            ".track.year",
+            ".track.views"
+        ]
+    },
+    "SessionSongsDto": {
+        "sample": {
+            "start": "2026-12-25T10:00:00",
+            "end": "2026-12-25T10:00:00",
+            "songs": [
+                {
+                    "startedAt": "2026-12-25T10:00:00",
+                    "plays": 1,
+                    "track": {
+                        "album": {
+                            "id": "2026-12-25T10:00:00",
+                            "name": "2026-12-25T10:00:00"
+                        },
+                        "artists": [
+                            {
+                                "id": "2026-12-25T10:00:00",
+                                "name": "2026-12-25T10:00:00"
+                            }
+                        ],
+                        "duration": "2026-12-25T10:00:00",
+                        "durationSeconds": 1,
+                        "isAvailable": true,
+                        "isExplicit": true,
+                        "likeStatus": "2026-12-25T10:00:00",
+                        "thumbnails": [
+                            {
+                                "height": 1,
+                                "url": "2026-12-25T10:00:00",
+                                "width": 1
+                            }
+                        ],
+                        "title": "2026-12-25T10:00:00",
+                        "videoId": "2026-12-25T10:00:00",
+                        "videoType": "2026-12-25T10:00:00",
+                        "category": "2026-12-25T10:00:00",
+                        "feedbackTokens": {
+                            "add": "2026-12-25T10:00:00",
+                            "remove": "2026-12-25T10:00:00"
+                        },
+                        "resultType": "2026-12-25T10:00:00",
+                        "year": "2026-12-25T10:00:00",
+                        "views": "2026-12-25T10:00:00",
+                        "queueSource": "QUEUED",
+                        "rowId": 1
+                    }
+                }
+            ]
+        },
+        "optional": [
+            ".songs.[].track.year",
+            ".songs.[].track.views",
+            ".songs.[].track.queueSource",
+            ".songs.[].track.rowId"
+        ],
+        "nullable": [
+            ".songs.[].track.album",
+            ".songs.[].track.artists",
+            ".songs.[].track.artists.[].id",
+            ".songs.[].track.duration",
+            ".songs.[].track.durationSeconds",
+            ".songs.[].track.likeStatus",
+            ".songs.[].track.thumbnails",
+            ".songs.[].track.videoType",
+            ".songs.[].track.category",
+            ".songs.[].track.feedbackTokens",
+            ".songs.[].track.feedbackTokens.add",
+            ".songs.[].track.feedbackTokens.remove",
+            ".songs.[].track.resultType",
+            ".songs.[].track.year",
+            ".songs.[].track.views"
+        ]
     },
     "SettingBlockedArtistDto": {
         "sample": {
@@ -5432,6 +5717,24 @@
                 "notFound": 1,
                 "message": "2026-12-25T10:00:00"
             },
+            "aiTools": {
+                "enabled": true,
+                "library": true,
+                "history": true,
+                "otherDevices": true,
+                "door": "off",
+                "port": 1,
+                "addresses": [
+                    "2026-12-25T10:00:00"
+                ],
+                "key": "2026-12-25T10:00:00",
+                "command": "2026-12-25T10:00:00",
+                "arguments": [
+                    "2026-12-25T10:00:00"
+                ],
+                "lastCaller": "2026-12-25T10:00:00",
+                "lastCallAt": 1
+            },
             "options": {
                 "languages": [
                     {
@@ -5487,7 +5790,10 @@
             ".blockedSongs.[].thumbnail",
             ".blockedArtists.[].id",
             ".blockedArtists.[].thumbnail",
-            ".importing"
+            ".importing",
+            ".aiTools.key",
+            ".aiTools.lastCaller",
+            ".aiTools.lastCallAt"
         ]
     },
     "SettingsOptionsDto": {
@@ -5895,7 +6201,9 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ],
             "name": "2026-12-25T10:00:00"
@@ -5903,6 +6211,8 @@
         "optional": [
             ".songs.[].year",
             ".songs.[].views",
+            ".songs.[].queueSource",
+            ".songs.[].rowId",
             ".name"
         ],
         "nullable": [
@@ -5992,13 +6302,17 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ]
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".tracks.[].album",
@@ -6337,12 +6651,16 @@
                 },
                 "resultType": "2026-12-25T10:00:00",
                 "year": "2026-12-25T10:00:00",
-                "views": "2026-12-25T10:00:00"
+                "views": "2026-12-25T10:00:00",
+                "queueSource": "QUEUED",
+                "rowId": 1
             }
         },
         "optional": [
             ".track.year",
-            ".track.views"
+            ".track.views",
+            ".track.queueSource",
+            ".track.rowId"
         ],
         "nullable": [
             ".track.album",
@@ -6398,13 +6716,17 @@
                     },
                     "resultType": "2026-12-25T10:00:00",
                     "year": "2026-12-25T10:00:00",
-                    "views": "2026-12-25T10:00:00"
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
                 }
             ]
         },
         "optional": [
             ".tracks.[].year",
-            ".tracks.[].views"
+            ".tracks.[].views",
+            ".tracks.[].queueSource",
+            ".tracks.[].rowId"
         ],
         "nullable": [
             ".tracks.[].album",

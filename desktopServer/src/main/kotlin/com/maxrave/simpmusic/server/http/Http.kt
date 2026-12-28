@@ -49,11 +49,23 @@ import kotlinx.coroutines.launch
 /** A queue of every song somebody has: about 600 bytes a song. */
 private const val MAX_BODY_BYTES = 64L * 1024L * 1024L
 
-internal fun Application.installHttp(token: String) {
+/** What an AI app sends: the arguments of one tool. */
+private const val MAX_GATED_BODY_BYTES = 1024L * 1024L
+
+/** [gates]: paths with a gate of their own, which the app's token does not open. Theirs opens nothing else. */
+internal fun Application.installHttp(token: String, gates: Map<String, (ApplicationCall) -> Boolean>) {
     val bearer = "Bearer $token".encodeToByteArray()
+
+    fun ApplicationCall.isAdmitted(): Boolean {
+        gates[request.path()]?.let { return it(this) }
+        val authorization = request.headers[HttpHeaders.Authorization] ?: return false
+        return MessageDigest.isEqual(bearer, authorization.encodeToByteArray())
+    }
+
+    fun ApplicationCall.maxBodyBytes() = if (request.path() in gates) MAX_GATED_BODY_BYTES else MAX_BODY_BYTES
+
     intercept(ApplicationCallPipeline.Plugins) {
-        val authorization = call.request.headers[HttpHeaders.Authorization]
-        if (authorization == null || !MessageDigest.isEqual(bearer, authorization.encodeToByteArray())) {
+        if (!call.isAdmitted()) {
             call.respond(HttpStatusCode.Unauthorized)
             finish()
             return@intercept
@@ -63,7 +75,7 @@ internal fun Application.installHttp(token: String) {
         }
         try {
             val length = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0L
-            if (length > MAX_BODY_BYTES) throw bodyTooLarge()
+            if (length > call.maxBodyBytes()) throw bodyTooLarge()
             if (call.request.httpMethod != HttpMethod.Post &&
                 (length > 0L || call.request.headers[HttpHeaders.TransferEncoding] != null)
             ) {
@@ -84,8 +96,9 @@ internal fun Application.installHttp(token: String) {
     }
     receivePipeline.intercept(ApplicationReceivePipeline.Before) {
         val channel = subject as? ByteReadChannel ?: return@intercept
-        val body = channel.readBuffer(MAX_BODY_BYTES + 1L)
-        if (body.size > MAX_BODY_BYTES) throw bodyTooLarge()
+        val max = call.maxBodyBytes()
+        val body = channel.readBuffer(max + 1L)
+        if (body.size > max) throw bodyTooLarge()
         proceedWith(ByteReadChannel(body))
     }
 }
@@ -99,7 +112,7 @@ internal fun Route.postCommand(path: String, receive: suspend (String) -> Unit) 
 
 internal class HttpFailure(val status: HttpStatusCode, override val message: String) : Exception(message)
 
-private fun bodyTooLarge() = HttpFailure(HttpStatusCode.PayloadTooLarge, "Request body exceeds 64 MB")
+private fun bodyTooLarge() = HttpFailure(HttpStatusCode.PayloadTooLarge, "Request body is too large")
 
 internal fun <T : Any> Resource<T>.requireData(): T = data.takeIf { this is Resource.Success }
     ?: throw HttpFailure(HttpStatusCode.BadGateway, message ?: "Upstream request failed")

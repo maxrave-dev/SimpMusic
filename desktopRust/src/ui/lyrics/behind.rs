@@ -29,10 +29,7 @@ use crate::{
     },
 };
 use gpui_kit::*;
-use std::{rc::Rc, time::Duration};
-
-/// How long a song whose bass is still being measured waits before it is asked about again.
-const BASS_AGAIN: Duration = Duration::from_secs(5);
+use std::rc::Rc;
 
 type Song = (String, i64);
 
@@ -108,29 +105,17 @@ impl Behind {
             return;
         };
         self.asking = cx.spawn(async move |this, cx| {
-            let mut wait = BASS_AGAIN;
-            loop {
-                let Ok(asked) = this.update(cx, |_, cx| {
-                    session::client(cx).map(|client| api::lyrics::bass(&client, &id, length))
-                }) else {
-                    return;
-                };
-                if let Some(asked) = asked
-                    && let Ok(bass) = asked.await
-                    && bass.iter().any(|&hit| hit > 0)
-                {
-                    let _ = this.update(cx, |this, cx| {
-                        if let Some((_, measured)) = &mut this.bass {
-                            *measured = bass.into();
-                        }
-                        this.keep_time(cx);
-                    });
-                    return;
-                }
-                cx.background_executor().timer(wait).await;
-                // One that cannot be measured is asked about ever more seldom.
-                wait *= 2;
-            }
+            let ask = |client: &api::Client| api::lyrics::bass(client, &id, length);
+            let told = |bass: Rc<[u8]>, cx: &mut AsyncApp| {
+                let _ = this.update(cx, |this, cx| {
+                    if let Some((_, measured)) = &mut this.bass {
+                        *measured = bass;
+                    }
+                    this.keep_time(cx);
+                });
+                true
+            };
+            session::measured(ask, told, cx).await;
         });
     }
 

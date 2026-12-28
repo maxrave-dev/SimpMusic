@@ -117,13 +117,22 @@ impl Listener {
         };
         (0..count).map(row).collect()
     }
+    fn session(&self, day: &str, [start, end]: [&str; 2], songs: usize, cover: usize) -> Value {
+        let port = self.port.get().copied().unwrap_or_default();
+        let covers: Vec<_> = (0..songs.min(3))
+            .map(|n| artwork(port, cover + n))
+            .collect();
+        json!({"firstPlay": format!("{day}T{start}.125"), "lastPlay": format!("{day}T{end}"),
+            "start": format!("{day}T{start}"), "end": format!("{day}T{end}"),
+            "listenedSeconds": 230 * songs, "songs": songs, "covers": covers})
+    }
     fn stats(&self, path: &str) -> Value {
         if self.silent.load(Ordering::Acquire) {
             return json!({"plays": 0, "listenedSeconds": 0, "distinctTracks": 0, "distinctAlbums": 0,
                 "distinctArtists": 0, "activeDays": 0, "busiestDay": null, "busiestDayPlays": 0,
                 "playsByHour": vec![0; 24], "decades": [], "datedPlays": 0,
                 "fingerprint": [0.0, 0.0, 0.0, 0.0, 0.0], "sessions": 0, "longestSessionSeconds": 0,
-                "longestSessionDay": null});
+                "longestSessionDay": null, "longestSessionFirstPlay": null, "longestSessionLastPlay": null});
         }
         let start = argument(path, "start");
         let year = start.contains("-01-01T") && argument(path, "end").contains("-12-31T");
@@ -143,7 +152,8 @@ impl Listener {
             "decades": [{"decade": 2020, "plays": 41 * scale}, {"decade": 2010, "plays": 12 * scale},
                 {"decade": 1990, "plays": 3 * scale}, {"decade": 1950, "plays": scale}],
             "datedPlays": 57 * scale, "fingerprint": if now { [0.82, 0.31, 0.64, 0.45, 0.71] } else { [0.55, 0.52, 0.71, 0.3, 0.42] },
-            "sessions": 3 * scale, "longestSessionSeconds": 9_240, "longestSessionDay": day})
+            "sessions": 3 * scale, "longestSessionSeconds": 9_240, "longestSessionDay": day,
+            "longestSessionFirstPlay": format!("{day}T20:18:03.125"), "longestSessionLastPlay": format!("{day}T22:03:09")})
     }
     /// The last request for a route, with what it asked.
     pub fn last(&self, route: &str) -> Option<String> {
@@ -204,6 +214,22 @@ impl Listener {
             "/collection/top-tracks" => self.rows(5, |index| {
                 json!({"track": self.song(index), "plays": 34 - 2 * index, "seconds": 7000 - 500 * index})
             }),
+            // Two days, the later one with two sessions; the last goes on past midnight.
+            "/collection/sessions" => json!([
+                self.session("2026-12-21", ["20:14:00", "22:03:09"], 24, 0),
+                self.session("2026-12-21", ["07:42:00", "08:15:30"], 9, 3),
+                self.session("2026-12-20", ["14:20:00", "15:36:10"], 1, 6),
+            ]),
+            "/collection/session" => {
+                let song = |(index, began, plays): (usize, &str, usize)| {
+                    json!({"startedAt": format!("2026-12-{began}:10"), "plays": plays, "track": self.song(index)})
+                };
+                let songs = [(0, "20T23:40", 65), (1, "20T23:44", 1), (2, "21T01:01", 2)];
+                let songs: Vec<_> = songs.into_iter().map(song).collect();
+                json!({"start": "2026-12-20T23:40:10", "end": "2026-12-21T01:02:00", "songs": songs})
+            }
+            "/menu/playlists/create" => json!({"id": 7}),
+            "/menu/playlists/add" => json!({}),
             "/taste" if sent.is_null() => {
                 json!({"tracking": !self.tracking_off.load(Ordering::Acquire),
                     "configured": self.key_set.load(Ordering::Acquire), "profile": *self.reading.lock().unwrap()})

@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Den här åtgärden raderar spelarens cache. Vill du fortsätta?</string>
     <string name="quality_video">Videokvalitet</string>
     <string name="add_to_queue">Lägg till i kön</string>
-    <string name="add_to_queue_disabled_radio">Lägg till i kön (inaktiverat medan radio eller en mix spelas)</string>
-    <string name="add_to_queue_disabled_endless">Lägg till i kön (inaktiverat när oändlig kö är aktiverad)</string>
     <string name="download_disabled_live">Hämta (inaktiverat för direktsändningar)</string>
     <string name="added_to_queue">Har lagts till i kön</string>
     <string name="new_release">Nytt släpp</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Låttexter tillhandahålls av LRCLIB</string>
     <string name="sync_first">Synkronisera först den här spellistan med YouTube Music</string>
     <string name="endless_queue">Oändlig kö</string>
-    <string name="continue_playing">Fortsätt spela</string>
     <string name="continue_playing_endless_subtitle">Lägger automatiskt till liknande låtar när kön tar slut</string>
     <string name="do_not_show_again">Visa inte igen</string>
     <string name="auto_check_for_update">Sök automatiskt efter uppdateringar</string>

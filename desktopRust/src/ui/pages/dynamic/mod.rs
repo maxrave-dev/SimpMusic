@@ -30,20 +30,24 @@ use crate::{
         downloads::DownloadStatusCard,
         icon_button::IconButton,
         kept::{Keep, Stood, kept},
+        library_cards::SessionRow,
         media_row::{MediaRow, RowKind},
         text::Text,
         text_field::ListSearchField,
         top_bar::{Reveal, RevealedBar, TopBar},
     },
+    i18n::figures,
     icons::Icon,
     models::{
+        analytics::ListeningSession,
         library::{ArtistRow, PlayedAlbum, PlayedArtist, PlayedTrack},
         track::Track,
     },
     t,
     theme::{Theme, motion::Motion, typography::Role},
+    tn,
     ui::{
-        menus::Extra,
+        menus::{self, Extra},
         nav::{self, Route},
         play,
         selection::{self, Extras, Selection},
@@ -53,10 +57,11 @@ use crate::{
     },
 };
 use gpui_kit::{
-    base::{TestSupportExt as _, motion::spring},
+    base::{LayoutDirection, TestSupportExt as _, motion::spring},
     prelude::*,
     *,
 };
+use jiff::civil::{Date, DateTime};
 pub use kind::Kind;
 use kind::{Period, Top};
 use std::{
@@ -69,6 +74,12 @@ enum What {
     Song(Box<Track>),
     Artist(ArtistRow),
     Album(PlayedAlbum),
+    /// `list` is the one it opens, and `day` stands over the first of each day.
+    Session {
+        list: String,
+        day: Option<Date>,
+        session: Box<ListeningSession>,
+    },
 }
 
 #[derive(Clone, PartialEq)]
@@ -77,15 +88,21 @@ struct Item {
     /// How long and how often it was played, where the list is about that.
     seconds: Option<i64>,
     plays: Option<u32>,
+    /// When it was heard, where the list goes by that.
+    heard: Option<DateTime>,
 }
 
 impl Item {
-    fn song(track: Track) -> Self {
+    fn new(what: What) -> Self {
         Self {
-            what: What::Song(Box::new(track)),
+            what,
             seconds: None,
             plays: None,
+            heard: None,
         }
+    }
+    fn song(track: Track) -> Self {
+        Self::new(What::Song(Box::new(track)))
     }
     fn track(&self) -> Option<&Track> {
         match &self.what {
@@ -98,6 +115,7 @@ impl Item {
             What::Song(track) => &track.video_id,
             What::Artist(artist) => &artist.id,
             What::Album(album) => &album.id,
+            What::Session { list, .. } => list,
         }
     }
     /// Whether its title or one of its artists says `query`, which is in lower case.
@@ -109,6 +127,7 @@ impl Item {
             }
             What::Artist(artist) => says(&artist.name),
             What::Album(album) => says(&album.title) || album.artists.iter().any(|by| says(by)),
+            What::Session { .. } => false,
         }
     }
 }
@@ -130,6 +149,8 @@ pub struct Collection {
     shown: Rc<Vec<Item>>,
     /// Of the artist whose songs they are.
     artist: Option<String>,
+    /// When the session began and ended.
+    lasted: Option<(DateTime, DateTime)>,
     searching: bool,
     query: SharedString,
     /// The room above the rows, which grows as the search comes in.
@@ -163,6 +184,7 @@ impl Collection {
             all: Rc::default(),
             shown: Rc::default(),
             artist: None,
+            lasted: None,
             searching: false,
             query: SharedString::default(),
             room: BAR,
@@ -184,11 +206,7 @@ impl Collection {
                 return self.receive(
                     api::collection::followed(&client),
                     |this, artists| {
-                        let item = |artist| Item {
-                            what: What::Artist(artist),
-                            seconds: None,
-                            plays: None,
-                        };
+                        let item = |artist| Item::new(What::Artist(artist));
                         this.show(artists.into_iter().map(item).collect());
                     },
                     cx,
@@ -199,9 +217,9 @@ impl Collection {
                     api::collection::top_tracks(&client, period.as_ref().map(Period::days)),
                     |this, played| {
                         let item = |played: PlayedTrack| Item {
-                            what: What::Song(Box::new(played.track)),
                             seconds: Some(played.seconds),
                             plays: Some(played.plays),
+                            ..Item::song(played.track)
                         };
                         this.show(played.into_iter().map(item).collect());
                     },
@@ -213,9 +231,8 @@ impl Collection {
                     api::collection::top_artists(&client, period.as_ref().map(Period::days)),
                     |this, played| {
                         let item = |played: PlayedArtist| Item {
-                            what: What::Artist(played.artist),
-                            seconds: None,
                             plays: Some(played.plays),
+                            ..Item::new(What::Artist(played.artist))
                         };
                         this.show(played.into_iter().map(item).collect());
                     },
@@ -228,10 +245,46 @@ impl Collection {
                     |this, played| {
                         let item = |album: PlayedAlbum| Item {
                             plays: Some(album.plays),
-                            what: What::Album(album),
-                            seconds: None,
+                            ..Item::new(What::Album(album))
                         };
                         this.show(played.into_iter().map(item).collect());
+                    },
+                    cx,
+                );
+            }
+            Kind::Sessions(period) => {
+                return self.receive(
+                    api::collection::sessions(&client, period.days()),
+                    |this, sessions| {
+                        let mut before = None;
+                        let item = |session: ListeningSession| {
+                            let day = session.start.date();
+                            Item::new(What::Session {
+                                list: format!(
+                                    "session_{}_{}",
+                                    session.first_play, session.last_play
+                                ),
+                                day: (before.replace(day) != Some(day)).then_some(day),
+                                session: Box::new(session),
+                            })
+                        };
+                        let items = sessions.into_iter().map(item).collect();
+                        this.show(items);
+                    },
+                    cx,
+                );
+            }
+            Kind::Session(first, last) => {
+                return self.receive(
+                    api::collection::session(&client, *first, *last),
+                    |this, session| {
+                        this.lasted = Some((session.start, session.end));
+                        let songs = session.songs.into_iter().map(|song| Item {
+                            heard: Some(song.started_at),
+                            plays: Some(song.plays).filter(|plays| *plays > 1),
+                            ..Item::song(song.track)
+                        });
+                        this.show(songs.collect());
                     },
                     cx,
                 );
@@ -306,21 +359,61 @@ impl Collection {
         self.all.iter().filter_map(Item::track).cloned().collect()
     }
 
+    /// The day the session began, which the names of its plays do not tell when that was before midnight.
+    fn day(&self) -> Option<Date> {
+        self.lasted.map(|(start, _)| start.date())
+    }
+
+    fn queue_name(&self) -> String {
+        match self.day() {
+            Some(day) => t!(session_playlist_name, figures::day_short(day)),
+            None => self.kind.queue_name(self.artist.as_deref()),
+        }
+    }
+
+    /// Asks what to call the session as a playlist. A song heard twice goes in once.
+    fn save_session(&self, window: &mut Window, cx: &mut App) {
+        let songs = self.all.iter().filter_map(Item::track);
+        let ids: Vec<String> = songs.map(|track| track.video_id.clone()).collect();
+        if ids.is_empty() {
+            return;
+        }
+        let made = move |id, _: &mut Window, cx: &mut App| {
+            let Some(client) = session::client(cx) else {
+                return;
+            };
+            let request = api::menu::add_to_playlist(&client, id, &ids, None);
+            cx.spawn(async move |cx| {
+                if let Err(error) = request.await {
+                    cx.update(|cx| session::fail(error, cx));
+                }
+            })
+            .detach();
+        };
+        menus::create_playlist(self.queue_name(), Some(Rc::new(made)), window, cx);
+    }
+
     fn queue(&self, tracks: Vec<Track>, index: usize) -> Queue {
         Queue {
             tracks,
             index,
             playlist_id: self.kind.queue_id(),
-            name: Some(self.kind.queue_name(self.artist.as_deref())),
+            name: Some(self.queue_name()),
             kind: QueueKind::Radio,
             continuation: None,
         }
     }
 
-    fn play(&self, video_id: Option<&str>, cx: &mut App) {
+    /// From the song in a row on, or from the top. The search moves rows, and a session can hold a song twice.
+    fn play(&self, from: Option<(usize, &str)>, cx: &mut App) {
         let tracks = self.tracks();
-        let index = video_id.map_or(Some(0), |id| {
-            tracks.iter().position(|track| track.video_id == id)
+        let index = from.map_or(Some(0), |(row, id)| {
+            let is_it = |track: &Track| track.video_id == id;
+            if tracks.get(row).is_some_and(is_it) {
+                Some(row)
+            } else {
+                tracks.iter().position(is_it)
+            }
         });
         if let Some(index) = index.filter(|_| !tracks.is_empty()) {
             play::queue(self.queue(tracks, index), cx);
@@ -421,10 +514,23 @@ impl Collection {
                 .fill()
                 .color(ink)
         };
-        let mut bar = TopBar::new("page-title", self.kind.title())
+        let title = match self.day() {
+            Some(day) => figures::day_long(day),
+            None => self.kind.title(),
+        };
+        let mut bar = TopBar::new("page-title", title)
             .scrolled(true)
             .back(|_, _, cx| nav::back(cx));
-        if let Some(text) = self.kind.subtitle(self.all.len(), self.artist.as_deref()) {
+        let subtitle = match self.lasted {
+            Some((start, end)) => Some(format!(
+                "{} – {} · {}",
+                figures::time(start),
+                figures::time(end),
+                tn!(session_tracks, self.all.len(), self.all.len())
+            )),
+            None => self.kind.subtitle(self.all.len(), self.artist.as_deref()),
+        };
+        if let Some(text) = subtitle {
             bar = bar.subtitle(text);
         }
         if self.kind.is_songs() {
@@ -438,10 +544,16 @@ impl Collection {
                         .on_click(cx.listener(|this, _, _, cx| this.shuffle(cx))),
                 );
         }
-        let (symbol, label) = if self.searching {
-            (Icon::Close, t!(clear))
-        } else {
-            (Icon::Search, t!(search))
+        let (symbol, label) = match self.kind {
+            Kind::Sessions(_) => return bar,
+            Kind::Session(..) => {
+                let label = t!(save_to_local_playlist);
+                let save = button("session-save", Icon::PlaylistAdd, label, 32.)
+                    .on_click(cx.listener(|this, _, window, cx| this.save_session(window, cx)));
+                return bar.action(div().px(px(5.)).child(save));
+            }
+            _ if self.searching => (Icon::Close, t!(clear)),
+            _ => (Icon::Search, t!(search)),
         };
         bar.action(
             div().px(px(5.)).child(
@@ -575,22 +687,32 @@ fn row(
             let options = RowOptions {
                 selection: Some(selection.clone()),
                 play: Some(Rc::new(move |_, cx| {
-                    let _ = page.update(cx, |page, cx| page.play(Some(&video_id), cx));
+                    let _ = page.update(cx, |page, cx| {
+                        page.play(Some((index - LEAD, &video_id)), cx);
+                    });
                 })),
                 ..RowOptions::default()
             };
             let id = SharedString::from(format!("song-{}-{index}", track.video_id));
             let row = song_row(id, track, options, window, cx);
-            match (item.seconds, plays) {
-                (Some(seconds), Some(plays)) => row.trailing(
+            let first = match item.heard {
+                Some(at) => Some(Text::new(figures::time(at)).role(Role::BodySmall)),
+                None => item.seconds.map(|seconds| count(seconds, t!(seconds))),
+            };
+            // The times stand under each other, whether a second line is wider or not.
+            let to_the_right = item.heard.is_some() && !LayoutDirection::global(cx).is_rtl();
+            match (first, plays) {
+                (Some(first), Some(plays)) => row.trailing(
                     div()
                         .flex()
                         .flex_col()
                         .flex_shrink_0()
                         .gap(px(4.))
-                        .child(count(seconds, t!(seconds)))
+                        .when(to_the_right, |d| d.items_end())
+                        .child(first)
                         .child(plays),
                 ),
+                (Some(first), None) => row.trailing(first),
                 _ => row,
             }
         }
@@ -625,6 +747,38 @@ fn row(
                 Some(plays) => row.trailing(div().px(px(8.)).flex_shrink_0().child(plays)),
                 None => row,
             }
+        }
+        What::Session { list, day, session } => {
+            let route = Route::Collection(list.clone());
+            let row = SessionRow {
+                id: SharedString::from(list.clone()).into(),
+                title: format!(
+                    "{} – {}",
+                    figures::time(session.start),
+                    figures::time(session.end)
+                )
+                .into(),
+                detail: format!(
+                    "{} · {}",
+                    tn!(session_tracks, session.songs, session.songs),
+                    figures::listening_time(session.listened_seconds)
+                )
+                .into(),
+                covers: session.covers.iter().map(Into::into).collect(),
+                artwork: session::artwork(cx),
+                open: Box::new(move |_, _, cx| nav::open(route.clone(), cx)),
+            };
+            let heading = day.map(|day| {
+                let weekday = figures::weekday_full(day.weekday());
+                Text::new(format!("{weekday}, {}", figures::day_long(day)))
+                    .role(Role::LabelSmall)
+                    .color(Theme::current(cx).scheme.on_background)
+            });
+            return div()
+                .w_full()
+                .children(heading.map(|text| div().px(px(24.)).pt(px(16.)).pb(px(6.)).child(text)))
+                .child(row)
+                .into_any_element();
         }
     };
     row.into_any_element()

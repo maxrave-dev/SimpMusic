@@ -26,7 +26,6 @@ import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.utils.toTrack
-import com.maxrave.simpmusic.server.http.AddToQueueDto
 import com.maxrave.simpmusic.server.http.CardDto
 import com.maxrave.simpmusic.server.http.MenuSleepDto
 import com.maxrave.simpmusic.server.http.PositionsDto
@@ -94,7 +93,6 @@ class ServerDtoTest {
     fun songEventsKeepTheClientNames() {
         assertEquals("""{"type":"songs"}""", serverJson.encodeToString<ServerEvent>(SongsDto))
         assertEquals("""{"type":"positions"}""", serverJson.encodeToString<ServerEvent>(PositionsDto))
-        assertEquals("""{"type":"add_to_queue","playsNext":true}""", serverJson.encodeToString<ServerEvent>(AddToQueueDto(true)))
     }
 
     @Test

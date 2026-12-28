@@ -209,6 +209,15 @@ internal data class TimelineDto(
 @SerialName("toast")
 internal data class ToastDto(val kind: String, val detail: String? = null) : ServerEvent
 
+@Serializable
+internal data class QueueRowDto(val rowId: Long)
+
+@Serializable
+internal data class QueueRowsDto(val rowIds: Set<Long>)
+
+@Serializable
+internal data class QueueMoveDto(val rowId: Long, val afterRowId: Long)
+
 /** Says that the queue changed; the songs themselves are read with GET /queue. */
 @Serializable
 @SerialName("queue")
@@ -220,6 +229,9 @@ internal data class QueueEventDto(
     val isEndless: Boolean = false,
     val canLoadMore: Boolean = false,
     val isLoadingMore: Boolean = false,
+    val playingRowId: Long? = null,
+    val undoCount: Int = 0,
+    val fromQueue: Boolean = false,
 ) : ServerEvent
 
 @Serializable
@@ -275,11 +287,6 @@ internal data object SongsDto : ServerEvent
 @Serializable
 @SerialName("positions")
 internal data object PositionsDto : ServerEvent
-
-/** Whether a song swiped to the queue goes right after the one playing, for want of an end to append to. */
-@Serializable
-@SerialName("add_to_queue")
-internal data class AddToQueueDto(val playsNext: Boolean) : ServerEvent
 
 /** Something the user has chosen about lyrics has changed; the client reads /lyrics/preferences again. */
 @Serializable
@@ -409,3 +416,18 @@ internal data class SystemNotificationDto(val id: String, val title: String?, va
 @Serializable
 @SerialName("restore")
 internal data class RestoreDto(val link: String?) : ServerEvent
+
+/** What an AI app changed ([change] is an AiToolChange in lower case), about [count] songs or the thing called [name]. */
+@Serializable
+@SerialName("ai_change")
+internal data class AiChangeDto(val caller: String, val change: String, val count: Int, val name: String?) : ServerEvent
+
+/** A page an AI app wants the user to see: [kind] is an AiToolViewKind in lower case, [id] that of a list or an artist. */
+@Serializable
+@SerialName("ai_view")
+internal data class AiViewDto(val kind: String, val id: String?) : ServerEvent
+
+/** An AI app has added songs to the playlist [id], taken them out of it or moved them in it. */
+@Serializable
+@SerialName("local_order")
+internal data class LocalOrderDto(val id: Long) : ServerEvent

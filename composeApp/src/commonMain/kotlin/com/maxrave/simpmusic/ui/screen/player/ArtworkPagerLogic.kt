@@ -74,8 +74,7 @@ internal fun deriveOrderIndex(
  *
  * - [Next] / [Previous] keep the existing crossfade flow on Android intact
  *   (CrossfadeExoPlayerAdapter relies on `player.next()` / `player.previous()`).
- * - [Skip] jumps to a non-adjacent index via `playMediaItemInMediaSource`, which
- *   internally handles unshuffling.
+ * - [Skip] plays the non-adjacent row the pager showed; its index is only the legacy fallback.
  */
 internal sealed interface ArtworkSeekAction {
     data object Next : ArtworkSeekAction

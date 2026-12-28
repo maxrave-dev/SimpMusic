@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">การดำเนินการนี้จะลบแคชของเครื่องเล่น ดำเนินการต่อหรือไม่</string>
     <string name="quality_video">คุณภาพวิดีโอ</string>
     <string name="add_to_queue">เพิ่มเข้าคิว</string>
-    <string name="add_to_queue_disabled_radio">เพิ่มลงในคิว (ปิดใช้งานขณะเล่นวิทยุหรือมิกซ์)</string>
-    <string name="add_to_queue_disabled_endless">เพิ่มลงในคิว (ปิดใช้งานเมื่อเปิดคิวไม่รู้จบ)</string>
     <string name="download_disabled_live">ดาวน์โหลด (ปิดใช้งานสำหรับการถ่ายทอดสด)</string>
     <string name="added_to_queue">เพิ่มเข้าคิวแล้ว</string>
     <string name="new_release">เวอร์ชั่นล่าสุด</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">เนื้อเพลงโดย LRCLIB</string>
     <string name="sync_first">ซิงค์เพลย์ลิสต์นี้กับ YouTube Music ก่อน</string>
     <string name="endless_queue">คิวไม่มีที่สิ้นสุด</string>
-    <string name="continue_playing">เล่นต่อ</string>
     <string name="continue_playing_endless_subtitle">เพิ่มเพลงที่คล้ายกันโดยอัตโนมัติเมื่อคิวจบ</string>
     <string name="do_not_show_again">อย่าแสดงอีก</string>
     <string name="auto_check_for_update">ตรวจสอบการอัปเดตอัตโนมัติ</string>

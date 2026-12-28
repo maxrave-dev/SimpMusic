@@ -331,8 +331,6 @@
     <string name="play_video_instead_of_audio_warning">Ta akcja usunie pamięć podręczną odtwarzacza. Kontynuować?</string>
     <string name="quality_video">Jakość wideo</string>
     <string name="add_to_queue">Dodaj do kolejki</string>
-    <string name="add_to_queue_disabled_radio">Dodaj do kolejki (wyłączone, gdy radio lub mix są odtwarzane)</string>
-    <string name="add_to_queue_disabled_endless">Dodaj do kolejki (wyłączone, gdy włączona jest kolejka bez końca)</string>
     <string name="download_disabled_live">Pobierz (wyłączone dla transmisji na żywo)</string>
     <string name="added_to_queue">Dodano do kolejki</string>
     <string name="new_release">Nowości</string>
@@ -521,7 +519,6 @@
     <string name="lyrics_provider_lrc">Tekst dostarczony przez LRCLIB</string>
     <string name="sync_first">Najpierw synchronizuj tę playlistę z YouTube Music</string>
     <string name="endless_queue">Kolejka bez końca</string>
-    <string name="continue_playing">Kontynuuj odtwarzanie</string>
     <string name="continue_playing_endless_subtitle">Automatycznie dodaje podobne utwory po zakończeniu kolejki</string>
     <string name="do_not_show_again">Nie pokazuj ponownie</string>
     <string name="auto_check_for_update">Automatyczne sprawdzanie aktualizacji</string>

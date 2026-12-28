@@ -24,10 +24,13 @@ use crate::{
         playback::{Queue, QueueKind},
     },
     components::{
-        collection::{CollectionNotes, PageBar},
-        podcast::{EpisodeRow, PodcastHeader, queue_name},
+        collection::{CollectionHeader, CollectionNotes, PageBar, PlayCluster},
+        divider::Divider,
+        pad_inline,
+        podcast::{EpisodeRow, queue_name},
         states::{page_error, request_message},
     },
+    icons::Icon,
     models::{
         collection::{Episode, PodcastPage, Positions},
         track::Track,
@@ -41,7 +44,7 @@ use crate::{
         songs::{self, PositionsChanged},
     },
 };
-use gpui_kit::{prelude::*, *};
+use gpui_kit::{base::LayoutDirection, prelude::*, *};
 use std::hash::{BuildHasher, RandomState};
 
 /// A podcast's episodes (PodcastsScreen.kt, PodcastViewModel.kt).
@@ -49,8 +52,6 @@ pub struct Podcast {
     id: String,
     frame: Frame,
     page: Option<PodcastPage>,
-    /// The colour its two gradients start from.
-    accent: Hsla,
     positions: Positions,
     favorite: bool,
     failed: Option<String>,
@@ -68,7 +69,6 @@ impl Podcast {
             id: id.to_owned(),
             frame: Frame::new(cx),
             page: None,
-            accent: Palette::default().accent(),
             positions: Positions::default(),
             favorite: false,
             failed: None,
@@ -150,6 +150,16 @@ impl Podcast {
         play::queue(queue, cx);
     }
 
+    fn play_or_pause(&mut self, cx: &mut Context<Self>) {
+        if collection::plays(&self.id, cx) {
+            if let Some(client) = session::client(cx) {
+                client.player("play-pause");
+            }
+        } else {
+            self.play(self.tracks(), 0, cx);
+        }
+    }
+
     fn tracks(&self) -> Vec<Track> {
         let episodes = self.page.iter().flat_map(|page| &page.episodes);
         episodes.map(|episode| episode.track.clone()).collect()
@@ -171,7 +181,17 @@ impl Podcast {
             return self.header(page, window, cx).into_any_element();
         }
         match page.episodes.get(index - 1) {
-            Some(episode) => self.episode(episode, index - 1, cx).into_any_element(),
+            Some(episode) => {
+                let rtl = LayoutDirection::global(cx).is_rtl();
+                div()
+                    .w_full()
+                    .child(self.episode(episode, index - 1, cx))
+                    // It starts where the episode's words do.
+                    .when(index < page.episodes.len(), |d| {
+                        d.child(pad_inline(div(), 95., 16., rtl).child(Divider::between_songs()))
+                    })
+                    .into_any_element()
+            }
             None => collection::end_of_page().into_any_element(),
         }
     }
@@ -202,40 +222,37 @@ impl Podcast {
     }
 
     fn header(&self, page: &PodcastPage, window: &Window, cx: &Context<Self>) -> Div {
-        let action = |act: fn(&mut Self, &mut Context<Self>)| {
-            let podcast = cx.weak_entity();
-            Box::new(move |_: &mut Window, cx: &mut App| {
-                let _ = podcast.update(cx, act);
-            })
-        };
+        let cluster = PlayCluster::new(
+            collection::plays(&self.id, cx),
+            cx.listener(|this, _, _, cx| this.play_or_pause(cx)),
+        )
+        .on_shuffle(cx.listener(|this, _, _, cx| this.shuffle(cx)));
         let author = page.author.id.clone().unwrap_or_default();
-        let url = format!("https://music.youtube.com/playlist?list={}", self.id);
+        // MPSP names the podcast's page; a link takes the playlist id behind it.
+        let list = self.id.strip_prefix("MPSP").unwrap_or(&self.id);
+        let url = format!("https://music.youtube.com/playlist?list={list}");
+        let cover = collection::picture(page.thumbnail.as_deref(), cx);
         div()
             .w_full()
-            .child(PodcastHeader {
-                title: page.title.clone().into(),
-                author: page.author.name.clone().into(),
-                author_picture: collection::picture(page.author_thumbnail.as_deref(), cx),
-                picture: collection::picture(page.thumbnail.as_deref(), cx),
-                aspect: self.frame.cover_aspect().unwrap_or(1.),
-                accent: self.accent,
-                favorite: self.favorite,
-                back: Box::new(|_, cx| nav::back(cx)),
-                open_author: Box::new(move |_, cx| {
-                    if !author.is_empty() {
-                        nav::open(Route::Artist(author.clone()), cx);
-                    }
-                }),
-                play: action(|this, cx| this.play(this.tracks(), 0, cx)),
-                like: action(Self::like),
-                shuffle: action(|this, cx| this.shuffle(cx)),
-                share: Box::new(move |_, cx| menus::share(url.clone(), cx)),
-            })
+            .child(
+                CollectionHeader::new(page.title.clone(), cover, cluster)
+                    .subtitle(page.author.name.clone(), move |_, _, cx| {
+                        if !author.is_empty() {
+                            nav::open(Route::Artist(author.clone()), cx);
+                        }
+                    })
+                    .meta(t!(podcast))
+                    .on_back(|_, _, cx| nav::back(cx))
+                    .like(self.favorite, cx.listener(|this, _, _, cx| this.like(cx)))
+                    .button("page-share", Icon::Share, t!(share), move |_, _, cx| {
+                        menus::share(url.clone(), cx);
+                    }),
+            )
             .child(CollectionNotes {
                 description: page.description.clone().map(Into::into),
                 length: t!(album_length, page.episodes.len(), "").into(),
                 width: self.frame.width(window),
-                space_below: 0.,
+                space_below: 8.,
             })
     }
 }
@@ -248,18 +265,16 @@ impl Render for Podcast {
             self.frame.leave(&route, message, window, cx);
         }
         let cover = self.page.as_ref().and_then(|page| page.thumbnail.clone());
-        self.accent = self
+        let colour = self
             .frame
-            .colour(cover.as_deref(), Palette::accent, window, cx);
+            .colour(cover.as_deref(), Palette::immersive, window, cx);
         let (mut episodes, mut bars) = (None, Vec::new());
         if let Some(page) = &self.page {
             let bar = PageBar::new(page.title.clone(), |_, cx| nav::back(cx));
-            bars.push(self.frame.faded_bar(self.accent, bar));
+            bars.push(self.frame.title_bar(colour, self.frame.scrolled(), bar));
             let rows = list(self.frame.scroll.clone(), cx.processor(Self::item));
             episodes = Some(rows.size_full().into_any_element());
         }
-        // The page itself is black, with the colour only in its header and its bar.
-        let black = Palette::default().immersive();
-        self.frame.draw(black, episodes, bars, window, cx)
+        self.frame.draw(colour, episodes, bars, window, cx)
     }
 }

@@ -198,10 +198,9 @@ impl LocalPlaylist {
                 Err(error) => return session::fail(error, cx),
             };
             session::toast(added.message, cx);
-            // It goes to the end of a list that is all here; a longer one gets to it by itself.
-            let whole = this.next.is_none() && this.reading.is_none();
+            // Songs that are being read bring it with them.
             let there = this.rows.iter().any(|row| row.video_id == track.video_id);
-            if whole && !there && added.row.is_some() {
+            if this.reading.is_none() && !there && added.row.is_some() {
                 let end = HEADER + this.rows.len();
                 Rc::make_mut(&mut this.rows).push(Track {
                     row: added.row,

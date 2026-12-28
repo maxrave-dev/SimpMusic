@@ -77,7 +77,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.maxrave.domain.data.player.EQUALIZER_PRESETS
+import com.maxrave.domain.data.player.EqualizerPreset
 import com.maxrave.domain.data.player.EqualizerSettings
+import com.maxrave.domain.data.player.autoEqLabelFor
+import com.maxrave.domain.data.player.equalizerPresetFor
+import com.maxrave.domain.data.player.savedPresetFor
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.getPlatform

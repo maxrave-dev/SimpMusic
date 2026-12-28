@@ -28,6 +28,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.notification.DesktopNotificationManager
 import com.maxrave.domain.notification.DesktopNotificationPermissionState
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LibrarySyncHostRepository
@@ -117,6 +118,7 @@ internal class Duties(
     private val sync: LibrarySyncHostRepository,
     discord: DiscordRepository,
     librarySync: LibrarySyncRepository,
+    aiTools: AiToolsRepository,
     ledger: UsageStatisticsRepository,
 ) {
     private val scope =
@@ -125,7 +127,7 @@ internal class Duties(
                 CoroutineExceptionHandler { _, error -> Logger.e(TAG, "A duty failed (${error.javaClass.simpleName})") },
         )
 
-    val statistics = UsageStatistics(dataStore, identity, discord, librarySync, ledger, scope)
+    val statistics = UsageStatistics(dataStore, identity, discord, librarySync, aiTools, ledger, scope)
 
     /** Over once this start is counted: what a start shows is decided on the new count. */
     val opened: Job

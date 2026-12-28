@@ -137,14 +137,24 @@ pub fn period(start: Date, end: Date) -> String {
     }
 }
 
+/// `21:40`
+pub fn time(at: DateTime) -> String {
+    format!("{:02}:{:02}", at.hour(), at.minute())
+}
+
 /// `21:40 · 22 Aug`
 pub fn played_at(at: DateTime) -> String {
-    format!(
-        "{:02}:{:02} · {}",
-        at.hour(),
-        at.minute(),
-        day_short(at.date())
-    )
+    format!("{} · {}", time(at), day_short(at.date()))
+}
+
+/// `21 December`, with its year once that is not this one.
+pub fn day_long(date: Date) -> String {
+    let day = format!("{} {}", date.day(), month_full(date.month()));
+    if date.year() == super::year() {
+        day
+    } else {
+        format!("{day} {}", date.year())
+    }
 }
 
 /// `08:00`

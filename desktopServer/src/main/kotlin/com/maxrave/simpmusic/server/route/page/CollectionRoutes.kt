@@ -89,6 +89,25 @@ internal data class PlayedAlbumDto(
     val plays: Int,
 )
 
+/** [firstPlay] and [lastPlay] name the session, to open it (ListeningSession.firstPlay). */
+@Serializable
+internal data class ListeningSessionDto(
+    val firstPlay: String,
+    val lastPlay: String,
+    val start: String,
+    val end: String,
+    val listenedSeconds: Long,
+    val songs: Int,
+    val covers: List<String>,
+)
+
+@Serializable
+internal data class SessionSongDto(val startedAt: String, val plays: Int, val track: Track)
+
+/** One session, its songs in the order they were first heard. */
+@Serializable
+internal data class SessionSongsDto(val start: String, val end: String, val songs: List<SessionSongDto>)
+
 /** The lists the library makes itself (LibraryDynamicPlaylistViewModel). */
 internal fun Route.collectionRoutes(
     scope: CoroutineScope,
@@ -163,6 +182,37 @@ internal fun Route.collectionRoutes(
             }
         call.respondJson(top)
     }
+    get("/collection/sessions") {
+        val (start, end) = call.period(dataStore)
+        val sessions = analytics.getListeningSessions(start, end)
+        val covers = songs.getSongsByListVideoId(sessions.flatMap { it.coverSongs }.distinct()).first().associate { it.videoId to it.thumbnails }
+        call.respondJson(
+            sessions.map { session ->
+                ListeningSessionDto(
+                    firstPlay = session.firstPlay.toString(),
+                    lastPlay = session.lastPlay.toString(),
+                    start = session.start.toString(),
+                    end = session.end.toString(),
+                    listenedSeconds = session.listenedSeconds,
+                    songs = session.songs.size,
+                    covers = session.coverSongs.mapNotNull { covers[it] },
+                )
+            },
+        )
+    }
+    get("/collection/session") {
+        val session =
+            analytics.getListeningSessions(call.moment("first"), call.moment("last")).firstOrNull()
+                ?: throw HttpFailure(HttpStatusCode.NotFound, "Session not found")
+        val stored = songs.getSongsByListVideoId(session.songs.map { it.videoId }).first().associateBy { it.videoId }
+        call.respondJson(
+            SessionSongsDto(
+                start = session.start.toString(),
+                end = session.end.toString(),
+                songs = session.songs.mapNotNull { song -> stored[song.videoId]?.let { SessionSongDto(song.startedAt.toString(), song.plays, it.toTrack()) } },
+            ),
+        )
+    }
     postCommand("/collection/downloads/pause") { downloads.pauseAll() }
     // These two return once every song they start has ended.
     postCommand("/collection/downloads/resume") { scope.inBackground("Resuming downloads") { downloads.resumeAll() } }
@@ -180,6 +230,13 @@ internal fun Route.collectionRoutes(
 private fun List<SongEntity>.toDto() = SongListDto(map { it.toTrack() })
 
 private fun ArtistEntity.toRow() = ArtistRowDto(channelId, name, thumbnails)
+
+private fun ApplicationCall.moment(name: String): LocalDateTime =
+    try {
+        LocalDateTime.parse(request.queryParameters[name].orEmpty())
+    } catch (_: IllegalArgumentException) {
+        throw HttpFailure(HttpStatusCode.BadRequest, "Dates are not readable")
+    }
 
 /**
  * The span a top list was opened for, or Analytics' own latest one (AnalyticsViewModel.showRange and rangeFor). A

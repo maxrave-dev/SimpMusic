@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Esta ação irá apagar o cache do reprodutor. Continuar?</string>
     <string name="quality_video">Qualidade de Vídeo</string>
     <string name="add_to_queue">Adicionar à fila</string>
-    <string name="add_to_queue_disabled_radio">Adicionar à fila (desativado enquanto toca uma rádio ou mix)</string>
-    <string name="add_to_queue_disabled_endless">Adicionar à fila (desativado com a fila infinita ativa)</string>
     <string name="download_disabled_live">Transferir (desativado em transmissões em direto)</string>
     <string name="added_to_queue">Adicionado à fila</string>
     <string name="new_release">Novo lançamento</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Letras fornecidas pelo YouTube</string>
     <string name="sync_first">Sincronize esta lista de reprodução com o YouTube Music primeiro</string>
     <string name="endless_queue">Fila infinita</string>
-    <string name="continue_playing">Continuar tocando</string>
     <string name="continue_playing_endless_subtitle">Adiciona automaticamente músicas semelhantes quando a fila termina</string>
     <string name="do_not_show_again">Não mostrar novamente</string>
     <string name="auto_check_for_update">Verificar atualizações automaticamente</string>

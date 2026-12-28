@@ -150,6 +150,27 @@ impl Analytics {
         let change = |read: fn(&PeriodStats) -> i64| figures::change(read(stats), before.map(read));
         let plays = t!(lower_plays);
         let none = || "—".to_owned();
+        let longest = Fact::new(
+            t!(analytics_longest_session),
+            stats.longest_session_day.map_or_else(none, |day| {
+                format!(
+                    "{} · {}",
+                    figures::listening_time(stats.longest_session_seconds),
+                    figures::day_short(day)
+                )
+            }),
+            None,
+        );
+        let named = stats.longest_session_first_play;
+        let longest = match named.zip(stats.longest_session_last_play) {
+            Some((first, last)) => {
+                let list = format!("session_{first}_{last}");
+                longest.on_open("longest-session", move |_, _, cx| {
+                    nav::open(Route::Collection(list.clone()), cx);
+                })
+            }
+            None => longest,
+        };
         let facts = [
             Fact::new(
                 t!(total_listened_time),
@@ -181,18 +202,9 @@ impl Analytics {
                 t!(analytics_sessions),
                 stats.sessions.to_string(),
                 change(|stats| stats.sessions),
-            ),
-            Fact::new(
-                t!(analytics_longest_session),
-                stats.longest_session_day.map_or_else(none, |day| {
-                    format!(
-                        "{} · {}",
-                        figures::listening_time(stats.longest_session_seconds),
-                        figures::day_short(day)
-                    )
-                }),
-                None,
-            ),
+            )
+            .on_open("all-sessions", self.all_of("sessions")),
+            longest,
         ];
         let mut facts = facts.into_iter().peekable();
         let mut rows = div().px(px(side)).flex().flex_col().gap(px(22.));

@@ -28,7 +28,7 @@ use crate::{
     models::{
         now_playing::{Download, Outputs, QueueState, Rated, Rating, Session, SongInfo},
         player::{Player, Seek, Timeline, format_duration},
-        track::{Artist, Track},
+        track::{Artist, QueueSource, Track},
     },
     palette::Palette,
     t,
@@ -71,6 +71,9 @@ pub struct NowPlaying {
     loaded: u64,
     rating_requests: HashMap<String, Task<()>>,
     queue_task: Option<Task<()>>,
+    reread_queue: bool,
+    /// The newest revision there was when a row was last moved here: only a later one has that move in it.
+    moved_at: Option<u64>,
     info_task: Option<Task<()>>,
     rating_task: Option<Task<()>>,
     seek_timer: Option<Task<()>>,
@@ -79,13 +82,50 @@ pub struct NowPlaying {
 impl EventEmitter<Tick> for NowPlaying {}
 
 impl NowPlaying {
-    /// Where the song playing stands in the queue, shuffled when the queue is.
+    /// The event may arrive first, but if its row is already loaded, the event's index may describe a newer list.
     pub fn index(&self) -> usize {
-        pager::order_index(
-            &self.tracks,
-            self.player.video_id.as_deref(),
-            self.queue.index,
-        )
+        match self.queue.playing_row_id {
+            Some(id) => {
+                let index =
+                    (self.queue.index.max(0) as usize).min(self.tracks.len().saturating_sub(1));
+                if self.tracks.get(index).is_some_and(|row| row.row_id == id) {
+                    return index;
+                }
+                self.tracks
+                    .iter()
+                    .position(|row| row.row_id == id)
+                    .unwrap_or(index)
+            }
+            None => pager::order_index(
+                &self.tracks,
+                self.player.video_id.as_deref(),
+                self.queue.index,
+            ),
+        }
+    }
+
+    pub(super) fn upcoming_start(&self) -> usize {
+        (self.index() + 1).min(self.tracks.len())
+    }
+
+    pub(crate) fn upcoming(&self) -> &[Track] {
+        &self.tracks[self.upcoming_start()..]
+    }
+
+    pub(super) fn queue_name(&self) -> &str {
+        if self.queue.from_queue {
+            t!(queue)
+        } else {
+            self.queue.name.as_deref().unwrap_or_default()
+        }
+    }
+
+    pub(crate) fn adjacent_queue_anchor(&self, id: i64, down: bool) -> Option<i64> {
+        let current = self.index();
+        let from = self.tracks.iter().position(|track| track.row_id == id)?;
+        let anchor = if down { from + 1 } else { from.checked_sub(2)? };
+        let after = self.tracks.get(anchor)?.row_id;
+        move_indices(&self.tracks, current, id, after).map(|_| after)
     }
 
     /// The song playing as the queue has it, or as the player tells it while the two are out of step.
@@ -119,6 +159,8 @@ impl NowPlaying {
             feedback_tokens: None,
             result_type: self.player.is_live.then(|| "LIVE".into()),
             row: None,
+            row_id: 0,
+            queue_source: QueueSource::Context,
             year: None,
             views: None,
         })
@@ -305,7 +347,8 @@ impl NowPlaying {
     pub(crate) fn failed(&mut self, path: &str, cx: &mut Context<Self>) -> bool {
         match path {
             path if api::player::edits_queue(path) => {
-                self.loaded = 0;
+                self.moved_at = None;
+                self.reread_queue = true;
                 self.load_queue(cx);
                 return true;
             }
@@ -319,21 +362,30 @@ impl NowPlaying {
     }
 
     fn load_queue(&mut self, cx: &mut Context<Self>) {
-        if self.queue_task.is_some() || self.queue.revision <= self.loaded {
+        if self.queue_task.is_some() || (!self.reread_queue && self.queue.revision <= self.loaded) {
             return;
         }
         let Some(client) = session::client(cx) else {
             return;
         };
+        self.reread_queue = false;
         let request = api::player::queue(&client);
         self.queue_task = Some(cx.spawn(async move |weak, cx| {
             let answer = request.await;
             let _ = weak.update(cx, |this, cx| {
                 this.queue_task = None;
-                // The next change of the queue asks again.
-                let Ok(queue) = answer else { return };
+                let Ok(queue) = answer else {
+                    if this.reread_queue {
+                        this.load_queue(cx);
+                    }
+                    return;
+                };
                 this.loaded = queue.revision;
-                this.tracks = queue.tracks.into();
+                // What is on screen is newer: the server tells of its own once it has the move too.
+                if !is_from_before(queue.revision, this.moved_at) {
+                    this.moved_at = None;
+                    this.tracks = queue.tracks.into();
+                }
                 this.load_queue(cx);
                 cx.notify();
             });
@@ -425,39 +477,41 @@ impl NowPlaying {
     }
 
     /// Plays that very row of the queue.
-    pub fn play_row(&self, index: usize, cx: &App) {
-        self.row(api::player::play_row, index, cx);
-    }
-
-    fn row(&self, act: fn(&Client, usize, &str), index: usize, cx: &App) {
-        if let Some((client, track)) = session::client(cx).zip(self.tracks.get(index)) {
-            act(&client, index, &track.video_id);
+    pub fn play_row(&self, row_id: i64, cx: &App) {
+        if let Some(client) = session::client(cx) {
+            api::player::play_row(&client, row_id);
         }
     }
 
-    /// Moves a row, on screen at once; the server's own queue follows.
-    pub fn move_row(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
-        let mut tracks = self.tracks.to_vec();
-        if from == to || from >= tracks.len() || to >= tracks.len() {
+    /// Moves a row on screen at once, with the mark it will have.
+    pub fn move_row(&mut self, row_id: i64, after_row_id: i64, cx: &mut Context<Self>) {
+        let Some((from, to)) = move_indices(&self.tracks, self.index(), row_id, after_row_id)
+        else {
             return;
-        }
+        };
         let Some(client) = session::client(cx) else {
             return;
         };
-        let track = tracks.remove(from);
-        api::player::move_row(&client, from, to, &track.video_id);
+        let current = self.index();
+        let mut tracks = self.tracks.to_vec();
+        let mut track = tracks.remove(from);
+        track.queue_source = moved_source(&tracks, current, to, track.queue_source);
         tracks.insert(to, track);
+        self.moved_at = Some(self.queue.revision.max(self.loaded));
+        api::player::move_row(&client, row_id, after_row_id);
         self.tracks = tracks.into();
         cx.notify();
     }
 
-    pub fn remove_row(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.row(api::player::remove_row, index, cx);
-        if session::client(cx).is_some() && index < self.tracks.len() {
-            let mut tracks = self.tracks.to_vec();
-            tracks.remove(index);
-            self.tracks = tracks.into();
-            cx.notify();
+    pub fn remove_row(&self, row_id: i64, cx: &App) {
+        Self::edit_rows(api::player::remove_rows, vec![row_id], cx);
+    }
+
+    pub(super) fn edit_rows(edit: fn(&Client, Vec<i64>), ids: Vec<i64>, cx: &App) {
+        if !ids.is_empty()
+            && let Some(client) = session::client(cx)
+        {
+            edit(&client, ids);
         }
     }
 
@@ -469,8 +523,11 @@ impl NowPlaying {
         }
     }
 
-    pub fn set_endless(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        if let Some(client) = session::client(cx) {
+    pub fn toggle_endless(&mut self, cx: &mut Context<Self>) {
+        if !self.queue.is_radio
+            && let Some(client) = session::client(cx)
+        {
+            let enabled = !self.queue.is_endless;
             api::player::set_endless(&client, enabled);
             self.queue.is_endless = enabled;
             cx.notify();
@@ -487,7 +544,7 @@ impl NowPlaying {
             Some(Turn::Next) => self.send("next", cx),
             // "previous" would start the song again once it has played for three seconds.
             Some(Turn::Previous) => self.send("skip-to-previous", cx),
-            Some(Turn::Skip(index)) => self.play_row(index, cx),
+            Some(Turn::Skip(index)) => self.play_row(self.tracks[index].row_id, cx),
         }
     }
 
@@ -526,6 +583,55 @@ impl NowPlaying {
     }
 }
 
+/// Resolve a drop in the list that is on screen, without letting it cross the recommended section.
+pub(super) fn move_indices(
+    tracks: &[Track],
+    current: usize,
+    id: i64,
+    after: i64,
+) -> Option<(usize, usize)> {
+    if id == 0 || after == 0 || id == after {
+        return None;
+    }
+    let from = tracks.iter().position(|row| row.row_id == id)?;
+    let anchor = tracks.iter().position(|row| row.row_id == after)?;
+    if from <= current || anchor < current {
+        return None;
+    }
+    let to = anchor + usize::from(anchor < from);
+    if from == to {
+        return None;
+    }
+    let recommended = tracks[from].queue_source == QueueSource::Recommended;
+    let position = if recommended {
+        from.min(to)
+    } else {
+        from.max(to)
+    };
+    (recommended == (tracks[position].queue_source == QueueSource::Recommended))
+        .then_some((from, to))
+}
+
+/// The mark of a row put in at `at` of the others (QueueRules.moveAfter).
+fn moved_source(others: &[Track], current: usize, at: usize, own: QueueSource) -> QueueSource {
+    let has = |rows: &[Track], source| rows.iter().any(|row| row.queue_source == source);
+    let start = (current + 1).min(at);
+    if own == QueueSource::Recommended {
+        own
+    } else if has(&others[start..at], QueueSource::Context) {
+        QueueSource::Context
+    } else if has(&others[at..], QueueSource::Queued) {
+        QueueSource::Queued
+    } else {
+        own
+    }
+}
+
+/// Whether an answer of that revision was given before the last move.
+fn is_from_before(revision: u64, moved_at: Option<u64>) -> bool {
+    moved_at.is_some_and(|moved_at| revision <= moved_at)
+}
+
 /// The largest of a song's pictures.
 pub fn cover(track: &Track) -> Option<String> {
     let size = |image: &crate::models::track::Thumbnail| image.width * image.height;
@@ -555,6 +661,71 @@ pub(super) fn milliseconds(written: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[::core::prelude::v1::test]
+    fn upcoming_rows_follow_the_playing_identity_before_and_after_the_fetch() {
+        use super::super::pager::tests::track;
+        let row = |id, song| Track {
+            row_id: id,
+            ..track(song)
+        };
+        let mut state = NowPlaying {
+            tracks: vec![row(11, "same"), row(12, "same"), row(13, "a"), row(14, "b")].into(),
+            queue: QueueState {
+                index: 0,
+                playing_row_id: Some(12),
+                ..QueueState::default()
+            },
+            ..NowPlaying::default()
+        };
+        assert_eq!(state.index(), 1);
+        assert_eq!(
+            state
+                .upcoming()
+                .iter()
+                .map(|row| row.row_id)
+                .collect::<Vec<_>>(),
+            [13, 14]
+        );
+        state.tracks = vec![row(12, "same"), row(13, "a"), row(14, "b")].into();
+        assert_eq!(state.index(), 0);
+        assert_eq!(state.upcoming()[0].row_id, 13);
+        // A row from a replacement queue has been announced, but its list has not arrived.
+        state.queue.playing_row_id = Some(99);
+        state.queue.index = 1;
+        assert_eq!(state.upcoming()[0].row_id, 14);
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_moved_row_takes_the_mark_of_where_it_lands() {
+        use QueueSource::{Context, Queued, Recommended};
+        let rows = |sources: &[QueueSource]| -> Vec<Track> {
+            let row = |&queue_source| Track {
+                queue_source,
+                ..super::super::pager::tests::track("a")
+            };
+            sources.iter().map(row).collect()
+        };
+        // The one playing, two queued songs, two of the playlist.
+        let others = rows(&[Context, Queued, Queued, Context, Context]);
+        for (at, own, mark) in [
+            (1, Context, Queued),
+            (2, Context, Queued),
+            (3, Context, Context),
+            (3, Queued, Queued),
+            (4, Queued, Context),
+            (5, Context, Context),
+        ] {
+            assert_eq!(moved_source(&others, 0, at, own), mark, "{own:?} at {at}");
+        }
+        assert_eq!(moved_source(&others, 0, 5, Recommended), Recommended);
+    }
+
+    #[::core::prelude::v1::test]
+    fn an_answer_from_before_a_move_does_not_undo_it() {
+        assert!(is_from_before(4, Some(5)) && is_from_before(5, Some(5)));
+        assert!(!is_from_before(6, Some(5)) && !is_from_before(5, None));
+    }
 
     #[::core::prelude::v1::test]
     fn moments_in_text_become_milliseconds() {

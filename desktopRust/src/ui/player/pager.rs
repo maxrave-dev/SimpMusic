@@ -66,9 +66,10 @@ pub fn slides(page: usize, playing: usize) -> bool {
 
 /// The pager of a style's covers, on the song that plays: sent after it when it changes, but never out of the
 /// listener's hand.
-pub fn following(
+pub(super) fn following(
     id: &'static str,
     playing: usize,
+    row_id: Option<i64>,
     count: usize,
     window: &mut Window,
     cx: &mut App,
@@ -80,11 +81,19 @@ pub fn following(
         .use_keyed_state(id, cx, |_, _| Pager::default())
         .read(cx)
         .clone();
-    let before = sent.update(cx, |sent, _| sent.replace(playing));
-    if before.is_none() {
-        pager.show(playing, count, false, clock);
-    } else if before != Some(playing) && playing != pager.page() && !pager.is_turned() {
-        pager.show(playing, count, slides(pager.page(), playing), clock);
+    let before = sent.update(cx, |sent, _| sent.replace((playing, row_id)));
+    match before {
+        None => pager.show(playing, count, false, clock),
+        Some((index, previous_id)) if index != playing && !pager.is_turned() => {
+            // A queued song that leaves shifts the same cover to another page. It is shown there at once,
+            // even by a pager that is there already: a slide to the old page may still be on its way.
+            let same_row = row_id.is_some() && row_id == previous_id;
+            if same_row || playing != pager.page() {
+                let slide = !same_row && slides(pager.page(), playing);
+                pager.show(playing, count, slide, clock);
+            }
+        }
+        _ => {}
     }
     pager
 }

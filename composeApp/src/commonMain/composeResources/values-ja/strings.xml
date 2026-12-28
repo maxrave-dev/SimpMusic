@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">この操作によりプレイヤーのキャッシュが削除されます。続行しますか？</string>
     <string name="quality_video">画質</string>
     <string name="add_to_queue">キューに追加</string>
-    <string name="add_to_queue_disabled_radio">キューに追加(ラジオまたはミックス再生中は無効)</string>
-    <string name="add_to_queue_disabled_endless">キューに追加（無限のキューが有効になっている場合は無効）</string>
     <string name="download_disabled_live">ダウンロード（ライブ配信では利用できません）</string>
     <string name="added_to_queue">キューに追加しました</string>
     <string name="new_release">新作</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">歌詞の提供元 LRCLIB</string>
     <string name="sync_first">この再生リストをYouTube Music に同期</string>
     <string name="endless_queue">無限のキュー</string>
-    <string name="continue_playing">再生を続ける</string>
     <string name="continue_playing_endless_subtitle">キュー終了時に同じような曲を自動的に追加する</string>
     <string name="do_not_show_again">再び表示しない</string>
     <string name="auto_check_for_update">最新版を自動で確認</string>

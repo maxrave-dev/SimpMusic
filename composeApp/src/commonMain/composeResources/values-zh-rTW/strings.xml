@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">此操作將清除播放器快取。 繼續嗎？</string>
     <string name="quality_video">影片畫質</string>
     <string name="add_to_queue">加入至播放佇列</string>
-    <string name="add_to_queue_disabled_radio">新增至佇列(播放電台或合輯時無法使用)</string>
-    <string name="add_to_queue_disabled_endless">新增至佇列(啟用無限佇列時無法使用)</string>
     <string name="download_disabled_live">下載(播放線上直播時無法使用)</string>
     <string name="added_to_queue">已新增至佇列</string>
     <string name="new_release">最新發行</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">歌詞由LRCLIB提供</string>
     <string name="sync_first">先將此播放清單同步至YouTube Music</string>
     <string name="endless_queue">無休止隊列</string>
-    <string name="continue_playing">繼續播放</string>
     <string name="continue_playing_endless_subtitle">自動在播放佇列結束時新增類似的歌曲</string>
     <string name="do_not_show_again">以後不再提示</string>
     <string name="auto_check_for_update">自動檢查更新</string>

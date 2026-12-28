@@ -69,6 +69,7 @@ internal data class SettingsDto(
     val blockedSongs: List<SettingBlockedSongDto>,
     val blockedArtists: List<SettingBlockedArtistDto>,
     val importing: ImportDto?,
+    val aiTools: AiToolsDto,
     val options: SettingsOptionsDto = settingsOptions,
 )
 
@@ -218,6 +219,7 @@ internal class SettingsPages(
     private val sync: LibrarySyncRepository,
     private val handler: MediaPlayerHandler,
     private val jobs: SettingsJobs,
+    private val aiDoor: AiDoor,
 ) {
     private val shown = settingsTable + shownSettings
 
@@ -244,6 +246,7 @@ internal class SettingsPages(
                 blockedSongs = content.songs.map { SettingBlockedSongDto(it.videoId, it.title, it.artists, it.thumbnail) },
                 blockedArtists = content.artists.map { SettingBlockedArtistDto(it.id, it.name, it.thumbnail) },
                 importing = jobs.importing.value?.toSettingsDto(),
+                aiTools = aiDoor.read(),
             )
         return dto.copy(revision = dto.hashCode())
     }
@@ -260,6 +263,7 @@ internal class SettingsPages(
             handler.castState,
             handler.player.eightDAvailable,
             jobs.importing,
+            aiDoor.changes,
         )
 
     private suspend fun accounts(): SettingsAccountsDto {

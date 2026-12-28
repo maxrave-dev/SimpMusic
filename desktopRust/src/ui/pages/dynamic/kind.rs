@@ -19,8 +19,12 @@
 
 //! The lists the library makes itself, by the string a route names them with (LibraryDynamicPlaylistType).
 
-use crate::{api::collection::Days, i18n, t, tn};
-use jiff::civil::Date;
+use crate::{
+    api::collection::Days,
+    i18n::{self, figures},
+    t, tn,
+};
+use jiff::civil::{Date, DateTime};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -37,6 +41,10 @@ pub enum Kind {
     ArtistLiked(String),
     /// Without a period it follows the one Analytics shows.
     Top(Top, Option<Period>),
+    /// The listening sessions of a period of Analytics.
+    Sessions(Period),
+    /// One of them, by its first play and its last.
+    Session(DateTime, DateTime),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,6 +68,28 @@ impl Period {
             start: self.start,
             end: self.end,
             whole: self.range.is_none(),
+        }
+    }
+
+    /// `Last 30 days (1/9-1/10/2026)`
+    fn label(&self) -> String {
+        let Self { range, start, end } = self;
+        let year = if start.year() == end.year() {
+            String::new()
+        } else {
+            format!("/{}", start.year())
+        };
+        let span = format!(
+            "{}/{}{year}-{}/{}/{}",
+            start.day(),
+            start.month(),
+            end.day(),
+            end.month(),
+            end.year()
+        );
+        match range {
+            Some(range) => format!("{} ({span})", range.label()),
+            None => span,
         }
     }
 }
@@ -103,6 +133,8 @@ impl Kind {
             "replay_mix" => Self::ReplayMix,
             _ => {
                 return top(name)
+                    .or_else(|| sessions(name))
+                    .or_else(|| session(name))
                     .or_else(|| recap(name))
                     .or_else(|| artist_liked(name));
             }
@@ -113,7 +145,7 @@ impl Kind {
     pub fn is_songs(&self) -> bool {
         !matches!(
             self,
-            Self::Followed | Self::Top(Top::Artists | Top::Albums, _)
+            Self::Followed | Self::Top(Top::Artists | Top::Albums, _) | Self::Sessions(_)
         )
     }
 
@@ -136,6 +168,8 @@ impl Kind {
             Self::Top(Top::Tracks, _) => t!(your_top_tracks).into(),
             Self::Top(Top::Artists, _) => t!(your_top_artists).into(),
             Self::Top(Top::Albums, _) => t!(your_top_albums).into(),
+            Self::Sessions(_) => t!(analytics_sessions).into(),
+            Self::Session(first, _) => figures::day_long(first.date()),
         }
     }
 
@@ -153,26 +187,10 @@ impl Kind {
                     None => songs,
                 }
             }
-            Self::Top(_, period) => {
-                let Period { range, start, end } = period.as_ref()?;
-                let year = if start.year() == end.year() {
-                    String::new()
-                } else {
-                    format!("/{}", start.year())
-                };
-                let span = format!(
-                    "{}/{}{year}-{}/{}/{}",
-                    start.day(),
-                    start.month(),
-                    end.day(),
-                    end.month(),
-                    end.year()
-                );
-                match range {
-                    Some(range) => format!("{} ({span})", range.label()),
-                    None => span,
-                }
-            }
+            Self::Top(_, period) => period.as_ref()?.label(),
+            Self::Sessions(period) => period.label(),
+            // It says when it was, which the page knows once it is there.
+            Self::Session(..) => return None,
         })
     }
 
@@ -185,6 +203,9 @@ impl Kind {
         match self {
             // A mix is named on its own, as YouTube's are, and Analytics names its songs itself.
             Self::ReplayMix | Self::Top(..) => self.title(),
+            Self::Session(first, _) => {
+                t!(session_playlist_name, figures::day_short(first.date()))
+            }
             Self::ArtistLiked(_) => {
                 let of = artist.map_or(String::new(), |artist| format!(" · {artist}"));
                 format!("{} {}{of}", t!(playlist), t!(liked_songs))
@@ -194,8 +215,7 @@ impl Kind {
     }
 }
 
-/// `top_tracks_LAST_30_DAYS_2026-09-01_2026-10-01`: the dates are read from the end, since a range's name has the
-/// same underscores in it.
+/// `top_tracks`, alone or with its period.
 fn top(name: &str) -> Option<Kind> {
     let (top, rest) = [
         ("top_tracks", Top::Tracks),
@@ -207,13 +227,31 @@ fn top(name: &str) -> Option<Kind> {
     if rest.is_empty() {
         return Some(Kind::Top(top, None));
     }
+    period(rest).map(|period| Kind::Top(top, Some(period)))
+}
+
+/// `sessions_LAST_7_DAYS_2026-12-15_2026-12-21`
+fn sessions(name: &str) -> Option<Kind> {
+    period(name.strip_prefix("sessions")?).map(Kind::Sessions)
+}
+
+/// `session_2026-12-21T20:18:03.125_2026-12-21T22:03:09`
+fn session(name: &str) -> Option<Kind> {
+    let (first, last) = name.strip_prefix("session_")?.split_once('_')?;
+    let (first, last) = (first.parse().ok()?, last.parse().ok()?);
+    (first <= last).then_some(Kind::Session(first, last))
+}
+
+/// `_LAST_30_DAYS_2026-09-01_2026-10-01`, or the two days alone: they are read from the end, since a range's name has
+/// the same underscores in it.
+fn period(rest: &str) -> Option<Period> {
     let mut parts = rest.strip_prefix('_')?.rsplitn(3, '_');
     let [end, start] = [day(parts.next()?)?, day(parts.next()?)?];
     let range = match parts.next() {
         None => None,
         Some(name) => Some(Range::ALL.into_iter().find(|(key, _)| *key == name)?.1),
     };
-    (start <= end).then_some(Kind::Top(top, Some(Period { range, start, end })))
+    (start <= end).then_some(Period { range, start, end })
 }
 
 /// jiff reads more than a plain day, which no route writes.
@@ -258,6 +296,16 @@ mod tests {
             ("top_albums_2026-08-01_2026-08-31", "Your top albums", false),
             ("artist_liked_UC_a-b_c", "Liked songs", true),
             ("recap_2020_01", "Recap January 2020", true),
+            (
+                "sessions_2026-08-01_2026-08-31",
+                "Listening sessions",
+                false,
+            ),
+            (
+                "session_2020-12-21T20:18:03.125_2020-12-21T22:03:09",
+                "21 December 2020",
+                true,
+            ),
         ] {
             let kind = Kind::parse(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(kind.title(), title);
@@ -281,6 +329,12 @@ mod tests {
             "top_tracks_LAST_40_DAYS_2026-08-01_2026-08-31",
             "top_tracks_2026-08-01T00:00_2026-08-31",
             "top_tracksx",
+            "sessions",
+            "sessions_",
+            "sessions_2026-08-31_2026-08-01",
+            "session_2026-12-21T20:18:03",
+            "session_2026-12-21T22:03:09_2026-12-21T20:18:03",
+            "session_a_b",
         ] {
             assert_eq!(Kind::parse(name), None, "{name}");
         }
@@ -305,6 +359,10 @@ mod tests {
                 "top_albums_LAST_30_DAYS_2025-12-15_2026-01-13",
                 Some("Last 30 days (15/12/2025-13/1/2026)"),
             ),
+            (
+                "sessions_LAST_7_DAYS_2026-12-15_2026-12-21",
+                Some("Last 7 days (15/12-21/12/2026)"),
+            ),
         ] {
             assert_eq!(subtitle(name).as_deref(), said, "{name}");
         }
@@ -318,6 +376,11 @@ mod tests {
             ("replay_mix", Some("RDSIMPMUSICREPLAY"), "Replay Mix"),
             ("artist_liked_UC1", None, "Playlist Liked songs · Mỹ Tâm"),
             ("top_tracks", None, "Your top tracks"),
+            (
+                "session_2026-12-21T20:18:03_2026-12-21T22:03:09",
+                None,
+                "Session 21 Dec",
+            ),
         ] {
             let kind = Kind::parse(name).unwrap();
             assert_eq!(kind.queue_id().as_deref(), id, "{name}");

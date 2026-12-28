@@ -387,6 +387,7 @@ impl RenderOnce for TopBar {
                 div()
                     .relative()
                     .flex()
+                    .items_center()
                     .flex_shrink_0()
                     .when(rtl, |d| d.flex_row_reverse())
                     .children(sides.as_ref().map(|(_, actions)| actions.measure()))

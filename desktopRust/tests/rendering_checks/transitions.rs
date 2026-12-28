@@ -77,7 +77,8 @@ impl Render for Scene {
                 ),
             )
             .child(div().w(px(140.)).h(px(40.)).child(
-                Text::new("Short").role(Role::TitleMedium).marquee(
+                // YouTube has titles with a line break in them.
+                Text::new("Sh\nort").role(Role::TitleMedium).marquee(
                     "short",
                     3,
                     Duration::from_millis(1200),

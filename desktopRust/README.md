@@ -17,11 +17,14 @@ The Desktop UI in Rust (GPUI), talking to the headless Kotlin server in `desktop
 `desktopRust/run.sh --hot` builds the app and stays. Save a file under `src/` or `assets/`, or Compose's strings, and it builds again and puts a new window in the place of the old one, some seconds later. The first build compiles every library, which takes minutes and about 4 GB in cargo's target folder.
 
 - The server is not touched, so music goes on. The new window opens where the old one stood, on the same page at the same scroll position, with Now Playing, the lyrics and the mini player as they were (or stays closed, if it was), and leaves the focus with your editor if it was there. An open menu, sheet or dialog is gone, and so are the pages of the other tabs, the scroll position of the pages one goes back to, and what was chosen within a page.
-- Code that does not build leaves the window as it is, and the terminal says why. A new window that has not come up after 20 seconds is given up, and the old one stays. A window that crashes comes back with the next change.
-- After a change to Kotlin (`desktopServer/`, `core/`) quit and run it again.
+- The tools are those of [Compose Hot Reload](https://github.com/JetBrains/compose-hot-reload), in its sizes and with its pictures (`assets/hot/`, Apache 2.0). The window's edge is a turning rainbow while it builds and the new window comes up, green once that is there, and red when the change is not in, with all the compiler said on a card.
+- The bar beside the window, from the top: Reload UI builds and swaps the window even when nothing changed; Reset UI opens a new window that takes nothing over but its place; Show logs; Restart the application starts the server again too; Close the application; what is wrong, while something is; and how many changes came through.
+- Code that does not build leaves the window as it is. A new window that has not come up after 20 seconds is given up, and the old one stays. A window that panics comes back at once with the stack trace over it, the second time within half a minute on the first page, and the third time only with the next change.
+- After a change to Kotlin that goes into the server (`desktopServer/`, `core/`) the bar's Restart grows into a big orange button that says how many files changed. Nothing is built until it is pressed: Gradle then builds the next server into `desktopServer/build/install/next` while the one that runs goes on, and only after that the servers are exchanged, which stops the music for a moment. A server that does not build or start changes nothing. The cross puts the button away until another file changes. A change to the build itself (`gradle/`, other modules) still means to quit and run it again.
+- The bar and the button are minimized, covered and raised with the app's window, and a change that comes in while that is minimized leaves it so.
 - macOS checks every new program the first time it runs, about a second. It does not for a terminal that is switched on in System Settings › Privacy & Security › Developer Tools (`sudo spctl developer-mode enable-terminal` puts Terminal on that list); restart the terminal afterwards.
 
-`src/hot.rs` is all of it, behind the feature `hot`, which no package carries. The process that stays holds the lock and the server; each window is a process of its own that leaves `kept.json` for the next, and stays all but invisible until its page and pictures are there, or for a few seconds at most.
+`src/hot.rs` is all of it, with the windows beside the app's own in `src/hot/beside.rs`, the server's Kotlin in `src/hot/kotlin.rs` and their looks in `src/components/dev_tools.rs`, behind the feature `hot`, which no package carries. The process that stays holds the lock and the server; each window is a process of its own that leaves `kept.json` for the next, and stays all but invisible until its page and pictures are there, or for a few seconds at most. A change to what the process that stays does (the first half of `hot.rs`) needs `run.sh --hot` to be started again.
 
 ## Where things are
 
@@ -37,6 +40,14 @@ The Desktop UI in Rust (GPUI), talking to the headless Kotlin server in `desktop
 `LayersTest.kt` and `tests/design_boundary.rs` keep it so.
 
 Both sides are held to one file, `desktopServer/src/test/resources/wire.json`. After a change to a type that crosses, `:desktopServer:test` fails and writes the new file to `desktopServer/build/wire.json`: copy it over the old one, then run `cargo test --features capture --lib` here, which names what the app has to follow.
+
+## AI apps
+
+`mcp/` is a program of its own, `simpmusic-mcp`, which lies beside the app in every package. An AI app starts it and speaks MCP with it over stdin and stdout; for AI apps on other devices the server starts it with `--listen`, on port 2608. It decides nothing: it reads `~/.simpmusic/ai-tools.json`, which the server writes while Settings › AI apps is on, and passes calls on. What a tool does and may do is in `core/data`, `aitools/`.
+
+- `run.sh` builds it too and names it to the server in `SIMPMUSIC_MCP`. A dev run has a folder of its own, so what the dialog there gives to copy ends in `--data <folder>`.
+- Its tests start the real program and speak MCP to it, with a stand-in for the server: `cargo test` in `mcp/`.
+- On Linux an AI app starts the AppImage with the argument `mcp`; on Windows it is called by its bare name, for which the package needs an alias. `build.sh` stops when the finished `.msix` has none.
 
 ## Packaging
 
