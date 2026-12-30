@@ -20,6 +20,7 @@
 //! What an AI has the window show (the tool show_in_app). A song is not among it: here that is a click that plays.
 
 use super::{
+    agent,
     nav::{self, Route},
     player, session,
 };
@@ -32,6 +33,8 @@ use gpui_kit::App;
 pub(super) fn open(view: AiView, local_tracking: bool, cx: &mut App) {
     platform::restore(cx);
     session::start(cx);
+    // What it was asked for in the chat would open under the chat.
+    agent::sheet(cx).update(cx, |sheet, cx| sheet.close(cx));
     match view.kind {
         AiPage::Queue => return player::show_queue(player::is_open(cx), cx),
         AiPage::Lyrics => return player::open_lyrics(cx),

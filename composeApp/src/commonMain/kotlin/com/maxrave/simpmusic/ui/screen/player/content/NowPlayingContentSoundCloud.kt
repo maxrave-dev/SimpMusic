@@ -126,6 +126,8 @@ import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.TIMESTAMP_REGEX
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.agent.AgentMark
+import com.maxrave.simpmusic.ui.component.agent.petGround
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -557,6 +559,11 @@ private fun NowPlayingSoundCloudLayout(
                         tint = colors.onSurface,
                         onClick = actions.onShowAddToPlaylist,
                     )
+                    if (state.hasAgent) {
+                        RoundButtonSurface(backdrop = backdrop, size = 40.dp, onClick = actions.onShowAgent) {
+                            AgentMark(tint = colors.onSurface)
+                        }
+                    }
                     // A music video gets what the other styles put over theirs: fullscreen, and the
                     // lyrics as subtitles on the video (on by default, as there).
                     if (showVideo) {
@@ -641,6 +648,7 @@ private fun NowPlayingSoundCloudLayout(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .petGround(onTop = true)
                         .onSizeChanged { lowerBlockHeight.intValue = it.height }
                         .padding(bottom = CARD_PADDING),
                 horizontalAlignment = Alignment.CenterHorizontally,

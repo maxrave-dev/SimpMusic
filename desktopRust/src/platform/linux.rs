@@ -35,21 +35,54 @@ pub(crate) fn window_of(window: &Window) -> Option<u32> {
     }
 }
 
+/// All but invisible, the window lets the mouse through: it can stand over the one that is still seen.
 #[cfg(feature = "hot")]
-pub(crate) fn set_opacity(window: u32, opacity: f64) -> Result<()> {
-    use x11rb::protocol::xproto::{AtomEnum, PropMode};
+pub(crate) fn veil(window: u32, veiled: bool) -> Result<()> {
+    use x11rb::protocol::{
+        shape::{ConnectionExt as _, SK, SO},
+        xproto::{AtomEnum, ClipOrdering, PropMode, Rectangle},
+    };
     let (x, _) = x11rb::connect(None)?;
     let name = x.intern_atom(false, b"_NET_WM_WINDOW_OPACITY")?.reply()?;
-    let opacity = [(opacity * f64::from(u32::MAX)) as u32];
+    let opacity = if veiled { u32::MAX / 100 } else { u32::MAX };
     x.change_property32(
         PropMode::REPLACE,
         window,
         name.atom,
         AtomEnum::CARDINAL,
-        &opacity,
+        &[opacity],
     )?;
-    x.flush()?;
-    Ok(())
+    let pressed = |parts: &[Rectangle]| {
+        x.shape_rectangles(
+            SO::SET,
+            SK::INPUT,
+            ClipOrdering::UNSORTED,
+            window,
+            0,
+            0,
+            parts,
+        )
+    };
+    let extents = x.intern_atom(false, b"_GTK_FRAME_EXTENTS")?.reply()?.atom;
+    let shadow = x.get_property(false, window, extents, AtomEnum::CARDINAL, 0, 4)?;
+    let shadow = shadow.reply()?;
+    let shadow: Vec<_> = shadow.value32().into_iter().flatten().collect();
+    if veiled {
+        pressed(&[])?;
+    } else if let [left, right, top, bottom] = shadow[..] {
+        // Its shadow takes no presses, which GPUI has seen to when it made the window.
+        let size = x.get_geometry(window)?.reply()?;
+        pressed(&[Rectangle {
+            x: left as i16,
+            y: top as i16,
+            width: size.width.saturating_sub((left + right) as u16),
+            height: size.height.saturating_sub((top + bottom) as u16),
+        }])?;
+    } else {
+        x.shape_mask(SO::SET, SK::INPUT, window, 0, 0, x11rb::NONE)?;
+    }
+    // Only sent, it can be lost with the connection, and the window would stay as it is.
+    Ok(x.sync()?)
 }
 
 fn unmap(window: u32) -> Result<()> {
@@ -143,7 +176,7 @@ pub(crate) fn stand_by(
             if joined && let Err(error) = belong(&x, id, parent) {
                 eprintln!("The window beside the app's stays over everything: {error}");
             }
-            let _ = x.flush();
+            let _ = x.sync();
         }
     })
 }

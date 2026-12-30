@@ -149,11 +149,11 @@ fn shelf(port: u16, title: &str, kind: &str, count: usize) -> Value {
     let cards: Vec<_> = (0..count).map(|index| {
         let i = index % VIDEOS.len();
         let song = matches!(kind, "song" | "quick" | "video" | "more");
-        let video = kind == "video";
+        let video = kind == "video" || kind == "quick" && index % 3 == 1;
         json!({"title":if i == 0 && song { "Người Im Lặng Gặp Người Hay Nói – Bản nhạc cho một buổi tối mưa" } else { SONGS[i] },
             "videoId":song.then_some(VIDEOS[i]),"playlistId":(kind=="mix").then(|| format!("PLmix{i}")),            "browseId":match kind { "artist" => Some(format!("UC{i}")), "podcast" => Some(format!("MPSP{i}")), _ => None },
-            "description":(!song).then_some("SimpMusic"),"artists":[{"name":ARTISTS[i]},{"name":"Guest credit"}],"thumbnails":[{"url":artwork(port,i),"width":if video {1280} else {544},"height":if video {720} else {544}}],
-            "isExplicit":i%5==4,"isLive":false,"views":video.then_some("175M views"),"playEndpoint":null})
+            "description":(!song).then_some("SimpMusic"),"artists":[{"name":ARTISTS[i]},{"name":"Guest credit"}],"thumbnails":[{"url":artwork(port,i) + if video && kind == "quick" { "&wide" } else { "" },"width":if video {1280} else {544},"height":if video {720} else {544}}],
+            "isExplicit":i%5==4,"isLive":false,"views":(kind=="video").then_some("175M views"),"playEndpoint":null})
     }).collect();
     json!({"title":title,"subtitle":null,"thumbnailUrl":null,"channelId":null,"itemsPerColumn":(kind=="quick").then_some(4),
         "playAll":(kind=="quick").then(|| json!({"videoId":VIDEOS[0]})),"more":(kind=="more").then(|| json!({"browseId":"FEmusic_listen_again"})),"cards":cards})
@@ -229,7 +229,8 @@ fn serve(
             .unwrap_or("0")
             .parse::<u8>()?;
         let mut bytes = std::io::Cursor::new(Vec::new());
-        image::RgbaImage::from_fn(128, 128, |x, y| {
+        let height = if path.ends_with("&wide") { 72 } else { 128 };
+        image::RgbaImage::from_fn(128, height, |x, y| {
             let a = x as u8;
             let b = y as u8;
             let c = if (x / 13 + y / 17 + u32::from(variant)).is_multiple_of(3) {

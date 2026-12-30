@@ -46,9 +46,11 @@ impl RenderOnce for ReleaseNotes {
                     .child(Text::new(self.message).role(Role::LabelMedium)),
             )
             .child(Markdown {
-                id: "release-body",
+                id: "release-body".into(),
                 source: self.notes,
                 width,
+                role: Role::BodySmall,
+                ink: None,
                 open: self.open,
             })
     }

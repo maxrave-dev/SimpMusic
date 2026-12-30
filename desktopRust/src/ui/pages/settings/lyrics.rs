@@ -20,6 +20,7 @@
 //! The Lyrics group and the AI group.
 
 use super::{
+    ai_apps,
     alert::{Alert, Field},
     content::two_letters,
     dialogs::Panel,
@@ -28,15 +29,23 @@ use super::{
     store,
 };
 use crate::{
-    api,
+    api::{
+        self,
+        settings::{AiChoice, AiUser},
+    },
     components::setting::{SettingGroup, SettingItem, words},
     models::settings::{LyricsSource, Settings, Text, keys},
-    t,
-    ui::session,
+    t, tn,
+    ui::{
+        nav::{self, Route},
+        session,
+    },
 };
 use gpui_kit::*;
 
 const KILO: &str = "kilo";
+/// Apple's model on this Mac. The server offers it only where there is one.
+const APPLE: &str = "apple";
 const CUSTOM: &str = "custom_openai";
 const OPENAI_URL: &str = "https://api.openai.com/v1/";
 /// Out of the translated text, so that no translation can break it.
@@ -224,10 +233,11 @@ pub fn provider_name(settings: &Settings) -> SharedString {
         .map_or_else(|| t!(unknown).into(), |(_, name)| name)
 }
 
-/// What stands under the model's row while none is chosen: only two of the providers have one of their own.
+/// What stands under the model's row while none is chosen: not many of the providers have one of their own.
 fn default_model(provider: &str) -> &'static str {
     match provider {
         KILO => t!(default_model_kilo),
+        APPLE => t!(default_model_apple),
         "openai" | "gemini" | CUSTOM => t!(default_models),
         _ => t!(ai_model_id_required),
     }
@@ -294,13 +304,37 @@ fn own_endpoint(rows: &Rows) -> [SettingItem; 2] {
     ]
 }
 
-pub fn ai(rows: &Rows) -> SettingGroup {
+pub fn ai(rows: &Rows, cx: &App) -> SettingGroup {
     let settings = &rows.settings;
     let provider = settings.text(keys::AI_PROVIDER);
     let kilo = provider == KILO;
+    let keyless = kilo || provider == APPLE;
     let has_key = settings.is_set(keys::AI_KEY);
+    // Restored from another computer it can be chosen without being there, and then no key helps.
+    let can_translate = if provider == APPLE {
+        settings
+            .options
+            .ai_providers
+            .iter()
+            .any(|it| it.id == APPLE)
+    } else {
+        has_key || kilo
+    };
     let model = settings.text(keys::AI_MODEL);
     let choices = providers(settings);
+    // Kilo may keep what it is sent, so what was listened to never goes there, and there is nothing to tick.
+    let hidden = if kilo && !settings.ai_tools.apps.enabled {
+        "history"
+    } else {
+        ""
+    };
+    // Nothing leaves this Mac for its own model, but AI apps send what they read.
+    let is_sent = provider != APPLE || settings.ai_tools.apps.enabled;
+    let [data, tools] = ai_apps::access(rows, hidden, is_sent);
+    let remembered = match settings.memories.len() {
+        0 => t!(agent_memory_summary).to_owned(),
+        count => tn!(agent_things, count, count),
+    };
     let mut group = rows
         .group(t!(ai))
         .row(
@@ -331,7 +365,7 @@ pub fn ai(rows: &Rows) -> SettingGroup {
                     words::NO_KEY
                 },
             )
-            .enabled(!kilo)
+            .enabled(!keyless)
             .on_click(rows.asks(|_| {
                 let field = Field::new(t!(ai_api_key), "")
                     .verify(|value| !value.is_empty(), t!(invalid_api_key));
@@ -350,15 +384,41 @@ pub fn ai(rows: &Rows) -> SettingGroup {
         )
         .row(
             SettingItem::new(
+                keys::EXA_KEY.0,
+                t!(exa_api_key),
+                if rows.settings.is_set(keys::EXA_KEY) {
+                    words::KEY_STORED
+                } else {
+                    t!(exa_api_key_description)
+                },
+            )
+            .on_click(rows.asks(|rows| {
+                let store = rows.store.clone();
+                Alert::field(
+                    t!(exa_api_key),
+                    t!(exa_api_key_message),
+                    // Nothing typed takes the key out again.
+                    Field::new(t!(exa_api_key), ""),
+                    t!(set),
+                    move |value, _, cx| {
+                        let key = value.trim().to_owned();
+                        store.update(cx, |store, cx| store.secret(keys::EXA_KEY, key, cx))
+                    },
+                )
+            })),
+        )
+        .row(
+            SettingItem::new(
                 keys::AI_MODEL.0,
                 t!(custom_ai_model_id),
-                if model.is_empty() {
+                // Whatever ID is stored belongs to another provider when it is Apple's.
+                if model.is_empty() || provider == APPLE {
                     default_model(provider).to_owned()
                 } else {
                     model.to_owned()
                 },
             )
-            .enabled(!kilo)
+            .enabled(!keyless)
             .on_click(rows.page(|page, _, cx| page.open(Panel::models, cx))),
         );
     if provider == CUSTOM {
@@ -366,15 +426,34 @@ pub fn ai(rows: &Rows) -> SettingGroup {
             group = group.row(row);
         }
     }
-    group.row(
-        rows.switch(
-            keys::AI_TRANSLATION,
-            t!(use_ai_translation),
-            t!(use_ai_translation_description),
+    let group = group
+        .row(
+            rows.switch(
+                keys::AI_TRANSLATION,
+                t!(use_ai_translation),
+                t!(use_ai_translation_description),
+            )
+            .enabled(can_translate),
         )
-        // Kilo translates without a key.
-        .enabled(has_key || kilo),
-    )
+        .row(
+            SettingItem::new("agent", t!(agent), t!(agent_summary)).switch(
+                settings.ai_tools.agent.enabled,
+                ai_apps::choose(rows, |on| AiChoice::On(AiUser::Agent, on)),
+            ),
+        )
+        .row(ai_apps::switch(rows))
+        .row(data)
+        .row(tools)
+        .row(ai_apps::instructions(rows))
+        .row(ai_apps::pet(rows))
+        // To be read and cleared with the switch off too.
+        .row(
+            SettingItem::new("agent-memory", t!(agent_memory), remembered)
+                .on_click(|_, _, cx| nav::open(Route::AgentMemory, cx)),
+        );
+    ai_apps::ways_in(rows, cx)
+        .into_iter()
+        .fold(group, SettingGroup::row)
 }
 
 #[cfg(test)]
@@ -410,6 +489,7 @@ mod tests {
     fn a_provider_says_whether_it_needs_a_model() {
         assert_eq!(default_model("gemini"), t!(default_models));
         assert_eq!(default_model("kilo"), t!(default_model_kilo));
+        assert_eq!(default_model("apple"), t!(default_model_apple));
         assert_eq!(default_model("groq"), t!(ai_model_id_required));
     }
 

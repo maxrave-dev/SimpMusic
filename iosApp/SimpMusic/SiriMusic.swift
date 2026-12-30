@@ -234,10 +234,16 @@ enum MusicItem {
         }
     }
 
-    /// The id to do something with: that of the song playing now for "this song".
-    @MainActor var resolvedId: String {
-        get async throws { id == SongEntity.queue ? try await songPlayingNow().id : id }
+    /// What to do something with: for "this song" the one playing now, its id and its title told in one breath.
+    @MainActor var resolved: (id: String, title: String) {
+        get async throws {
+            guard id == SongEntity.queue else { return (id, title) }
+            let song = try await songPlayingNow()
+            return (song.id, song.title)
+        }
     }
+
+    @MainActor var resolvedId: String { get async throws { try await resolved.id } }
 }
 
 @available(iOS 27.0, *)
@@ -330,7 +336,9 @@ struct AddAudioToPlaylistIntent {
     var playlist: PlaylistEntity
 
     @MainActor func perform() async throws -> some IntentResult {
-        _ = try await IosSiriKt.iosSiriAddToPlaylist(playlist: playlist.id, id: audioEntity.resolvedId).get()
+        let song = try await audioEntity.resolved
+        try await confirmAdding(song.title, to: playlist.title)
+        _ = try await IosSiriKt.iosSiriAddToPlaylist(playlist: playlist.id, id: song.id).get()
         return .result()
     }
 }

@@ -114,6 +114,8 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.agent.AgentMark
+import com.maxrave.simpmusic.ui.component.agent.petGround
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -467,7 +469,8 @@ private fun NowPlayingM3ExpressiveLayout(
                                                     .value
                                                     .toInt()
                                             }
-                                    }.aspectRatio(state.expressiveCardSlotRatio()),
+                                    }.petGround()
+                                    .aspectRatio(state.expressiveCardSlotRatio()),
                         )
 
                         // === 5. Inline current-lyric line, centered in the lower gap ===
@@ -1049,7 +1052,7 @@ private fun ExpressiveConnectedGroup(
         }
         FeatureTip("player_comments", Modifier.weight(1f).fillMaxHeight()) {
             ExpressiveConnectedSlot(
-                shape = endCap,
+                shape = if (state.hasAgent) middle else endCap,
                 onClick = { actions.onShowComments() },
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -1059,6 +1062,11 @@ private fun ExpressiveConnectedGroup(
                     tint = colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
                 )
+            }
+        }
+        if (state.hasAgent) {
+            ExpressiveConnectedSlot(shape = endCap, onClick = actions.onShowAgent) {
+                AgentMark(tint = colorScheme.onSurfaceVariant, size = 22.dp)
             }
         }
     }

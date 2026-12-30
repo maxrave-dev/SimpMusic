@@ -186,9 +186,41 @@ pub fn set_ai_key(client: &Client, key: &str) -> Request<()> {
     client.post("/settings/ai-key", &json!({ "value": key }))
 }
 
-/// `switch` is one of `AiToolsChoiceDto`; the server leaves the others as they are.
-pub fn set_ai_tools(client: &Client, switch: &'static str, on: bool) -> Request<()> {
-    client.post("/ai-tools/settings", &json!({ switch: on }))
+/// Whose switch it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AiUser {
+    /// AI apps, from outside.
+    Apps,
+    /// The agent inside the app.
+    Agent,
+}
+
+/// What was pressed. The server leaves everything else as it is.
+pub enum AiChoice {
+    On(AiUser, bool),
+    /// All that is ticked now of what is read, for AI apps and the agent alike.
+    Data(Vec<String>),
+    /// All that is ticked now of what can be used.
+    Tools(Vec<String>),
+    OtherDevices(bool),
+}
+
+pub fn set_ai_tools(client: &Client, choice: AiChoice) -> Request<()> {
+    let of = |user, value| match user {
+        AiUser::Apps => json!({ "apps": value }),
+        AiUser::Agent => json!({ "agent": value }),
+    };
+    let body = match choice {
+        AiChoice::On(user, on) => of(user, json!({ "enabled": on })),
+        AiChoice::Data(ticked) => {
+            json!({ "apps": { "data": ticked }, "agent": { "data": ticked } })
+        }
+        AiChoice::Tools(ticked) => {
+            json!({ "apps": { "tools": ticked }, "agent": { "tools": ticked } })
+        }
+        AiChoice::OtherDevices(on) => json!({ "otherDevices": on }),
+    };
+    client.post("/ai-tools/settings", &body)
 }
 
 pub fn new_ai_key(client: &Client) -> Request<()> {
@@ -219,4 +251,9 @@ pub fn probe_dns(client: &Client, url: &str) -> Request<Probe> {
 /// Where the mini player's window is to come back.
 pub fn keep_mini_window(client: &Client, bounds: &str) {
     client.play("/settings/mini-window-bounds", json!({ "value": bounds }));
+}
+
+/// Where the pet is to come back.
+pub fn keep_pet(client: &Client, place: &str) {
+    client.play("/settings/pet-place", json!({ "value": place }));
 }

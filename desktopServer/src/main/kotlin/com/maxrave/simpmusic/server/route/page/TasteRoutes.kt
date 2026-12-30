@@ -30,6 +30,7 @@ import com.maxrave.domain.data.model.taste.TasteSong
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.manager.canReadTaste
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
@@ -60,7 +61,7 @@ private const val ARTIST_IMAGES = 3
 private const val DAY_PARTS = 4
 private val NOT_A_NAME = Regex("""^\d[\d.,]*\s*[KMB]?\s+(plays?|views?|lượt\s+(nghe|xem|phát))$""", RegexOption.IGNORE_CASE)
 
-/** [configured] only says that a key is set; the key itself never leaves the server. */
+/** [configured] only says that there is an AI to ask; the key itself never leaves the server. */
 @Serializable
 internal data class TasteDto(val tracking: Boolean, val configured: Boolean, val profile: TasteProfile?)
 
@@ -87,7 +88,7 @@ internal fun Route.tasteRoutes(
         call.respondJson(
             TasteDto(
                 tracking = dataStore.localTrackingEnabled.first() == TRUE,
-                configured = dataStore.aiApiKey.first().isNotBlank(),
+                configured = dataStore.canReadTaste.first(),
                 profile = taste.tasteProfile.first(),
             ),
         )
@@ -102,7 +103,7 @@ internal fun Route.tasteRoutes(
     post("/taste") {
         call.receiveText()
         val answer: Result<TasteProfile> =
-            if (dataStore.aiApiKey.first().isBlank()) {
+            if (!dataStore.canReadTaste.first()) {
                 Result.failure(TasteException(TasteException.Kind.NOT_CONFIGURED))
             } else {
                 try {

@@ -21,10 +21,12 @@
 //! page but those that have the whole window, over which it only holds the window.
 
 use super::{
+    agent,
     home::Home,
     menus,
     nav::{self, Navigator, Route},
     pages::{room, search},
+    session,
     sidebar::Sidebar,
 };
 use crate::{
@@ -36,6 +38,7 @@ use crate::{
     },
     icons::Icon,
     t,
+    theme::Theme,
 };
 use gpui_kit::{base::LayoutDirection, prelude::*, *};
 
@@ -44,14 +47,15 @@ const GAP: f32 = 8.;
 const FIELD: (f32, f32) = (440., 160.);
 /// Back and forward; and what stands at the other end.
 const ARROWS: f32 = 2. * (40. + PILL_INSET);
-const ACCOUNT: f32 = 3. * 40. + 2. * PILL_INSET + GAP + ROUND;
+const ACCOUNT: f32 = 3. * BUTTON + 2. * PILL_INSET + GAP + ROUND;
+const BUTTON: f32 = 40.;
 
 pub(crate) struct WindowBar {
     home: Entity<Home>,
     sidebar: Entity<Sidebar>,
     artwork: Entity<Artwork>,
     field: Entity<search::Field>,
-    _changes: [Subscription; 5],
+    _changes: [Subscription; 7],
 }
 
 impl WindowBar {
@@ -71,6 +75,9 @@ impl WindowBar {
                 cx.observe(navigator, |_, _, cx| cx.notify()),
                 cx.observe(&field, |_, _, cx| cx.notify()),
                 cx.observe_global::<room::Live>(|_, cx| cx.notify()),
+                cx.observe(&agent::state(cx), |_, _, cx| cx.notify()),
+                // The agent's mark tells whether music plays.
+                cx.observe(&session::playing(cx), |_, _, cx| cx.notify()),
             ],
             home,
             sidebar,
@@ -122,10 +129,12 @@ impl Render for WindowBar {
         } else {
             (arrows, account)
         };
+        let mark = agent::mark(cx);
+        let taken = ACCOUNT + f32::from(mark.is_some()) * BUTTON;
         let ends = if rtl {
-            [account + ACCOUNT, arrows + ARROWS]
+            [account + taken, arrows + ARROWS]
         } else {
-            [arrows + ARROWS, account + ACCOUNT]
+            [arrows + ARROWS, account + taken]
         };
         let tabs = (1. + f32::from(mix) + f32::from(analytics)) * (ROUND + GAP);
         let (start, field) = middle(window.viewport_size().width.into(), ends, tabs);
@@ -145,6 +154,7 @@ impl Render for WindowBar {
             label: label.into(),
             symbol,
             icon_size,
+            glyph: None,
             enabled: true,
             click,
         };
@@ -182,8 +192,22 @@ impl Render for WindowBar {
             26.,
             Box::new(|_, window, cx| menus::create(window, cx)),
         );
+        let ink = Theme::current(cx).scheme.on_surface_variant;
+        let agent = mark.map(|mark| {
+            BarButton {
+                glyph: Some(mark.ink(ink).into_any_element()),
+                ..button(
+                    "home-agent",
+                    t!(agent),
+                    Icon::Send,
+                    24.,
+                    Box::new(|_, _, cx| agent::show(false, cx)),
+                )
+            }
+            .into_any_element()
+        });
         let account_pill = window_bar::pill(
-            [
+            agent.into_iter().chain([
                 // The tip points at this button alone.
                 Tipped::new(
                     "home_create",
@@ -209,7 +233,7 @@ impl Render for WindowBar {
                     Box::new(|_, _, cx| nav::open(Route::Settings, cx)),
                 )
                 .into_any_element(),
-            ],
+            ]),
             cx,
         );
         root.child(

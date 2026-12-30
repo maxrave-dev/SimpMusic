@@ -55,7 +55,7 @@ pub(crate) use native::{SystemLine, voice_over, window_of};
 #[cfg(all(any(target_os = "linux", target_os = "macos"), feature = "hot"))]
 pub(crate) use native::{is_minimized, stand_by};
 #[cfg(all(target_os = "linux", feature = "hot"))]
-pub(crate) use native::{set_opacity, window_of};
+pub(crate) use native::{veil, window_of};
 
 /// How the desktop environments know the app: the name of its .desktop file, which names it too (packaging/linux.sh).
 /// AppImageLauncher adds an entry of its own for every AppImage, and GNOME takes any of those with this class unless

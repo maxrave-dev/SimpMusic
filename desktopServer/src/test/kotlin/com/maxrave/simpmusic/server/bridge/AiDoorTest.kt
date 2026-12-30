@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.server.bridge
 
+import com.maxrave.domain.data.model.aitools.AiCaller
 import com.maxrave.domain.data.model.aitools.AiTool
 import com.maxrave.domain.data.model.aitools.AiToolAccess
 import com.maxrave.domain.data.model.aitools.AiToolAnswer
@@ -83,21 +84,26 @@ class AiDoorTest {
         override val uses = MutableSharedFlow<AiToolUse>()
         override val views = MutableSharedFlow<AiToolView>()
         override val reordered = MutableSharedFlow<Long>()
-        override val tools =
+
+        override fun tools(caller: AiCaller) =
             settings.map { now ->
-                listOf(AiTool("search", "Search", "Finds", JsonObject(emptyMap()), AiToolAccess.LISTEN, readOnly = true)).filter { now.allows(it.access) }
+                listOf(AiTool("search", "Search", "Finds", JsonObject(emptyMap()), AiToolAccess.LISTEN, readOnly = true)).filter { now.of(caller).allows(it.access) }
             }
 
-        override suspend fun update(settings: AiToolsSettings) {
-            this.settings.value = settings
+        override suspend fun update(change: (AiToolsSettings) -> AiToolsSettings) {
+            settings.value = change(settings.value)
         }
 
         override suspend fun call(
             name: String,
             arguments: JsonObject,
             caller: String,
+            from: AiCaller,
             stillOpen: () -> Boolean,
             granted: Set<AiToolAccess>,
+            agreed: Boolean,
+            extendsQueue: Boolean,
+            onAdded: (done: Int, total: Int) -> Unit,
         ) = AiToolAnswer("$name for $caller, open: ${stillOpen()}")
     }
 
@@ -156,13 +162,28 @@ class AiDoorTest {
 
     private suspend fun until(state: AiDoorState) = withTimeout(5_000) { while (door.read().door != state) delay(10) }
 
-    private suspend fun choose(library: Boolean = false, otherDevices: Boolean = false, enabled: Boolean = true) =
-        door.choose(AiToolsChoiceDto(enabled, library, history = false, otherDevices))
+    private suspend fun choose(otherDevices: Boolean = false, enabled: Boolean = true) =
+        door.choose(AiToolsChoiceDto(AiAllowanceChoiceDto(enabled), otherDevices = otherDevices))
 
     private suspend fun opened() {
         door.open(4321)
         withTimeout(5_000) { while (door.prove("n", isDoor = false) == null) delay(10) }
     }
+
+    @Test
+    fun theAgentAndAiAppsHaveASwitchEachAndTheSameTicks() =
+        runBlocking {
+            opened()
+            door.choose(AiToolsChoiceDto(agent = AiAllowanceChoiceDto(enabled = true, tools = listOf("play", "queue"))))
+            // The agent alone lets nobody in from outside.
+            assertFalse(Files.exists(file))
+            val now = door.read()
+            assertTrue(now.agent.enabled)
+            assertFalse(now.apps.enabled)
+            assertEquals(listOf("play", "queue"), now.agent.tools.filter { it.isTicked }.map { it.access })
+            assertEquals(listOf("library", "history"), now.agent.data.map { it.access })
+            assertEquals(now.agent.tools, now.apps.tools)
+        }
 
     @Test
     fun theFileIsThereWhileTheSwitchIsOnAndForThisUserAlone() =
@@ -217,9 +238,12 @@ class AiDoorTest {
             assertNotEquals(written().text("token"), order.text("token"))
 
             // Another switch leaves the program, and the switches that were not pressed, as they are.
-            door.choose(AiToolsChoiceDto(library = true))
+            door.choose(AiToolsChoiceDto(AiAllowanceChoiceDto(data = emptyList())))
             assertEquals(1, programs.size)
-            assertEquals(AiToolsSettings(enabled = true, library = true, otherDevices = true), tools.settings.value)
+            assertEquals(
+                AiToolsSettings(isOutsideOn = true, ticked = AiToolAccess.TOOLS.toSet(), otherDevices = true),
+                tools.settings.value,
+            )
 
             door.newKey()
             assertFalse(door.admits(order.text("token")!!))
@@ -311,8 +335,10 @@ class AiDoorTest {
             tools.views.emit(AiToolView(AiToolViewKind.MY_PLAYLIST, "7"))
             tools.views.emit(AiToolView(AiToolViewKind.LISTEN_TOGETHER))
             tools.reordered.emit(7)
-            tools.uses.emit(AiToolUse("Claude", null))
-            tools.uses.emit(AiToolUse("Claude", AiToolChange.SOUND_CHANGED))
+            // The agent's own changes stand in its chat.
+            tools.uses.emit(AiToolUse(AiCaller.AGENT, "SimpMusic", AiToolChange.QUEUE_CLEARED))
+            tools.uses.emit(AiToolUse(AiCaller.OUTSIDE, "Claude", null))
+            tools.uses.emit(AiToolUse(AiCaller.OUTSIDE, "Claude", AiToolChange.SOUND_CHANGED))
             withTimeout(5_000) { while (told.size < 4) delay(10) }
             window.cancel()
             assertEquals(

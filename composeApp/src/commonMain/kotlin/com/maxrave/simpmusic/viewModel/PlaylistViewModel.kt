@@ -118,6 +118,10 @@ class PlaylistViewModel(
     private var checkDownloadedPlaylist: Job? = null
 
     init {
+        whenAgentSaves {
+            val row = playlistRepository.getPlaylist(_playlistEntity.value?.id ?: return@whenAgentSaves).firstOrNull()
+            _playlistEntity.update { if (row != null && it != null && it.id == row.id) it.copy(liked = row.liked, favoriteAt = row.favoriteAt) else it }
+        }
         viewModelScope.launch {
             val listTrackStringJob =
                 launch(Dispatchers.IO) {

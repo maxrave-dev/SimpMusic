@@ -323,6 +323,13 @@ fn command(archived: bool) -> (Command, Option<PathBuf>) {
     if packaged && let Some(exe) = &exe {
         let name = format!("simpmusic-mcp{}", env::consts::EXE_SUFFIX);
         cmd.env("SIMPMUSIC_MCP", exe.with_file_name(name));
+        // The one that reaches Apple's own model, which only Macs with Apple Silicon have.
+        if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+            cmd.env(
+                "SIMPMUSIC_APPLE_MODEL",
+                exe.with_file_name("simpmusic-apple-model"),
+            );
+        }
     }
     // Out of a build folder it is ours, whatever profile it was built with: the statistics count it apart.
     if !packaged {

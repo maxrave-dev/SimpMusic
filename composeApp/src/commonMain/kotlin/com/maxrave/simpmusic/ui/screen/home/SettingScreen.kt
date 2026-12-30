@@ -28,8 +28,6 @@ import simpmusic.composeapp.generated.resources.tips_show_again
 import simpmusic.composeapp.generated.resources.tips_turn_off_info
 import simpmusic.composeapp.generated.resources.tips_turn_off
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
-import simpmusic.composeapp.generated.resources.teal
-import simpmusic.composeapp.generated.resources.librefm
 import simpmusic.composeapp.generated.resources.scrobbling_summary_none
 import simpmusic.composeapp.generated.resources.scrobbling
 import com.maxrave.simpmusic.ui.navigation.destination.home.ScrobblingDestination
@@ -139,12 +137,14 @@ import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.common.searchKey
+import com.maxrave.domain.data.model.aitools.AiToolAccess
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.manager.isKeylessAi
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
@@ -239,6 +239,18 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.agent
+import simpmusic.composeapp.generated.resources.agent_instructions
+import simpmusic.composeapp.generated.resources.agent_instructions_message
+import simpmusic.composeapp.generated.resources.agent_instructions_summary
+import simpmusic.composeapp.generated.resources.agent_memory
+import simpmusic.composeapp.generated.resources.agent_memory_summary
+import simpmusic.composeapp.generated.resources.agent_pet
+import simpmusic.composeapp.generated.resources.agent_pet_summary
+import simpmusic.composeapp.generated.resources.agent_summary
+import simpmusic.composeapp.generated.resources.agent_things
+import simpmusic.composeapp.generated.resources.select_all
+import simpmusic.composeapp.generated.resources.unselect_all
 import simpmusic.composeapp.generated.resources.help_and_feedback
 import simpmusic.composeapp.generated.resources.help_discord
 import simpmusic.composeapp.generated.resources.help_discord_description
@@ -277,6 +289,7 @@ import simpmusic.composeapp.generated.resources.custom_base_url_message
 import simpmusic.composeapp.generated.resources.custom_headers
 import simpmusic.composeapp.generated.resources.custom_headers_json
 import simpmusic.composeapp.generated.resources.custom_headers_message
+import simpmusic.composeapp.generated.resources.default_model_apple
 import simpmusic.composeapp.generated.resources.default_model_kilo
 import simpmusic.composeapp.generated.resources.headers_json
 import simpmusic.composeapp.generated.resources.intro_login_to_listenbrainz
@@ -284,7 +297,6 @@ import simpmusic.composeapp.generated.resources.invalid_json_format
 import simpmusic.composeapp.generated.resources.invalid_url_format
 import simpmusic.composeapp.generated.resources.library_artist_count
 import simpmusic.composeapp.generated.resources.liked_songs_count
-import simpmusic.composeapp.generated.resources.listenbrainz
 import simpmusic.composeapp.generated.resources.listenbrainz_scrobbling_info
 import simpmusic.composeapp.generated.resources.listenbrainz_token_empty
 import simpmusic.composeapp.generated.resources.listenbrainz_token_message
@@ -297,6 +309,9 @@ import simpmusic.composeapp.generated.resources.about_us
 import simpmusic.composeapp.generated.resources.add_an_account
 import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
+import simpmusic.composeapp.generated.resources.exa_api_key
+import simpmusic.composeapp.generated.resources.exa_api_key_description
+import simpmusic.composeapp.generated.resources.exa_api_key_message
 import simpmusic.composeapp.generated.resources.back_to_list
 import simpmusic.composeapp.generated.resources.other_ai_model
 import simpmusic.composeapp.generated.resources.pause_when_muted
@@ -340,9 +355,6 @@ import simpmusic.composeapp.generated.resources.auto_check_for_update
 import simpmusic.composeapp.generated.resources.auto_check_for_update_description
 import simpmusic.composeapp.generated.resources.siri_enabled
 import simpmusic.composeapp.generated.resources.siri_enabled_summary
-import simpmusic.composeapp.generated.resources.siri_library
-import simpmusic.composeapp.generated.resources.siri_library_summary
-import simpmusic.composeapp.generated.resources.siri_shortcuts
 import simpmusic.composeapp.generated.resources.skip_disliked_songs
 import simpmusic.composeapp.generated.resources.skip_disliked_songs_description
 import simpmusic.composeapp.generated.resources.text_size
@@ -456,7 +468,6 @@ import simpmusic.composeapp.generated.resources.kill_service_on_exit_description
 import simpmusic.composeapp.generated.resources.language
 import simpmusic.composeapp.generated.resources.last_backup
 import simpmusic.composeapp.generated.resources.last_checked_at
-import simpmusic.composeapp.generated.resources.lastfm_integration
 import simpmusic.composeapp.generated.resources.limit_player_cache
 import simpmusic.composeapp.generated.resources.listening_history
 import simpmusic.composeapp.generated.resources.local_tracking_description
@@ -644,6 +655,7 @@ import simpmusic.composeapp.generated.resources.secure_dns_no_answer
 import simpmusic.composeapp.generated.resources.secure_dns_timeout
 import simpmusic.composeapp.generated.resources.offline_only
 import simpmusic.composeapp.generated.resources.offline_only_description
+import com.maxrave.simpmusic.ui.navigation.destination.home.AgentMemoryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
 import simpmusic.composeapp.generated.resources.media_quality
 import simpmusic.composeapp.generated.resources.media_quality_summary
@@ -739,6 +751,7 @@ fun SettingScreen(
     val blockedContent by blockedContentViewModel.blocked.collectAsStateWithLifecycle()
     var showBlockedContent by rememberSaveable { mutableStateOf(false) }
     val aiTools by viewModel.aiTools.collectAsStateWithLifecycle()
+    val agentMemoryCount by viewModel.agentMemoryCount.collectAsStateWithLifecycle()
     val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
     val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
     val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
@@ -774,16 +787,23 @@ fun SettingScreen(
     val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
     val usageStatistics by viewModel.usageStatistics.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
+    val isKeylessProvider = isKeylessAi(aiProvider)
+    // Restored from another device it can be chosen here without being there, and then no key helps.
+    val isApple = aiProvider == DataStoreManager.AI_PROVIDER_APPLE
+    val hasOnDeviceAi by viewModel.hasOnDeviceAi.collectAsStateWithLifecycle()
     // Stored provider → its name, in the order the picker lists them: OpenAI and Gemini, the presets,
     // then the compatible endpoint the user configures.
     val aiProviderNames =
         buildMap {
             put(DataStoreManager.AI_PROVIDER_OPENAI, stringResource(Res.string.openai))
             put(DataStoreManager.AI_PROVIDER_GEMINI, stringResource(Res.string.gemini))
-            putAll(DataStoreManager.AI_PROVIDER_PRESETS)
+            putAll(DataStoreManager.AI_PROVIDER_PRESETS.filterKeys { it != DataStoreManager.AI_PROVIDER_APPLE || hasOnDeviceAi })
             put(DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI, stringResource(Res.string.openai_api_compatible))
         }
     val isHasApiKey by viewModel.isHasApiKey.collectAsStateWithLifecycle()
+    val isHasExaKey by viewModel.isHasExaKey.collectAsStateWithLifecycle()
+    val agentInstructions by viewModel.agentInstructions.collectAsStateWithLifecycle()
+    val agentPet by viewModel.agentPet.collectAsStateWithLifecycle()
     val useAITranslation by viewModel.useAITranslation.collectAsStateWithLifecycle()
     val translationLanguage by viewModel.translationLanguage.collectAsStateWithLifecycle()
     val customModelId by viewModel.customModelId.collectAsStateWithLifecycle()
@@ -823,16 +843,12 @@ fun SettingScreen(
     val eightDEnabled by viewModel.eightDEnabled.collectAsStateWithLifecycle()
     val eightDAvailable by viewModel.eightDAvailable.collectAsStateWithLifecycle()
     val toneSettings by viewModel.toneSettings.collectAsStateWithLifecycle()
-    val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
-    val listenBrainzLoggedIn by viewModel.listenBrainzLoggedIn.collectAsStateWithLifecycle()
     val listenBrainzUsername by viewModel.listenBrainzUsername.collectAsStateWithLifecycle()
     val listenBrainzScrobbleEnabled by viewModel.listenBrainzScrobbleEnabled.collectAsStateWithLifecycle()
-    val librefmUsername by viewModel.librefmUsername.collectAsStateWithLifecycle()
     val tipCoordinator = koinInject<FeatureTipCoordinator>()
     val tipsEnabled by tipCoordinator.tipsEnabled.collectAsStateWithLifecycle()
-    val tealHandle by viewModel.tealHandle.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
@@ -2405,7 +2421,7 @@ fun SettingScreen(
                     SettingItem(
                         title = stringResource(Res.string.ai_api_key),
                         subtitle = if (isHasApiKey) "XXXXXXXXXX" else "N/A",
-                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
+                        isEnable = !isKeylessProvider && !isApple,
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
@@ -2429,19 +2445,37 @@ fun SettingScreen(
                         },
                     )
                     SettingItem(
+                        title = stringResource(Res.string.exa_api_key),
+                        subtitle = if (isHasExaKey) "XXXXXXXXXX" else stringResource(Res.string.exa_api_key_description),
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.exa_api_key) },
+                                    // Nothing typed takes the key out again.
+                                    textField = SettingAlertState.TextFieldData(label = runBlocking { getString(Res.string.exa_api_key) }),
+                                    message = runBlocking { getString(Res.string.exa_api_key_message) },
+                                    confirm =
+                                        runBlocking { getString(Res.string.set) } to { state ->
+                                            viewModel.setExaApiKey(state.textField?.value ?: "")
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    SettingItem(
                         title = stringResource(Res.string.custom_ai_model_id),
                         subtitle =
-                            customModelId.ifEmpty {
-                                // Presets have no default model, except Kilo.
-                                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
-                                    stringResource(Res.string.default_model_kilo)
-                                } else if (aiProvider in DataStoreManager.AI_PROVIDER_PRESETS) {
-                                    stringResource(Res.string.ai_model_id_required)
-                                } else {
-                                    stringResource(Res.string.default_models)
-                                }
+                            when {
+                                // Whatever ID is stored belongs to another provider then.
+                                aiProvider == DataStoreManager.AI_PROVIDER_APPLE -> stringResource(Res.string.default_model_apple)
+                                customModelId.isNotEmpty() -> customModelId
+                                aiProvider == DataStoreManager.AI_PROVIDER_KILO -> stringResource(Res.string.default_model_kilo)
+                                // The other presets have no default model.
+                                aiProvider in DataStoreManager.AI_PROVIDER_PRESETS -> stringResource(Res.string.ai_model_id_required)
+                                else -> stringResource(Res.string.default_models)
                             },
-                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
+                        isEnable = !isKeylessProvider && !isApple,
                         onClick = {
                             viewModel.loadAiModels()
                             showAiModelPicker = true
@@ -2527,26 +2561,77 @@ fun SettingScreen(
                         title = stringResource(Res.string.use_ai_translation),
                         subtitle = stringResource(Res.string.use_ai_translation_description),
                         switch = (useAITranslation to { viewModel.setAITranslation(it) }),
-                        // Kilo translates with no key.
-                        isEnable = isHasApiKey || aiProvider == DataStoreManager.AI_PROVIDER_KILO,
+                        isEnable = isKeylessProvider || isHasApiKey && !isApple,
                     )
-                }
-            }
-            if (getPlatform() == Platform.iOS) {
-                item(key = "siri") {
-                    SettingGroup(title = stringResource(Res.string.siri_shortcuts)) {
+                    SettingItem(
+                        title = stringResource(Res.string.agent),
+                        subtitle = stringResource(Res.string.agent_summary),
+                        switch = (aiTools.isAgentOn to { on -> viewModel.changeAiTools { it.copy(isAgentOn = on) } }),
+                    )
+                    val hasSiri = getPlatform() == Platform.iOS
+                    if (hasSiri) {
                         SettingItem(
                             title = stringResource(Res.string.siri_enabled),
                             subtitle = stringResource(Res.string.siri_enabled_summary),
-                            switch = (aiTools.enabled to { on -> viewModel.changeAiTools { it.copy(enabled = on) } }),
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.siri_library),
-                            subtitle = stringResource(Res.string.siri_library_summary),
-                            isEnable = aiTools.enabled,
-                            switch = (aiTools.library to { on -> viewModel.changeAiTools { it.copy(library = on) } }),
+                            switch = (aiTools.isOutsideOn to { on -> viewModel.changeAiTools { it.copy(isOutsideOn = on) } }),
                         )
                     }
+                    // What is ticked counts for the agent and for Siri alike.
+                    AiAccessItems(
+                        settings = aiTools,
+                        isEnabled = aiTools.isAgentOn || hasSiri && aiTools.isOutsideOn,
+                        // Kilo may keep what it is sent, so what was listened to never goes there and there is nothing to tick.
+                        data = if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) listOf(AiToolAccess.LIBRARY) else AiToolAccess.DATA,
+                        // What Siri does stays on the iPhone, and so does what Apple's model reads.
+                        isSent = aiTools.isAgentOn && aiProvider != DataStoreManager.AI_PROVIDER_APPLE || !hasSiri,
+                        onAlert = viewModel::setAlertData,
+                        onChange = viewModel::changeAiTools,
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.agent_instructions),
+                        subtitle = agentInstructions.asSubtitle().ifEmpty { stringResource(Res.string.agent_instructions_summary) },
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.agent_instructions) },
+                                    textField =
+                                        SettingAlertState.TextFieldData(
+                                            label = runBlocking { getString(Res.string.agent_instructions) },
+                                            value = agentInstructions,
+                                            verifyCodeBlock = {
+                                                val length = it.trim().length
+                                                (length <= DataStoreManager.LONGEST_AGENT_INSTRUCTIONS) to
+                                                    "$length / ${DataStoreManager.LONGEST_AGENT_INSTRUCTIONS}"
+                                            },
+                                            isLong = true,
+                                        ),
+                                    message = runBlocking { getString(Res.string.agent_instructions_message) },
+                                    confirm =
+                                        runBlocking { getString(Res.string.save) } to { state ->
+                                            viewModel.setAgentInstructions(state.textField?.value ?: "")
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.agent_pet),
+                        subtitle = stringResource(Res.string.agent_pet_summary),
+                        isEnable = aiTools.isAgentOn,
+                        switch = (agentPet to { viewModel.setAgentPet(it) }),
+                    )
+                    // To be read and cleared with the switch off too.
+                    SettingItem(
+                        title = stringResource(Res.string.agent_memory),
+                        subtitle =
+                            if (agentMemoryCount > 0) {
+                                pluralStringResource(Res.plurals.agent_things, agentMemoryCount, agentMemoryCount)
+                            } else {
+                                stringResource(Res.string.agent_memory_summary)
+                            },
+                        onClick = { navController.navigate(AgentMemoryDestination) },
+                    )
                 }
             }
             item(key = "spotify") {
@@ -2634,17 +2719,10 @@ fun SettingScreen(
             // Last.fm, ListenBrainz, Libre.fm and teal.fm live on their own page, as Media quality does.
             item(key = "scrobbling") {
                 SettingGroup(title = stringResource(Res.string.scrobbling)) {
-                    val connected =
-                        listOfNotNull(
-                            stringResource(Res.string.lastfm_integration).takeIf { viewModel.lastfmAvailable && lastfmLoggedIn },
-                            stringResource(Res.string.listenbrainz).takeIf { listenBrainzLoggedIn },
-                            stringResource(Res.string.librefm).takeIf { librefmUsername.isNotEmpty() },
-                            stringResource(Res.string.teal).takeIf { tealHandle.isNotEmpty() },
-                        )
                     FeatureTip("settings_scrobbling") {
                         SettingItem(
                             title = stringResource(Res.string.scrobbling),
-                            subtitle = connected.joinToString(" · ").ifEmpty { stringResource(Res.string.scrobbling_summary_none) },
+                            subtitle = stringResource(Res.string.scrobbling_summary_none),
                             onClick = { navController.navigate(ScrobblingDestination) },
                         )
                     }
@@ -3793,6 +3871,14 @@ internal fun SettingBasicAlertHost(viewModel: SettingsViewModel) {
     )
 }
 
+/** How much of a long text stands under a row. */
+private const val SUBTITLE_LENGTH = 80
+
+private fun String.asSubtitle(): String {
+    val line = replace('\n', ' ')
+    return if (line.length <= SUBTITLE_LENGTH) line else line.take(SUBTITLE_LENGTH).trimEnd() + "…"
+}
+
 /** The dialog [SettingsViewModel.setAlertData] asks for; shared by Settings and its sub-pages. */
 @Composable
 internal fun SettingAlertHost(viewModel: SettingsViewModel) {
@@ -3810,7 +3896,8 @@ internal fun SettingAlertHost(viewModel: SettingsViewModel) {
             },
             text = {
                 if (alertState.message != null) {
-                    Column {
+                    // Over a keyboard there is not always room for all of it.
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
                         Text(text = alertState.message)
                         if (alertState.textField != null) {
                             val verify =
@@ -3832,11 +3919,11 @@ internal fun SettingAlertHost(viewModel: SettingsViewModel) {
                                 isError = !verify.first,
                                 label = { Text(text = alertState.textField.label) },
                                 supportingText = {
-                                    if (!verify.first) {
+                                    if (!verify.first || alertState.textField.isLong) {
                                         Text(
                                             modifier = Modifier.fillMaxWidth(),
                                             text = verify.second ?: "",
-                                            color = MaterialTheme.colorScheme.error,
+                                            color = if (verify.first) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                                         )
                                     }
                                 },
@@ -3845,6 +3932,8 @@ internal fun SettingAlertHost(viewModel: SettingsViewModel) {
                                         SimpIcons.Error
                                     }
                                 },
+                                minLines = if (alertState.textField.isLong) 4 else 1,
+                                maxLines = if (alertState.textField.isLong) 8 else Int.MAX_VALUE,
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -3918,10 +4007,33 @@ internal fun SettingAlertHost(viewModel: SettingsViewModel) {
                         }
                     }
                 } else if (alertState.multipleSelect != null) {
+                    val choices = alertState.multipleSelect.listSelect
                     LazyColumn(
                         Modifier.padding(vertical = 6.dp),
                     ) {
-                        items(alertState.multipleSelect.listSelect) { item ->
+                        // With two of them it would be a line for one tap.
+                        if (choices.size > 2) {
+                            item(key = "all") {
+                                val all = choices.all { it.first }
+                                Text(
+                                    text = stringResource(if (all) Res.string.unselect_all else Res.string.select_all),
+                                    style = typo().labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                viewModel.setAlertData(
+                                                    alertState.copy(
+                                                        multipleSelect = alertState.multipleSelect.copy(listSelect = choices.map { !all to it.second }),
+                                                    ),
+                                                )
+                                            }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                        items(choices) { item ->
                             val onCheck = {
                                 viewModel.setAlertData(
                                     alertState.copy(

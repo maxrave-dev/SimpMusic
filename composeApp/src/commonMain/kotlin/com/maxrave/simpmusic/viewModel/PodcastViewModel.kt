@@ -105,6 +105,16 @@ class PodcastViewModel(
     private val _isFavorite = MutableStateFlow(false)
     val isFavorite: StateFlow<Boolean> = _isFavorite.asStateFlow()
 
+    init {
+        whenAgentSaves {
+            val row = podcastRepository.getPodcast(_podcastEntity.value?.podcastId ?: return@whenAgentSaves).firstOrNull()
+            if (row != null && _podcastEntity.value?.podcastId == row.podcastId) {
+                _isFavorite.value = row.isFavorite
+                _podcastEntity.update { it?.copy(isFavorite = row.isFavorite) }
+            }
+        }
+    }
+
     fun clearPodcastBrowse() {
         _uiState.value = PodcastUIState.Loading
         _podcastEntity.value = null

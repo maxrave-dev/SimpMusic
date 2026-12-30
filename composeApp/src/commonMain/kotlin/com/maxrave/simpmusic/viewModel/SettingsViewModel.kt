@@ -46,11 +46,13 @@ import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.extension.toNetScapeString
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.domain.manager.OnDeviceAi
 import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.ktorext.network.DohProbe
 import com.maxrave.ktorext.network.DohProbeResult
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.AccountRepository
+import com.maxrave.domain.repository.AgentMemoryRepository
 import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
@@ -67,6 +69,7 @@ import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
+import com.maxrave.simpmusic.ui.component.agent.AGENT_PET_KEY
 import com.maxrave.simpmusic.ui.theme.TEXT_SIZE_KEY
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.toTextSize
@@ -99,6 +102,7 @@ import org.simpmusic.teal.TealOutcome
 import org.simpmusic.teal.checkTealLogin
 import org.simpmusic.teal.resolveTealAccount
 import com.maxrave.domain.manager.TealSessionData
+import com.maxrave.domain.manager.isKeylessAi
 import com.maxrave.simpmusic.expect.openUrl
 import simpmusic.composeapp.generated.resources.librefm_login_failed
 import simpmusic.composeapp.generated.resources.listenbrainz_server_invalid
@@ -166,6 +170,7 @@ class SettingsViewModel(
     private val playbackPositionRepository: PlaybackPositionRepository,
     private val equalizerRepository: EqualizerRepository,
     private val aiToolsRepository: AiToolsRepository,
+    private val agentMemoryRepository: AgentMemoryRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
@@ -216,9 +221,12 @@ class SettingsViewModel(
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
     private var _skipAiArtists: MutableStateFlow<String?> = MutableStateFlow(null)
     val skipAiArtists: StateFlow<String?> = _skipAiArtists
-    // What Siri may do on an iPhone: the switches the Desktop app has for AI apps.
+    // What the agent inside the app may do, and what Siri may do on an iPhone.
     private val _aiTools = MutableStateFlow(AiToolsSettings())
     val aiTools: StateFlow<AiToolsSettings> = _aiTools
+
+    private val _agentMemoryCount = MutableStateFlow(0)
+    val agentMemoryCount: StateFlow<Int> = _agentMemoryCount
 
     private val _skipDislikedSongs = MutableStateFlow(false)
     val skipDislikedSongs: StateFlow<Boolean> = _skipDislikedSongs
@@ -250,8 +258,22 @@ class SettingsViewModel(
     val updateChannel: StateFlow<String> = _updateChannel
     private val _aiProvider = MutableStateFlow<String>(DataStoreManager.AI_PROVIDER_OPENAI)
     val aiProvider: StateFlow<String> = _aiProvider
+
+    /** Whether Apple's model is among the providers. */
+    private val _hasOnDeviceAi = MutableStateFlow(false)
+    val hasOnDeviceAi: StateFlow<Boolean> = _hasOnDeviceAi
     private val _isHasApiKey = MutableStateFlow<Boolean>(false)
     val isHasApiKey: StateFlow<Boolean> = _isHasApiKey
+
+    /** Whether there is a key for searching the web with the agent. */
+    private val _isHasExaKey = MutableStateFlow<Boolean>(false)
+    val isHasExaKey: StateFlow<Boolean> = _isHasExaKey
+
+    private val _agentPet = MutableStateFlow(false)
+    val agentPet: StateFlow<Boolean> = _agentPet
+
+    private val _agentInstructions = MutableStateFlow("")
+    val agentInstructions: StateFlow<String> = _agentInstructions
     private val _useAITranslation = MutableStateFlow<Boolean>(false)
     val useAITranslation: StateFlow<Boolean> = _useAITranslation
     private val _customModelId = MutableStateFlow<String>("")
@@ -467,6 +489,8 @@ class SettingsViewModel(
         getRadioAudioOnly()
         getSkipAiArtists()
         viewModelScope.launch { aiToolsRepository.settings.collect { _aiTools.value = it } }
+        viewModelScope.launch { agentMemoryRepository.memories.collect { _agentMemoryCount.value = it.size } }
+        viewModelScope.launch { dataStoreManager.getString(AGENT_PET_KEY).collect { _agentPet.value = it == DataStoreManager.TRUE } }
         viewModelScope.launch { dataStoreManager.skipDislikedSongs.collect { _skipDislikedSongs.value = it } }
         viewModelScope.launch { dataStoreManager.youtubeTranscriptForVideos.collect { _youtubeTranscriptForVideos.value = it } }
         viewModelScope.launch { dataStoreManager.youtubeAutoCaptions.collect { _youtubeAutoCaptions.value = it } }
@@ -484,7 +508,10 @@ class SettingsViewModel(
         getCanvasCache()
         getAutoCheckUpdate()
         getAIProvider()
+        viewModelScope.launch { _hasOnDeviceAi.value = OnDeviceAi.model?.isPossible() == true }
         getAIApiKey()
+        getExaApiKey()
+        getAgentInstructions()
         getAITranslation()
         getCustomModelId()
         getCustomOpenAIBaseUrl()
@@ -1346,13 +1373,37 @@ class SettingsViewModel(
         }
     }
 
+    private fun getExaApiKey() {
+        viewModelScope.launch {
+            dataStoreManager.exaApiKey.collect { _isHasExaKey.value = it.isNotEmpty() }
+        }
+    }
+
+    fun setExaApiKey(apiKey: String) {
+        viewModelScope.launch { dataStoreManager.setExaApiKey(apiKey.trim()) }
+    }
+
+    private fun getAgentInstructions() {
+        viewModelScope.launch {
+            dataStoreManager.agentInstructions.collect { _agentInstructions.value = it }
+        }
+    }
+
+    fun setAgentPet(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(AGENT_PET_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE) }
+    }
+
+    fun setAgentInstructions(instructions: String) {
+        viewModelScope.launch { dataStoreManager.setAgentInstructions(instructions) }
+    }
+
     fun setAIApiKey(apiKey: String) {
         viewModelScope.launch {
             dataStoreManager.setAIApiKey(apiKey)
             // An empty key IS the sign-out here — isHasApiKey is derived from aiApiKey.isNotEmpty()
-            // — so AI translation, which is gated on it, has to come off with it. Kilo translates
-            // without a key, so it keeps the switch.
-            if (apiKey.isEmpty() && dataStoreManager.aiProvider.first() != DataStoreManager.AI_PROVIDER_KILO) {
+            // — so AI translation, which is gated on it, has to come off with it. Kilo and
+            // Apple's model translate without a key, so they keep the switch.
+            if (apiKey.isEmpty() && !isKeylessAi(dataStoreManager.aiProvider.first())) {
                 dataStoreManager.setUseAITranslation(false)
             }
             getAIApiKey()
@@ -1694,7 +1745,7 @@ class SettingsViewModel(
     }
 
     fun changeAiTools(change: (AiToolsSettings) -> AiToolsSettings) {
-        viewModelScope.launch { aiToolsRepository.update(change(aiToolsRepository.settings.first())) }
+        viewModelScope.launch { aiToolsRepository.update(change) }
     }
 
     fun setSkipDislikedSongs(skip: Boolean) {
@@ -2761,6 +2812,8 @@ data class SettingAlertState(
         val value: String = "",
         // User typing string -> (true or false, If false, show error message)
         val verifyCodeBlock: ((String) -> Pair<Boolean, String?>)? = null,
+        // Room for several lines, and the message of verifyCodeBlock also shows while the value fits.
+        val isLong: Boolean = false,
     )
 
     data class SelectData(

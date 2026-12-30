@@ -345,6 +345,7 @@ fn values() -> Value {
         ("contributor_email", json!("")),
         ("ai_provider", json!("custom_openai")),
         ("custom_model_id", json!("gpt-6.2")),
+        ("agent_instructions", json!("")),
         ("custom_openai_base_url", json!("")),
         ("sponsor_block_categories", json!("sponsor,intro")),
         ("update_channel", json!("github_release")),
@@ -367,11 +368,24 @@ pub const KEY: &str = "smp_7Qd4_A_KEY_FOR_CHECKS_ONLY_x9";
 /// The door opens at once, with an address and a key, while both switches are on.
 fn answer_ai_tools(kept: &mut Value, part: &str, body: &Value) {
     if part == "/settings" {
-        for (name, value) in body.as_object().expect("the switches") {
-            kept[name] = value.clone();
+        for (name, value) in body.as_object().expect("the choice") {
+            let Some(choice) = value.as_object() else {
+                kept[name] = value.clone();
+                continue;
+            };
+            for (what, value) in choice {
+                if what == "enabled" {
+                    kept[name][what] = value.clone();
+                    continue;
+                }
+                let ticked = value.as_array().expect("what is ticked");
+                for tick in kept[name][what].as_array_mut().expect("the ticks") {
+                    tick["isTicked"] = ticked.contains(&tick["access"]).into();
+                }
+            }
         }
     }
-    let open = kept["enabled"] == true && kept["otherDevices"] == true;
+    let open = kept["apps"]["enabled"] == true && kept["otherDevices"] == true;
     kept["door"] = if open { "on" } else { "off" }.into();
     kept["addresses"] = if open {
         json!(["computer.local"])
@@ -383,6 +397,21 @@ fn answer_ai_tools(kept: &mut Value, part: &str, body: &Value) {
         (true, "/new-key") => "smp_9new_ANOTHER_KEY_FOR_CHECKS_z1".into(),
         (true, _) => KEY.into(),
     };
+}
+
+/// Whoever may use the tools, with what is ticked before anybody chooses.
+fn allowance(enabled: bool) -> Value {
+    let ticks = |all: &[(&str, bool)]| -> Vec<Value> {
+        all.iter()
+            .map(|(access, on)| json!({ "access": access, "isTicked": on }))
+            .collect()
+    };
+    json!({
+        "enabled": enabled,
+        "data": ticks(&[("library", false), ("history", false)]),
+        "tools": ticks(&[("play", true), ("queue", true), ("save", false), ("playlists", false), ("sound", true),
+            ("outputs", true), ("view", true)]),
+    })
 }
 
 fn document() -> Value {
@@ -407,7 +436,7 @@ fn document() -> Value {
     json!({
         "revision": 1,
         "values": values(),
-        "secrets": { "proxy_password": true, "custom_openai_headers": true, "ai_api_key": true },
+        "secrets": { "proxy_password": true, "custom_openai_headers": true, "ai_api_key": true, "exa_api_key": false },
         "accounts": {
             "youtube": true, "spotify": true, "discord": false, "lastfmAvailable": true,
             "lastfm": "listener", "listenBrainz": null, "listenBrainzServer": "",
@@ -431,8 +460,13 @@ fn document() -> Value {
             { "id": "UC2", "name": "Another one", "thumbnail": null },
         ],
         "importing": null,
+        "memories": [
+            { "id": 1, "kind": "likes", "text": "Piano without vocals while working", "createdAt": 1_765_000_000_000_i64 },
+            { "id": 2, "kind": "likes", "text": "No remixes", "createdAt": 1_766_000_000_000_i64 },
+            { "id": 3, "kind": "asked", "text": "Talk to me in Vietnamese", "createdAt": 1_766_500_000_000_i64 },
+        ],
         "aiTools": {
-            "enabled": false, "library": false, "history": false, "otherDevices": false, "door": "off", "port": 2608,
+            "apps": allowance(false), "agent": allowance(false), "otherDevices": false, "door": "off", "port": 2608,
             "addresses": [], "key": null, "command": COMMAND, "arguments": [], "lastCaller": null, "lastCallAt": null,
         },
         "options": {

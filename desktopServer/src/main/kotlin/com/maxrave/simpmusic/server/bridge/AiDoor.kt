@@ -19,7 +19,11 @@
 
 package com.maxrave.simpmusic.server.bridge
 
+import com.maxrave.domain.data.model.aitools.AiAllowance
+import com.maxrave.domain.data.model.aitools.AiCaller
+import com.maxrave.domain.data.model.aitools.AiToolChange
 import com.maxrave.domain.data.model.aitools.AiTool
+import com.maxrave.domain.data.model.aitools.AiToolAccess
 import com.maxrave.domain.data.model.aitools.AiToolsSettings
 import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.logger.Logger
@@ -83,9 +87,10 @@ private const val TAG = "AiDoor"
 
 @Serializable
 internal data class AiToolsDto(
-    val enabled: Boolean,
-    val library: Boolean,
-    val history: Boolean,
+    /** AI apps, from outside. What is ticked is the same for both. */
+    val apps: AiAllowanceDto,
+    /** The agent inside the app. */
+    val agent: AiAllowanceDto,
     val otherDevices: Boolean,
     val door: AiDoorState,
     /** Where other devices find it. */
@@ -100,6 +105,22 @@ internal data class AiToolsDto(
     val lastCaller: String?,
     val lastCallAt: Long?,
 )
+
+/** Everything there is to tick, by the names of [AiToolAccess] in lower case: what is read, and what can be done. */
+@Serializable
+internal data class AiAllowanceDto(val enabled: Boolean, val data: List<AiTickDto>, val tools: List<AiTickDto>)
+
+@Serializable
+internal data class AiTickDto(val access: String, val isTicked: Boolean)
+
+private fun AiToolAccess.toWire() = name.lowercase()
+
+private fun AiAllowance.toDto() =
+    AiAllowanceDto(
+        enabled,
+        AiToolAccess.DATA.map { AiTickDto(it.toWire(), it in ticked) },
+        AiToolAccess.TOOLS.map { AiTickDto(it.toWire(), it in ticked) },
+    )
 
 @Serializable
 internal enum class AiDoorState {
@@ -122,11 +143,28 @@ internal enum class AiDoorState {
 /** The switches that were pressed. What is not named stays as it is, so two changes in a row cannot undo each other. */
 @Serializable
 internal data class AiToolsChoiceDto(
-    val enabled: Boolean? = null,
-    val library: Boolean? = null,
-    val history: Boolean? = null,
+    val apps: AiAllowanceChoiceDto = AiAllowanceChoiceDto(),
+    val agent: AiAllowanceChoiceDto = AiAllowanceChoiceDto(),
     val otherDevices: Boolean? = null,
 )
+
+/** [data] and [tools] are all that is ticked of their kind now, for AI apps and for the agent alike. */
+@Serializable
+internal data class AiAllowanceChoiceDto(
+    val enabled: Boolean? = null,
+    val data: List<String>? = null,
+    val tools: List<String>? = null,
+)
+
+private fun AiToolsSettings.with(choice: AiToolsChoiceDto): AiToolsSettings {
+    fun AiToolsSettings.choosing(group: List<AiToolAccess>, names: List<String>?) = if (names == null) this else ticking(group, group.filter { it.toWire() in names })
+    return copy(
+        isAgentOn = choice.agent.enabled ?: isAgentOn,
+        isOutsideOn = choice.apps.enabled ?: isOutsideOn,
+        otherDevices = choice.otherDevices ?: otherDevices,
+    ).choosing(AiToolAccess.DATA, choice.agent.data ?: choice.apps.data)
+        .choosing(AiToolAccess.TOOLS, choice.agent.tools ?: choice.apps.tools)
+}
 
 /** Answers a caller's nonce: only the server that wrote the file, or started the door, knows the token to do it with. */
 @Serializable
@@ -205,14 +243,15 @@ internal class AiDoor(
     /** For the window alone, see [AiToolsRepository.views]. */
     val events: Flow<ServerEvent> =
         merge<ServerEvent>(
-            tools.uses.mapNotNull { use -> use.change?.let { AiChangeDto(use.caller, it.name.lowercase(), use.count, use.name) } },
+            // What the agent does is told in its chat, but for what goes wrong once it has answered.
+            tools.uses.filter { it.from == AiCaller.OUTSIDE || it.change == AiToolChange.PLAYLIST_NOT_ON_YOUTUBE }.mapNotNull { use -> use.change?.let { AiChangeDto(use.caller, it.name.lowercase(), use.count, use.name) } },
             tools.views.map { AiViewDto(it.kind.name.lowercase(), it.id) },
             tools.reordered.map(::LocalOrderDto),
         )
 
     init {
         // Not the changes: one that took long is told after calls that came later.
-        scope.launch { tools.uses.filter { it.change == null }.collect { lastCall.value = it.caller to System.currentTimeMillis() } }
+        scope.launch { tools.uses.filter { it.change == null && it.from == AiCaller.OUTSIDE }.collect { lastCall.value = it.caller to System.currentTimeMillis() } }
     }
 
     /** The server listens on [port] now. */
@@ -258,21 +297,17 @@ internal class AiDoor(
     suspend fun choose(choice: AiToolsChoiceDto) =
         changing.withLock {
             val before = tools.settings.first()
-            val now =
-                AiToolsSettings(
-                    enabled = choice.enabled ?: before.enabled,
-                    library = choice.library ?: before.library,
-                    history = choice.history ?: before.history,
-                    otherDevices = choice.otherDevices ?: before.otherDevices,
-                )
+            val now = before.with(choice)
             // Before the switch says so, not some time after it.
-            if (!now.enabled || !now.otherDevices) closeDoor()
-            tools.update(now)
+            if (!now.isOutsideOn || !now.otherDevices) closeDoor()
+            tools.update { now }
+            // The agent does not come through the door.
+            if (now.copy(isAgentOn = before.isAgentOn) == before) return@withLock
             try {
                 settle()
             } catch (error: IOException) {
                 Logger.e(TAG, "The file for AI apps could not be written (${error.javaClass.simpleName})")
-                tools.update(now.copy(enabled = false))
+                tools.update { it.copy(isOutsideOn = false) }
                 closeDoor()
                 throw HttpFailure(HttpStatusCode.InternalServerError, "SimpMusic could not write its file for AI apps")
             }
@@ -288,12 +323,11 @@ internal class AiDoor(
 
     suspend fun read(): AiToolsDto {
         val now = tools.settings.first()
-        val isOpen = now.enabled && now.otherDevices
+        val isOpen = now.isOutsideOn && now.otherDevices
         val (command, arguments) = program.command
         return AiToolsDto(
-            enabled = now.enabled,
-            library = now.library,
-            history = now.history,
+            apps = now.of(AiCaller.OUTSIDE).toDto(),
+            agent = now.of(AiCaller.AGENT).toDto(),
             otherDevices = now.otherDevices,
             door = state.value,
             port = DOOR_PORT,
@@ -321,9 +355,9 @@ internal class AiDoor(
     /** Brings the file and the door to what the switches say. */
     private suspend fun settle() {
         val now = tools.settings.first()
-        val allowed = tools.tools.first()
-        withContext(Dispatchers.IO) { if (now.enabled) write(file, describe(allowed).toString()) else Files.deleteIfExists(file) }
-        if (!now.enabled || !now.otherDevices || fileToken == null) return closeDoor()
+        val allowed = tools.tools(AiCaller.OUTSIDE).first()
+        withContext(Dispatchers.IO) { if (now.isOutsideOn) write(file, describe(allowed).toString()) else Files.deleteIfExists(file) }
+        if (!now.isOutsideOn || !now.otherDevices || fileToken == null) return closeDoor()
         val key = withContext(Dispatchers.IO) { readKey() ?: makeKey().also { write(keyFile, it) } }
         // It takes other tools from the file by itself, and is started again only for another key.
         if (key == openKey && doorToken != null) return

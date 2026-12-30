@@ -15,6 +15,7 @@
 		000000000000000000000034 /* GoogleCastStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000035 /* GoogleCastStatic */; };
 		000000000000000000000038 /* SiriIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000039 /* SiriIntents.swift */; };
 		00000000000000000000003A /* SiriMusic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003B /* SiriMusic.swift */; };
+		000000000000000000000041 /* AppleModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* AppleModel.swift */; };
 		00000000000000000000003C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003D /* Localizable.xcstrings */; };
 		00000000000000000000003E /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003F /* AppShortcuts.strings */; };
 /* End PBXBuildFile section */
@@ -27,6 +28,7 @@
 		000000000000000000000033 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
 		000000000000000000000039 /* SiriIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriIntents.swift; sourceTree = "<group>"; };
 		00000000000000000000003B /* SiriMusic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriMusic.swift; sourceTree = "<group>"; };
+		000000000000000000000042 /* AppleModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleModel.swift; sourceTree = "<group>"; };
 		00000000000000000000003D /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		000000000000000000000040 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -61,6 +63,7 @@
 				000000000000000000000033 /* CastBridge.swift */,
 				000000000000000000000039 /* SiriIntents.swift */,
 				00000000000000000000003B /* SiriMusic.swift */,
+				000000000000000000000042 /* AppleModel.swift */,
 				00000000000000000000003D /* Localizable.xcstrings */,
 				00000000000000000000003F /* AppShortcuts.strings */,
 				000000000000000000000016 /* Assets.xcassets */,
@@ -205,6 +208,7 @@
 				000000000000000000000032 /* CastBridge.swift in Sources */,
 				000000000000000000000038 /* SiriIntents.swift in Sources */,
 				00000000000000000000003A /* SiriMusic.swift in Sources */,
+				000000000000000000000041 /* AppleModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

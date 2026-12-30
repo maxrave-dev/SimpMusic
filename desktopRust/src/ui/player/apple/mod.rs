@@ -48,6 +48,7 @@ use crate::{
     t,
     theme::motion::{Motion, animate_color},
     ui::{
+        agent,
         lyrics::{behind::Behind, state::PlayerLyrics},
         nav::{self, Route},
         pages::room,
@@ -149,7 +150,7 @@ impl Apple {
             if on(Tab::Queue) {
                 rows.opened(true, cx);
             } else {
-                rows.closed();
+                rows.closed(cx);
             }
         });
         self.strip
@@ -164,6 +165,7 @@ impl Apple {
             DockAction::Show(tab) => self.show(tab, cx),
             DockAction::Output => show_outputs(cx),
             DockAction::Comments => show_comments("", cx),
+            DockAction::Agent => agent::show(true, cx),
             DockAction::ListenTogether => {
                 close_panel(cx);
                 nav::open(Route::ListenTogether, cx);
@@ -188,6 +190,7 @@ impl Apple {
             has_lyrics: self.reader.read(cx).has_lyrics(cx),
             in_room: cx.global::<room::Live>().0,
             output: output.unwrap_or_default(),
+            agent: agent::mark(cx),
             top,
             act: Rc::new(move |action, _, cx| {
                 let _ = this.update(cx, |this, cx| this.act(action, cx));

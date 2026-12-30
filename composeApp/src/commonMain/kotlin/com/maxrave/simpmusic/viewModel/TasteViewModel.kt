@@ -30,6 +30,7 @@ import com.maxrave.domain.data.model.taste.TasteProfile
 import com.maxrave.domain.data.model.taste.TasteSong
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.canReadTaste
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
@@ -166,9 +167,9 @@ class TasteViewModel(
         // Back from Settings with a key: the "not set up" card has nothing left to say, so it turns
         // back into the invitation instead of waiting for a tap to find out.
         viewModelScope.launch {
-            dataStoreManager.aiApiKey.collect { key ->
+            dataStoreManager.canReadTaste.collect { isSetUp ->
                 val current = request.value
-                if (key.isNotBlank() && current is Request.Failed && current.error.kind == TasteException.Kind.NOT_CONFIGURED) {
+                if (isSetUp && current is Request.Failed && current.error.kind == TasteException.Kind.NOT_CONFIGURED) {
                     request.value = Request.Idle
                 }
             }
@@ -184,7 +185,7 @@ class TasteViewModel(
         viewModelScope.launch {
             val hadReading = tasteRepository.tasteProfile.first() != null
             val result =
-                if (dataStoreManager.aiApiKey.first().isBlank()) {
+                if (!dataStoreManager.canReadTaste.first()) {
                     Result.failure(TasteException(TasteException.Kind.NOT_CONFIGURED))
                 } else {
                     try {

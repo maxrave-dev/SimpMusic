@@ -135,9 +135,7 @@ fun WrappedNotEnoughDataScreen(
         }
 
         // A real Material button, not a Row with clickable on it: that hand-rolled version had no
-        // ripple, no pressed state and no container colour of its own. The label carries the app's
-        // own style explicitly, because typo() defines no labelLarge and the button's default would
-        // fall back to the platform font.
+        // ripple, no pressed state and no container colour of its own.
         FilledTonalButton(
             onClick = onBack,
             modifier =

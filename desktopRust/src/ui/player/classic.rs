@@ -45,7 +45,7 @@ use crate::{
         motion::{Motion, animate_color, tween},
     },
     ui::{
-        session,
+        agent, session,
         video::{self, places},
     },
 };
@@ -108,9 +108,11 @@ pub fn content(
         PlayerAction::Info => show_info(cx),
         PlayerAction::Output => show_outputs(cx),
         PlayerAction::Comments => show_comments("", cx),
+        PlayerAction::Agent => agent::show(true, cx),
         PlayerAction::AddToPlaylist => show_playlists(window, cx),
         PlayerAction::Queue => show_queue(true, cx),
-    });
+    })
+    .agent(agent::mark(cx));
     let stage = video::stage(cx);
     video::scrolled(&stage, scroll.offset().y < px(0.), cx);
     let canvas = stage.read(cx).page_canvas().is_some();

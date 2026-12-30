@@ -18,6 +18,7 @@
  */
 
 pub mod account;
+pub mod agent;
 pub mod analytics;
 pub mod artist;
 pub mod browse;

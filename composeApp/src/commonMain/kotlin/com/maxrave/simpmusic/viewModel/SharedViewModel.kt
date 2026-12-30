@@ -19,6 +19,9 @@
 
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.domain.data.model.aitools.AiCaller
+import com.maxrave.domain.data.model.aitools.AiToolChange
+import com.maxrave.domain.data.model.aitools.AiToolView
 import com.maxrave.domain.mediaservice.player.CastFailure
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.mediaservice.player.RemoteOutputs
@@ -69,6 +72,7 @@ import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.domain.manager.canAskAi
 import com.maxrave.domain.data.model.lyrics.LyricsCandidate
 import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -111,6 +115,7 @@ import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.agent.AGENT_PET_KEY
 import com.maxrave.simpmusic.ui.theme.TEXT_SIZE_KEY
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.toTextSize
@@ -139,6 +144,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -150,6 +156,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.completeLogin
@@ -157,6 +164,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_local_playlist
 import simpmusic.composeapp.generated.resources.added_to_queue
 import simpmusic.composeapp.generated.resources.added_to_youtube_liked
+import simpmusic.composeapp.generated.resources.ai_apps_playlist_not_on_youtube
 import simpmusic.composeapp.generated.resources.dislike_removed
 import simpmusic.composeapp.generated.resources.disliked
 import simpmusic.composeapp.generated.resources.error
@@ -209,6 +217,9 @@ class SharedViewModel(
     private val accountRepository: AccountRepository,
     private val aiToolsRepository: AiToolsRepository,
 ) : BaseViewModel() {
+    /** Pages an AI has the app open. */
+    val aiViews: SharedFlow<AiToolView> get() = aiToolsRepository.views
+
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
     var isFirstSuggestions: Boolean = false
@@ -314,6 +325,14 @@ class SharedViewModel(
 
     fun consumeFullscreenLyricsRequest() {
         _fullscreenLyricsRequest.value = false
+    }
+
+    // The same for the queue, which an AI can have the app show.
+    private val _queueRequest = MutableStateFlow(false)
+    val queueRequest: StateFlow<Boolean> = _queueRequest
+
+    fun requestQueue(requested: Boolean) {
+        _queueRequest.value = requested
     }
 
     private var getFormatFlowJob: Job? = null
@@ -579,12 +598,16 @@ class SharedViewModel(
                         // A model name, not personal data; capped because it is typed by hand.
                         "ai_model" to d.customModelId.first().take(64).ifEmpty { "default" },
                         "ai_key_set" to d.aiApiKey.isSet(),
+                        "exa_key_set" to d.exaApiKey.isSet(),
+                        "agent_instructions_set" to d.agentInstructions.isSet(),
                         "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
                         "ai_headers_set" to d.customOpenAIHeaders.isSet(),
                         "ai_translation" to d.useAITranslation.on(),
+                        "agent" to apps.isAgentOn.toString(),
+                        "agent_pet" to key(AGENT_PET_KEY),
+                        "ai_ticked" to apps.ticked.map { it.name.lowercase() }.sorted().joinToString(","),
                         // On an iPhone what Siri may do; Android has no switch for them.
-                        "ai_apps" to apps.enabled.toString(),
-                        "ai_apps_library" to apps.library.toString(),
+                        "ai_apps" to apps.isOutsideOn.toString(),
                     ),
                 "settings_services" to
                     Telemetry.attributes(
@@ -619,6 +642,12 @@ class SharedViewModel(
 
     init {
         startUsageStatistics()
+        // What the agent does is told in its chat, but for what goes wrong once it has answered.
+        viewModelScope.launch {
+            aiToolsRepository.uses
+                .filter { it.from == AiCaller.AGENT && it.change == AiToolChange.PLAYLIST_NOT_ON_YOUTUBE }
+                .collect { makeToast(getPluralString(Res.plurals.ai_apps_playlist_not_on_youtube, it.count, it.caller, it.count, it.name.orEmpty())) }
+        }
         // Why a cast to a TV or speaker on the network ended on its own.
         viewModelScope.launch {
             RemoteOutputs.failures.collect { failure ->
@@ -2353,11 +2382,7 @@ class SharedViewModel(
     ) {
         Logger.d(tag, "Get AI Translation Lyrics for $videoId")
         if (dataStoreManager.useAITranslation.first() == TRUE &&
-            // Kilo is the one provider that translates without a key.
-            (
-                dataStoreManager.aiApiKey.first().isNotEmpty() ||
-                    dataStoreManager.aiProvider.first() == DataStoreManager.AI_PROVIDER_KILO
-            ) &&
+            canAskAi(dataStoreManager.aiProvider.first(), dataStoreManager.aiApiKey.first()) &&
             dataStoreManager.enableTranslateLyric.first() == FALSE
         ) {
             val savedTranslatedLyrics =

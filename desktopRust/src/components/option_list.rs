@@ -52,6 +52,7 @@ pub struct OptionList {
     marks: Marks,
     choose: Choose,
     max_height: f32,
+    taken: f32,
     still: bool,
 }
 
@@ -69,11 +70,17 @@ impl OptionList {
             marks,
             choose: Rc::new(choose),
             max_height: if several { f32::INFINITY } else { 500. },
+            taken: 0.,
             still: false,
         }
     }
     pub fn max_height(mut self, height: f32) -> Self {
         self.max_height = height;
+        self
+    }
+    /// What stands between the title and the list takes this much of its room.
+    pub fn below(mut self, height: f32) -> Self {
+        self.taken = height;
         self
     }
     /// Cut short instead of scrolled when it does not fit.
@@ -107,7 +114,7 @@ impl RenderOnce for OptionList {
         };
         // A list this long scrolls by itself and draws only what shows. What the dialog has around it, title and
         // buttons, takes about this much, and stays in sight.
-        let room = f32::from(window.viewport_size().height) - 190.;
+        let room = f32::from(window.viewport_size().height) - 190. - self.taken;
         let height = (count as f32 * (ROW + 8.))
             .min(self.max_height)
             .min(room.max(ROW));

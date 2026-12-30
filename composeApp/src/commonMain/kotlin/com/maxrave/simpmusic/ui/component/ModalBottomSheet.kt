@@ -175,6 +175,7 @@ import com.maxrave.simpmusic.expect.copyToClipboard
 import com.maxrave.simpmusic.expect.shareUrl
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
 import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.expect.ui.persistPickedImage
 import com.maxrave.simpmusic.expect.ui.photoPickerResult
 import com.maxrave.simpmusic.expect.ui.rememberDisplayCornerRadius
@@ -1670,14 +1671,7 @@ fun SheetSurface(
     // A light sheet over a forced-dark screen samples a near-black page; at the usual tint it came out
     // mid grey (#726d6e, secondary text at 1.8:1). This tint lifts it to #c6c4c4 (5.4:1).
     val lightOverDark = !darkGlass && LocalSheetOverDarkScreen.current
-    // What sits behind the sheet on screen is the page under the sheet's dimming layer, so the glass
-    // samples that: the recorded page with the same scrim drawn over it. Sampling the bare page made
-    // the sheet glow brighter than everything around it.
-    val dimmedBackdrop =
-        rememberDrawnBackdrop(backdrop) { drawPage ->
-            drawPage()
-            drawRect(SheetScrim)
-        }
+    val dimmedBackdrop = rememberDimmedBackdrop(backdrop)
     // 0 while the sheet floats, 1 once it fills the window, judged by the sheet's own measured height
     // against the app window's.
     val density = LocalDensity.current
@@ -1746,6 +1740,43 @@ fun SheetSurface(
         colors = CardDefaults.cardColors().copy(containerColor = color.copy(alpha = fullHeight)),
         content = tipped,
     )
+}
+
+/**
+ * What sits behind a sheet on screen is the page under the sheet's dimming layer, so its glass samples
+ * that: the recorded page with the same scrim drawn over it. Sampling the bare page made the sheet
+ * glow brighter than everything around it.
+ */
+@Composable
+private fun rememberDimmedBackdrop(backdrop: PlatformBackdrop) =
+    rememberDrawnBackdrop(backdrop) { drawPage ->
+        drawPage()
+        drawRect(SheetScrim)
+    }
+
+/** Whether the sheet this is asked in is glass, and with it what floats on it. */
+internal val isSheetGlass: Boolean
+    @Composable get() = LocalLiquidGlassEnabled.current && LocalAppBackdrop.current != null
+
+/** A control on a sheet: a pane of glass on a glass one, [flat] on the flat card. */
+@Composable
+internal fun Modifier.sheetControl(
+    shape: Shape,
+    flat: Color,
+    isInteractive: Boolean = true,
+): Modifier {
+    val backdrop = LocalAppBackdrop.current
+    if (!isSheetGlass || backdrop == null) return clip(shape).background(flat)
+    val interaction = rememberGlassInteraction()
+    return drawInteractiveGlass(
+        isDark = LocalIsDarkTheme.current,
+        backdrop = rememberDimmedBackdrop(backdrop),
+        layer = null,
+        luminance = { 0.5f },
+        shape = shape,
+        interaction = interaction.takeIf { isInteractive },
+        highlight = Highlight(width = 1.dp),
+    ).clip(shape)
 }
 
 private val SheetInset = 8.dp

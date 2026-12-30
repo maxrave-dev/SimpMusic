@@ -17,6 +17,8 @@
  * hosting service or app store.
  */
 
+pub mod agent;
+pub mod agent_mark;
 pub mod app_log;
 pub mod apple;
 pub mod artist;
@@ -81,6 +83,7 @@ pub mod option_list;
 pub mod page_bar;
 pub mod pager;
 pub mod pages;
+pub mod pet;
 pub mod playback;
 pub mod played_line;
 pub mod podcast;

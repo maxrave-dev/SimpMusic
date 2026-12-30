@@ -404,6 +404,56 @@ fn scroll(screen: &mut Screen, position: Point<Pixels>, by: f32) -> Result<()> {
     screen.draw()
 }
 
+/// The agent's mark stands beside the buttons of every style, and opens its chat over the page.
+pub fn agent_marks() -> Result<()> {
+    for (style, button) in [
+        ("SPOTIFY", "player-agent"),
+        ("M3_EXPRESSIVE", "expressive-agent"),
+        ("APPLE_MUSIC", "apple-agent"),
+        ("SOUNDCLOUD", "cloud-agent"),
+    ] {
+        let mut stage = Stage::new(WIDE, 0..30, 4)?;
+        stage.session(json!({ "style": style }));
+        stage
+            .screen
+            .event(super::agent::chat(json!({ "mood": "done" })));
+        stage.screen.update(|_, cx| player::open_panel(cx))?;
+        stage.screen.shown(button)?;
+        stage.capture(&format!("agent-{}", style.to_lowercase()))?;
+        stage.screen.click(button)?;
+        stage.settle()?;
+        let open = stage.screen.update(|_, cx| nav::current(cx))?;
+        ensure!(open == Route::Home, "{style}: the mark opens {open:?}");
+        // About the song that plays, over the player it was opened from.
+        stage.screen.shown("agent-sheet")?;
+        stage.screen.shown("agent-about-song")?;
+        stage.capture(&format!("agent-{}-sheet", style.to_lowercase()))?;
+    }
+    // In the narrowest window none of the buttons in its row lies over another, wherever the music plays.
+    let mut stage = Stage::new((750, 924), 0..30, 4)?;
+    stage.screen.event(super::agent::chat(json!({})));
+    stage.screen.update(|_, cx| player::open_panel(cx))?;
+    for (is_remote, picture) in [(false, "agent-narrow"), (true, "agent-narrow-remote")] {
+        stage.session(json!({ "isRemote": is_remote, "remoteName": is_remote.then_some("Living room speaker") }));
+        stage.screen.shown("player-agent")?;
+        stage.capture(picture)?;
+        let mut end = px(0.);
+        for id in [
+            "player-info",
+            "player-output",
+            "player-comments",
+            "player-agent",
+            "player-playlist",
+            "player-queue",
+        ] {
+            let center = stage.bounds(id)?.center().x;
+            ensure!(center - px(12.) >= end, "{id} lies over the one before it");
+            end = center + px(12.);
+        }
+    }
+    Ok(())
+}
+
 /// The panel comes out of the window's edge, and the capsule stays in the middle of what is left.
 fn panel() -> Result<()> {
     let mut stage = Stage::new(WIDE, 0..30, 4)?;

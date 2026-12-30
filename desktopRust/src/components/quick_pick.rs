@@ -124,7 +124,13 @@ impl RenderOnce for QuickPick {
                 div()
                     .size(px(44.))
                     .flex_shrink_0()
-                    .child(self.picture.paint((self.id.clone(), "art"), 4.)),
+                    // As the rows of the search have it: a video whole, in the middle of the square.
+                    .child(
+                        self.picture
+                            .paint((self.id.clone(), "art"), 4.)
+                            .row(true)
+                            .fade(0.55),
+                    ),
             )
             .child(
                 div()

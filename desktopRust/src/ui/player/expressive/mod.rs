@@ -45,7 +45,7 @@ use crate::{
         motion::{Motion, tween},
     },
     ui::{
-        session,
+        agent, session,
         video::{self, places},
     },
 };
@@ -194,6 +194,7 @@ impl Expressive {
             remote: state.session.is_remote,
             shuffle: state.player.is_shuffle,
             repeat: state.player.repeat,
+            agent: agent::mark(cx),
             act: Rc::new(move |slot, window, cx| match slot {
                 Slot::Info => show_info(cx),
                 Slot::Output => show_outputs(cx),
@@ -202,6 +203,7 @@ impl Expressive {
                 Slot::AddToPlaylist => show_playlists(window, cx),
                 Slot::Queue => show_queue(true, cx),
                 Slot::Comments => show_comments("", cx),
+                Slot::Agent => agent::show(true, cx),
             }),
         }
     }

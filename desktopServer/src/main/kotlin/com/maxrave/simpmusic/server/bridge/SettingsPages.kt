@@ -29,7 +29,10 @@ import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.data.player.EqualizerSettings
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.manager.OnDeviceAi
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import com.maxrave.domain.data.model.agent.AgentMemory
+import com.maxrave.domain.repository.AgentMemoryRepository
 import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.EqualizerRepository
@@ -70,8 +73,13 @@ internal data class SettingsDto(
     val blockedArtists: List<SettingBlockedArtistDto>,
     val importing: ImportDto?,
     val aiTools: AiToolsDto,
+    val memories: List<AgentMemoryDto>,
     val options: SettingsOptionsDto = settingsOptions,
 )
+
+/** One thing the agent remembers: [kind] is "likes" or "asked". */
+@Serializable
+internal data class AgentMemoryDto(val id: Long, val kind: String, val text: String, val createdAt: Long)
 
 /** Who is signed in where; a name is null while signed out. */
 @Serializable
@@ -169,9 +177,14 @@ private val settingsOptions =
         countries = SUPPORTED_LOCATION.items.map { it.toString() },
         audioQualities = QUALITY.items.map { it.toString() },
         videoQualities = VIDEO_QUALITY.items.map { it.toString() },
-        aiProviders = DataStoreManager.AI_PROVIDER_PRESETS.map { (id, name) -> SettingOptionDto(id, name) },
+        aiProviders = aiProviders(hasOnDevice = false),
         dnsProviders = DohProvider.entries.map { DnsProviderDto(it.id, it.label, it.url) },
     )
+
+private fun aiProviders(hasOnDevice: Boolean) =
+    DataStoreManager.AI_PROVIDER_PRESETS
+        .filterKeys { it != DataStoreManager.AI_PROVIDER_APPLE || hasOnDevice }
+        .map { (id, name) -> SettingOptionDto(id, name) }
 
 internal fun LibrarySyncState.toSettingsDto() =
     SettingsSyncDto(
@@ -220,6 +233,7 @@ internal class SettingsPages(
     private val handler: MediaPlayerHandler,
     private val jobs: SettingsJobs,
     private val aiDoor: AiDoor,
+    private val memory: AgentMemoryRepository,
 ) {
     private val shown = settingsTable + shownSettings
 
@@ -247,6 +261,8 @@ internal class SettingsPages(
                 blockedArtists = content.artists.map { SettingBlockedArtistDto(it.id, it.name, it.thumbnail) },
                 importing = jobs.importing.value?.toSettingsDto(),
                 aiTools = aiDoor.read(),
+                memories = memory.memories.first().map { AgentMemoryDto(it.id, if (it.kind == AgentMemory.Kind.ASKED) "asked" else "likes", it.text, it.createdAt) },
+                options = settingsOptions.copy(aiProviders = aiProviders(hasOnDevice = OnDeviceAi.model?.isPossible() == true)),
             )
         return dto.copy(revision = dto.hashCode())
     }
@@ -264,6 +280,7 @@ internal class SettingsPages(
             handler.player.eightDAvailable,
             jobs.importing,
             aiDoor.changes,
+            memory.memories,
         )
 
     private suspend fun accounts(): SettingsAccountsDto {

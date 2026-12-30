@@ -44,6 +44,10 @@ import kotlinx.coroutines.flow.map
 
 internal const val MINI_WINDOW_BOUNDS = "desktop_mini_window_bounds"
 
+/** Whether the agent is there as a pet, as in composeApp's AgentPet.kt, and where in the window it stands. */
+internal const val AGENT_PET = "agent_pet"
+internal const val PET_PLACE = "desktop_pet_place"
+
 internal fun DataStoreManager.uiPreferences(): Flow<PreferencesDto> =
     combine<String?, PreferencesDto>(
         themeMode,
@@ -66,6 +70,8 @@ internal fun DataStoreManager.uiPreferences(): Flow<PreferencesDto> =
             AppNetwork.awaitLoaded()
             emitAll(AppNetwork.settings.map { if (it.proxy != null || it.dohUrl != null) TRUE else FALSE })
         },
+        getString(AGENT_PET),
+        getString(PET_PLACE),
     ) { values ->
         parseUiPreferences(
             themeMode = values[0],
@@ -85,6 +91,8 @@ internal fun DataStoreManager.uiPreferences(): Flow<PreferencesDto> =
             animatedLyricsBackground = values[14] == TRUE,
             lyricsBackgroundPulse = values[15] == TRUE,
             relayCovers = values[16] == TRUE,
+            pet = values[17] == TRUE,
+            petPlace = values[18].orEmpty(),
         )
     }.distinctUntilChanged()
 
@@ -106,6 +114,8 @@ internal fun parseUiPreferences(
     animatedLyricsBackground: Boolean = false,
     lyricsBackgroundPulse: Boolean = false,
     relayCovers: Boolean = false,
+    pet: Boolean = false,
+    petPlace: String = "",
 ): PreferencesDto =
     PreferencesDto(
         themeMode =
@@ -137,6 +147,8 @@ internal fun parseUiPreferences(
         animatedLyricsBackground = animatedLyricsBackground,
         lyricsBackgroundPulse = lyricsBackgroundPulse,
         relayCovers = relayCovers,
+        pet = pet,
+        petPlace = petPlace,
     )
 
 private val INITIAL_SYSTEM_LOCALE: Locale = Locale.getDefault()

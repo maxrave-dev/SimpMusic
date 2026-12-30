@@ -224,6 +224,9 @@ for slice in $slices; do
       compile $triple -Clink-arg=-Wl,-headerpad,0xFF
       cp "$binary" "$binaries/SimpMusic"
       cp "$mcp" "$binaries/"
+      # What reaches Apple's own model, which only Macs with Apple Silicon have.
+      [ $slice != macos-arm64 ] || apple-model/build.sh "$binaries/simpmusic-apple-model" ||
+        fail 'the program for the model of Apple Intelligence could not be built'
       ;;
     linux-x64)
       prepare_linux

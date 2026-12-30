@@ -52,6 +52,11 @@ pub struct Preferences {
     /// A proxy or Secure DNS is set, which only the server follows.
     #[serde(default)]
     pub relay_covers: bool,
+    /// The agent is there as a pet.
+    #[serde(default)]
+    pub pet: bool,
+    #[serde(default)]
+    pub pet_place: String,
 }
 
 impl Preferences {

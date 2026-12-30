@@ -37,7 +37,7 @@ use crate::{
     },
 };
 use gpui_kit::{
-    base::{LayoutDirection, TestSupportExt as _},
+    base::{LayoutDirection, TestSupportExt as _, motion::spring},
     prelude::FluentBuilder as _,
     *,
 };
@@ -53,6 +53,7 @@ pub struct Sheet {
     content: Option<Content>,
     height: Option<f32>,
     half: bool,
+    rest: Option<SheetRest>,
     list: Option<SheetList>,
     flat_radius: f32,
     page: bool,
@@ -71,6 +72,14 @@ pub struct SheetList {
     pub scroll: ScrollHandle,
     /// Set to open it the rest of the way (SheetState.expand).
     pub expand: Rc<Cell<bool>>,
+}
+
+/// Of a sheet that rests as tall as what is in it, and is pulled up to the whole window from there. What is in it says
+/// and learns this.
+#[derive(Clone, Default)]
+pub struct SheetRest {
+    /// How tall that is; zero while it is not known.
+    pub natural: Rc<Cell<f32>>,
 }
 
 #[derive(Clone)]
@@ -94,6 +103,7 @@ impl Sheet {
             content: None,
             height: None,
             half: false,
+            rest: None,
             list: None,
             flat_radius: 8., // ModalBottomSheet.kt:2077
             page: false,
@@ -143,6 +153,11 @@ impl Sheet {
     pub fn half_open(mut self) -> Self {
         self.half = true;
         self
+    }
+    /// Follows how tall what is in it is, which fills whatever part of the sheet shows.
+    pub fn rests_at(mut self, rest: SheetRest) -> Self {
+        self.rest = Some(rest);
+        self.half_open()
     }
     /// A page of its own: as tall as the window, square and never glass.
     pub fn page(mut self) -> Self {
@@ -253,11 +268,20 @@ impl RenderOnce for Sheet {
         } else {
             card_h
         };
+        let low = match self.rest.as_ref().map(|rest| rest.natural.get()) {
+            // It is taken as it is the first time, and followed from then on.
+            Some(natural) if natural > 0. => {
+                let low = (natural + if glass { SHEET_INSET } else { 0. }).min(h);
+                let id = (frame.id.clone(), "sheet-rest");
+                Some(spring(id, low, Motion::Visibility.spring(), w, cx))
+            }
+            // BottomSheet.kt:417–424
+            _ => (body.half || list.is_some() && content_h > h / 2.).then_some(h / 2.),
+        };
         let rest = Rest {
             h,
             open: content_h,
-            // BottomSheet.kt:417–424
-            half: body.half || list.is_some() && content_h > h / 2.,
+            low,
         };
         let owns = Rc::new(frame.owns());
         let (y, dragged) = {
@@ -487,6 +511,9 @@ impl RenderOnce for Sheet {
 
 #[derive(IntoElement)]
 pub struct SheetHandle;
+impl SheetHandle {
+    pub const HEIGHT: f32 = 14.;
+}
 impl RenderOnce for SheetHandle {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         div().flex().justify_center().py(px(5.)).w_full().child(

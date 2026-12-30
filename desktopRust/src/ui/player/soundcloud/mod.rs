@@ -52,6 +52,7 @@ use crate::{
     models::now_playing::{Rating, Style},
     theme::{self, Theme, motion::compose_tween},
     ui::{
+        agent,
         lyrics::{behind::Behind, state::PlayerLyrics},
         nav::{self, Route},
         session,
@@ -295,11 +296,13 @@ impl SoundCloud {
             remote: state.session.is_remote,
             has_lyrics,
             youtube,
+            agent: agent::mark(cx),
             video: video.then_some(has_lyrics.then_some(self.subtitles)),
             act: Rc::new(move |button, window, cx| match button {
                 CornerButton::Dismiss => close_panel(cx),
                 CornerButton::Output => show_outputs(cx),
                 CornerButton::Playlists => show_playlists(window, cx),
+                CornerButton::Agent => agent::show(true, cx),
                 CornerButton::Fullscreen => nav::open(Route::Fullscreen, cx),
                 CornerButton::Lyrics => {
                     let _ = this.update(cx, |this, cx| this.read(true, cx));

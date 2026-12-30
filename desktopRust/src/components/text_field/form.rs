@@ -33,7 +33,7 @@ use crate::{
 use gpui_kit::{
     base::{
         LayoutDirection, TestSupportExt as _,
-        input::{Input, InputState},
+        input::{Input, InputState, Textarea, TextareaState},
         motion::transition,
     },
     prelude::FluentBuilder as _,
@@ -89,6 +89,11 @@ impl FormField {
         self.field.masked = true;
         self
     }
+    /// Room for this many lines. A longer text scrolls in it.
+    pub fn multiline(mut self, rows: usize) -> Self {
+        self.field.lines = Some(rows.max(2));
+        self
+    }
     pub fn on_change(
         mut self,
         change: impl Fn(SharedString, &mut Window, &mut App) + 'static,
@@ -103,10 +108,21 @@ impl RenderOnce for FormField {
         let theme = Theme::current(cx);
         let c = &theme.scheme;
         let rtl = LayoutDirection::global(cx).is_rtl();
-        let (editor, changed) = self.field.retain("input", InputState::new, w, cx);
-        let masked = self.field.masked;
-        editor.update(cx, |editor, cx| editor.set_masked(masked, w, cx));
-        let focus = self.field.prepare((&editor, changed), &theme, rtl, w, cx);
+        let rows = self.field.lines;
+        let (edit, focus) = if let Some(rows) = rows {
+            let create = |w: &mut Window, cx: &mut Context<TextareaState>| {
+                TextareaState::new(w, cx).rows(rows)
+            };
+            let (editor, changed) = self.field.retain("textarea", create, w, cx);
+            let focus = self.field.prepare((&editor, changed), &theme, rtl, w, cx);
+            (Textarea::new(&editor).into_any_element(), focus)
+        } else {
+            let (editor, changed) = self.field.retain("input", InputState::new, w, cx);
+            let masked = self.field.masked;
+            editor.update(cx, |editor, cx| editor.set_masked(masked, w, cx));
+            let focus = self.field.prepare((&editor, changed), &theme, rtl, w, cx);
+            (Input::new(&editor).into_any_element(), focus)
+        };
         let focused = focus.is_focused(w);
         let id = self.field.id.clone();
         let filled = !self.field.value.is_empty();
@@ -148,7 +164,9 @@ impl RenderOnce for FormField {
         let hint_line = hint
             .as_ref()
             .map_or(0., |hint| line_of(Role::BodyLarge, None, hint, w, cx));
-        let inner = text_line.max(hint_line).max(24.);
+        let inner = (text_line * rows.unwrap_or(1) as f32)
+            .max(hint_line)
+            .max(24.);
         let padding = if label.is_some() { 8. } else { 16. };
         let top = padding + label_line;
         let height = (top + inner + padding).max(56.);
@@ -165,7 +183,9 @@ impl RenderOnce for FormField {
         let floating = label.map(|label| {
             let size = 18. - 7. * lift;
             let raised = line_of(Role::BodyLarge, Some(18.), &label, w, cx);
-            let y = (height - raised) / 2. * (1. - lift) + padding * lift;
+            // Where the first line begins, when there are several.
+            let rest = rows.map_or((height - raised) / 2., |_| 16.);
+            let y = rest * (1. - lift) + padding * lift;
             div()
                 .absolute()
                 .top(px(y))
@@ -228,7 +248,7 @@ impl RenderOnce for FormField {
                                     .top(px((text_line - hint_line) / 2.))
                                     .child(Text::new(hint).role(Role::BodyLarge).lines(1))
                             }))
-                            .child(Input::new(&editor)),
+                            .child(edit),
                     ),
             )
             .children(floating)

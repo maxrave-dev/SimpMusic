@@ -45,6 +45,17 @@
         }
       }
     },
+    "Add %@ to %@?" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm %1$@ vào %2$@ nhé?"
+          }
+        }
+      }
+    },
     "Add This Song to a Playlist" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -507,13 +518,24 @@
         }
       }
     },
-    "SimpMusic does not let Siri control it yet. Turn it on in SimpMusic, Settings, Siri and Shortcuts." : {
+    "SimpMusic does not let Siri control it yet. Turn it on in SimpMusic, Settings, AI." : {
       "extractionState" : "stale",
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SimpMusic chưa cho Siri điều khiển. Bạn hãy bật trong SimpMusic, Cài đặt, Siri và Phím tắt."
+            "value" : "SimpMusic chưa cho Siri điều khiển. Bạn hãy bật trong SimpMusic, Cài đặt, AI."
+          }
+        }
+      }
+    },
+    "SimpMusic does not let Siri do that yet. Tick it in SimpMusic, Settings, AI." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SimpMusic chưa cho Siri làm việc này. Bạn hãy tích vào mục đó trong SimpMusic, Cài đặt, AI."
           }
         }
       }
@@ -638,17 +660,6 @@
         }
       }
     },
-    "This needs “Change my library”. Turn it on in SimpMusic, Settings, Siri and Shortcuts." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Việc này cần bật “Thay đổi thư viện của tôi” trong SimpMusic, Cài đặt, Siri và Phím tắt."
-          }
-        }
-      }
-    },
     "What do you want to hear?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -689,6 +700,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bạn đang là khách trong phòng nghe chung, chỉ chủ phòng chọn được nhạc."
+          }
+        }
+      }
+    },
+    "Turn on Apple Intelligence in the system settings." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn bật Apple Intelligence trong Cài đặt của hệ thống nhé."
+          }
+        }
+      }
+    },
+    "The model of Apple Intelligence is still being downloaded. Try again later." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mô hình của Apple Intelligence vẫn đang được tải xuống. Bạn thử lại sau nhé."
+          }
+        }
+      }
+    },
+    "This device does not have Apple Intelligence." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết bị này không có Apple Intelligence."
+          }
+        }
+      }
+    },
+    "Apple Intelligence needs iOS 26 or macOS 26 here." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence ở đây cần iOS 26 hoặc macOS 26."
+          }
+        }
+      }
+    },
+    "This is too long for the model on this device." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nội dung này quá dài đối với mô hình trên máy."
+          }
+        }
+      }
+    },
+    "The model on this device does not answer that." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mô hình trên máy không trả lời nội dung này."
+          }
+        }
+      }
+    },
+    "The model on this device does not know this language." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mô hình trên máy không hỗ trợ ngôn ngữ này."
+          }
+        }
+      }
+    },
+    "The model on this device is busy. Try again in a moment." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mô hình trên máy đang bận. Bạn thử lại sau giây lát nhé."
           }
         }
       }

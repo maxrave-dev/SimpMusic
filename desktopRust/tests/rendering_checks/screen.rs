@@ -18,6 +18,7 @@
  */
 
 use super::shell_fixture::{Fixture, mock, preferences};
+use anyhow::Context as _;
 use gpui_kit::{test::TestWindowExt, *};
 use serde_json::Value;
 use simpmusic_desktop::{
@@ -176,6 +177,19 @@ impl Screen {
         self.update(|w, cx| w.click(id, cx))
     }
 
+    /// The pixels of one element as they are on screen now.
+    pub fn pixels(&mut self, id: impl Into<ElementId>) -> anyhow::Result<Vec<u8>> {
+        let id = id.into();
+        let at = self.bounds(id.clone())?;
+        let at = at.with_context(|| format!("{id:?} is not there"))?;
+        let mut image = self.app.capture_screenshot(self.view)?;
+        let whole = |length: Pixels| f32::from(length).round() as u32;
+        let (x, y) = (whole(at.left()), whole(at.top()));
+        let (w, h) = (whole(at.size.width), whole(at.size.height));
+        Ok(image::imageops::crop(&mut image, x, y, w, h)
+            .to_image()
+            .into_raw())
+    }
     pub fn capture(&mut self, name: &str, expected: (u32, u32)) -> anyhow::Result<()> {
         self.draw()?;
         let image = self.app.capture_screenshot(self.view)?;

@@ -22,11 +22,13 @@ package com.maxrave.simpmusic.viewModel.base
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
+import com.maxrave.domain.data.model.aitools.AiToolChange
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioQueueId
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import multiplatform.network.cmptoast.ToastDuration
@@ -90,8 +93,17 @@ abstract class BaseViewModel :
         log("ViewModel cleared", LogLevel.WARN)
     }
 
+    private val aiToolsRepository: AiToolsRepository by inject()
+
     init {
         getNowPlayingVideoId()
+    }
+
+    /** The agent works in a sheet over the page: what it saves there or takes out of the library, the page reads again. */
+    protected fun whenAgentSaves(read: suspend () -> Unit) {
+        viewModelScope.launch {
+            aiToolsRepository.uses.filter { it.change == AiToolChange.SAVED || it.change == AiToolChange.UNSAVED }.collect { read() }
+        }
     }
 
     fun makeToast(message: String?) {

@@ -72,6 +72,7 @@ pub(super) fn screen_name(route: &Route) -> &'static str {
         Route::Mood(_) => "mood",
         Route::Wrapped => "wrapped",
         Route::RadioBuilder => "radio_builder",
+        Route::AgentMemory => "agent_memory",
         Route::ListenTogether => "listen_together",
         Route::ListenTogetherSettings => "listen_together_settings",
         Route::Notifications => "notification",

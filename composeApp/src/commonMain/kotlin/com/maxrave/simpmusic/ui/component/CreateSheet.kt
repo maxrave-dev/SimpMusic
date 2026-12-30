@@ -55,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +69,8 @@ import androidx.navigation.NavController
 import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.ui.component.agent.AgentMark
+import com.maxrave.simpmusic.ui.component.agent.AgentSheet
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
@@ -78,11 +81,13 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestin
 import com.maxrave.simpmusic.ui.navigation.destination.home.RadioBuilderDestination
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.viewModel.AgentViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.create
 import simpmusic.composeapp.generated.resources.create_playlist_description
@@ -98,7 +103,7 @@ import simpmusic.composeapp.generated.resources.settings
 
 /**
  * The top-bar "+" (Spotify's Create): a local playlist, a radio built from picked artists, or a
- * Listen Together room.
+ * Listen Together room. Before it stands the agent, while Settings has it on.
  *
  * With liquid glass on it is a glass pill, shared with Settings when [onSettings] is given, like the
  * like/search/more pill on the playlist screens; [backdrop] must be a sibling of this, never an
@@ -115,8 +120,15 @@ fun CreateActions(
     val room by koinInject<ListenTogetherRepository>().room.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var showPlaylistName by remember { mutableStateOf(false) }
+    val hasAgent by koinViewModel<AgentViewModel>().isOn.collectAsStateWithLifecycle()
+    var showAgent by rememberSaveable { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onBackground
 
+    val agentButton: @Composable () -> Unit = {
+        if (hasAgent) {
+            IconButton(onClick = { showAgent = true }, modifier = Modifier.size(44.dp)) { AgentMark(tint = tint) }
+        }
+    }
     val createButton: @Composable () -> Unit = {
         // The tip points at this button alone, not the pill it shares with Settings.
         FeatureTip("home_create") { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -164,16 +176,19 @@ fun CreateActions(
                     ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            agentButton()
             createButton()
             settingsButton()
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            agentButton()
             createButton()
             settingsButton()
         }
     }
 
+    if (showAgent) AgentSheet(navController = navController, onDismiss = { showAgent = false })
     if (showCreate) {
         CreateSheet(
             liveRoom = room.inRoom,

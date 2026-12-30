@@ -17,7 +17,12 @@
  * hosting service or app store.
  */
 
-use super::{NowPlaying, apple::queue as apple, close_panel, state::Tick};
+use super::{
+    NowPlaying,
+    apple::queue as apple,
+    close_panel,
+    loudness::{self, Loudness},
+};
 use crate::{
     api::{Client, player},
     artwork::{Artwork, Picture},
@@ -64,8 +69,6 @@ const PLAY: f32 = 40.;
 const DOWNLOADED: i32 = 3; // DownloadState.STATE_DOWNLOADED
 /// Half of a lower window has no room for a song under what the queue is set with.
 const LOW_WINDOW: f32 = 640.;
-/// The bars know this much of a song at once: a mix of three hours would be an answer of megabytes.
-const LISTENED_MS: i64 = 600_000;
 /// Under the songs: more of them on their way, and the end of the page.
 const EXTRA: usize = 2;
 
@@ -155,15 +158,6 @@ fn placed(names: &[SharedString], room: Option<f32>, top: ListOffset) -> Vec<Pla
         .collect()
 }
 
-/// A piece of a song: its id, and where the piece starts and how long it is, in milliseconds.
-type Piece = (String, i64, i64);
-
-/// How loud the song playing is, as far as the server has measured it, for the bars beside it to follow.
-struct Loudness {
-    piece: Piece,
-    levels: Rc<[u8]>,
-}
-
 /// The song above the list, told apart from the next by its name alone.
 #[derive(Clone)]
 struct Pinned {
@@ -243,7 +237,7 @@ impl QueueSheet {
 
     fn close(&mut self, cx: &mut Context<Self>) {
         self.open = false;
-        self.rows.update(cx, |rows, _| rows.closed());
+        self.rows.update(cx, |rows, cx| rows.closed(cx));
         cx.notify();
     }
 }
@@ -298,17 +292,8 @@ pub(super) struct Rows {
     gliding: Option<(f32, Instant)>,
     /// How many the bar that offers them back last spoke of, for while it goes.
     undone: Cell<usize>,
-    loudness: Option<Loudness>,
-    listening: Task<()>,
-    /// When the player last said where in the song it is.
-    told: Instant,
+    loudness: Entity<Loudness>,
     _changes: [Subscription; 4],
-}
-
-/// Whether the levels told up to `until` are all there will be of a piece, `before` being as far as they went the last
-/// time. A song ends a little before or after it says it does.
-fn is_whole(until: i64, before: i64, length: i64) -> bool {
-    until >= length || until == before && until > length - 2_000
 }
 
 impl Rows {
@@ -317,12 +302,12 @@ impl Rows {
         close: Rc<dyn Fn(&mut App)>,
         cx: &mut Context<Self>,
     ) -> Self {
+        let loudness = loudness::state(cx);
         Self {
             _changes: [
                 cx.observe(&now, |this, _, cx| {
                     if this.open {
                         this.sync(cx);
-                        this.listen(cx);
                         cx.notify();
                     }
                 }),
@@ -331,10 +316,9 @@ impl Rows {
                         cx.notify();
                     }
                 }),
-                cx.subscribe(&now, |this, _, _: &Tick, cx| {
-                    this.told = cx.background_executor().now();
+                cx.observe(&loudness, |this, _, cx| {
                     if this.open {
-                        this.listen(cx);
+                        cx.notify();
                     }
                 }),
                 cx.observe(&menus::sleep_state(cx).0, |this, _, cx| {
@@ -365,9 +349,7 @@ impl Rows {
             width: px(0.),
             gliding: None,
             undone: Cell::default(),
-            loudness: None,
-            listening: Task::ready(()),
-            told: cx.background_executor().now(),
+            loudness,
         }
     }
 
@@ -389,7 +371,7 @@ impl Rows {
         self.from_panel = from_panel;
         self.reorder.cancel();
         self.sync(cx);
-        self.listen(cx);
+        self.show_sound(true, cx);
         self.reorder.settle();
         self.gliding = None;
         let now = self.now.read(cx);
@@ -400,63 +382,22 @@ impl Rows {
         cx.notify();
     }
 
-    pub(super) fn closed(&mut self) {
+    pub(super) fn closed(&mut self, cx: &mut Context<Self>) {
         self.open = false;
         self.editing = false;
         self.selected.clear();
         self.stopping_sleep = false;
         self.reorder.cancel();
         self.reorder.settle();
-        self.loudness = None;
-        self.listening = Task::ready(());
+        self.show_sound(false, cx);
     }
 
-    /// Asks how loud the song playing is, for the bars beside it to follow.
-    fn listen(&mut self, cx: &mut Context<Self>) {
-        let now = self.now.read(cx);
-        let (player, length) = (&now.player, now.timeline.duration_ms);
-        let wanted = self.open && !self.upcoming && !player.is_live && length > 0;
-        let from = now.timeline.position_ms.max(0) / LISTENED_MS * LISTENED_MS;
-        let length = (length - from).min(LISTENED_MS);
-        let song = player.video_id.clone().filter(|_| wanted && length > 0);
-        let piece = song.map(|id| (id, from, length));
-        if self.loudness.as_ref().map(|loudness| &loudness.piece) == piece.as_ref() {
-            return;
+    /// The bars beside the song playing, which stands over all rows but those of the page that has a header of its own.
+    fn show_sound(&self, shows: bool, cx: &mut Context<Self>) {
+        if !self.upcoming {
+            self.loudness
+                .update(cx, |loudness, cx| loudness.in_queue(shows, cx));
         }
-        self.loudness = piece.clone().map(|piece| Loudness {
-            piece,
-            levels: Rc::default(),
-        });
-        let Some((id, from, length)) = piece else {
-            self.listening = Task::ready(());
-            return;
-        };
-        self.listening = cx.spawn(async move |rows, cx| {
-            let ask = |client: &Client| player::levels(client, &id, from, length);
-            let mut before = 0;
-            let told = |levels: Rc<[u8]>, cx: &mut AsyncApp| {
-                let until = Sound::told_ms(&levels);
-                let whole = is_whole(until, before, length);
-                before = until;
-                let _ = rows.update(cx, |rows, cx| {
-                    if let Some(loudness) = &mut rows.loudness {
-                        loudness.levels = levels;
-                    }
-                    cx.notify();
-                });
-                whole
-            };
-            session::measured(ask, told, cx).await;
-            // Asked for a moment of the next song, the server has measured it by the time that one starts.
-            let next = rows.update(cx, |rows, cx| {
-                let next = rows.tracks.get(rows.first)?;
-                let client = session::client(cx).filter(|_| crate::platform::is_on_screen(cx))?;
-                Some(player::levels(&client, &next.video_id, 0, 1_000))
-            });
-            if let Ok(Some(asked)) = next {
-                let _ = asked.await;
-            }
-        });
     }
 
     fn room(&self) -> Option<f32> {
@@ -783,19 +724,6 @@ impl Rows {
             .and_then(|at| self.tracks.get(at))
             .filter(|row| row.video_id == id && row.row_id != 0);
         let sounds = player.is_playing;
-        let since = (cx.background_executor().now()).saturating_duration_since(self.told);
-        let heard = self.loudness.as_ref();
-        let from = heard.map_or(0, |loudness| loudness.piece.1);
-        let sound = Sound {
-            playing: sounds,
-            position_ms: state.timeline.position_ms + since.as_millis() as i64 - from,
-            // Not measured, or not known yet how long it is: it rests.
-            levels: (!player.is_live).then(|| {
-                heard
-                    .map(|loudness| loudness.levels.clone())
-                    .unwrap_or_default()
-            }),
-        };
         let song = Pinned {
             name: row.map_or(id, |row| row.row_id.to_string()).into(),
             title: player.title.clone().into(),
@@ -807,7 +735,7 @@ impl Rows {
             explicit: player.is_explicit,
             live: player.is_live || stored.is_live,
             queued: state.queue.from_queue,
-            sound,
+            sound: self.loudness.read(cx).sound(cx),
         };
         let songs = crossfade("queue-playing", song.clone(), 300, window, cx);
         let newest = songs.len() - 1;
@@ -1096,22 +1024,11 @@ impl Render for Rows {
 #[cfg(test)]
 mod tests {
     use super::super::pager::tests::track;
-    use super::{ROW, Track, anchor, is_whole, near_end, row_keys};
+    use super::{ROW, Track, anchor, near_end, row_keys};
     use gpui_kit::{ListOffset, px};
 
     fn queue(ids: &str) -> Vec<Track> {
         ids.split(' ').map(track).collect()
-    }
-
-    #[::core::prelude::v1::test]
-    fn a_piece_is_asked_for_until_it_is_all_there() {
-        let whole = |until, before| is_whole(until, before, 600_000);
-        assert!(whole(600_000, 0));
-        // Two seconds are left, and the server is still at it.
-        assert!(!whole(599_000, 590_000));
-        assert!(whole(599_000, 599_000));
-        // It has stopped for good a long way before the end: that is asked for again.
-        assert!(!whole(300_000, 300_000));
     }
 
     #[::core::prelude::v1::test]

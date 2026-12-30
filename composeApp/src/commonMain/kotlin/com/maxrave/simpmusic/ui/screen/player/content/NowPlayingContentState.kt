@@ -180,6 +180,8 @@ class NowPlayingContentState(
      * at startup is still being rebuilt: the same id the comments sheet uses.
      */
     val videoId: String? = null,
+    /** Whether Settings has the agent on, and so its button stands beside Comments. */
+    val hasAgent: Boolean = false,
 )
 
 /**
@@ -204,6 +206,8 @@ class NowPlayingContentActions(
     val onShowComments: () -> Unit,
     /** Opens the comments sheet with [draft] already in its box (the SoundCloud style's emoji). */
     val onWriteComment: (draft: String) -> Unit,
+    /** Opens the agent's chat about the song that plays. */
+    val onShowAgent: () -> Unit,
     val onShowFullscreenLyrics: () -> Unit,
     val onShowVoteDialog: () -> Unit,
     /** Writes the lyrics timing offset — the same value Settings › Lyrics edits. */

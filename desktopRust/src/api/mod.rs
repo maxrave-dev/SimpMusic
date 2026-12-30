@@ -21,6 +21,7 @@
 //! request.
 
 pub mod accounts;
+pub mod agent;
 pub mod album;
 pub mod analytics;
 pub mod artist;

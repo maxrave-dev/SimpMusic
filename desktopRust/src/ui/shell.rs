@@ -18,11 +18,12 @@
  */
 
 use super::{
-    ai_view, dialogs,
+    agent, ai_view, dialogs,
     home::{Home, links},
     menus::{self, Host},
     nav::{self, Navigator, Route},
     notify,
+    pet::{PetView, Room},
     player::{self, NowPlaying},
     player_bar::PlayerBar,
     session::{self, Session},
@@ -36,7 +37,7 @@ use super::{
 use crate::{
     api::{self, Client, Inbox, Message, ServerExit},
     artwork::Artwork,
-    components::{mini_window::edges, open_layers, toast::ToastHost, window_bar},
+    components::{capsule, mini_window::edges, open_layers, toast::ToastHost, window_bar},
     effects, i18n,
     icons::Assets,
     last_start,
@@ -154,6 +155,7 @@ pub struct Shell {
     pub player: Entity<PlayerBar>,
     bar: Entity<WindowBar>,
     now: Entity<NowPlaying>,
+    pet: Entity<PetView>,
     panel_open: bool,
     toast: Entity<ToastHost>,
     menus: Entity<Host>,
@@ -178,6 +180,7 @@ pub struct Shell {
     _page_changed: Subscription,
     _library_changed: [Subscription; 2],
     _now: Subscription,
+    _agent: Subscription,
     _appearance: Subscription,
     _title_bar: [Subscription; 3],
     _activation: Subscription,
@@ -192,10 +195,12 @@ impl Shell {
         let tips = tips::install(cx);
         let (navigator, home) = nav::install(window, cx);
         let menus = menus::install(cx);
+        let agent = agent::install(cx);
         let dialogs = dialogs::install(cx);
         let sidebar = cx.new(|_| Sidebar::new(artwork.clone()));
         let player = cx.new(|_| PlayerBar::new(artwork.clone()));
         let now = player::install(cx);
+        let pet = cx.new(|cx| PetView::new(window, cx));
         let bar = cx.new(|cx| {
             WindowBar::new(
                 home.clone(),
@@ -211,6 +216,11 @@ impl Shell {
                 this.panel_open = !this.panel_open;
                 cx.notify();
             }
+        });
+        // Its mark stands on the player as well.
+        let agent_changed = cx.observe(&agent, |this, _, cx| {
+            this.now.update(cx, |_, cx| cx.notify());
+            this.pet.update(cx, |_, cx| cx.notify());
         });
         let toast = cx.global::<Session>().toast.clone();
         let appearance = Theme::observe_window(window);
@@ -267,6 +277,7 @@ impl Shell {
             player,
             bar,
             now,
+            pet,
             panel_open: false,
             toast,
             menus,
@@ -290,6 +301,7 @@ impl Shell {
             _page_changed: page_changed,
             _library_changed: library_changed,
             _now: now_changed,
+            _agent: agent_changed,
             _appearance: appearance,
             _title_bar: title_bar::follow(window, cx),
             _activation: activation,
@@ -460,6 +472,8 @@ impl Shell {
                     cx,
                 );
                 super::mini_window::restore_bounds(&prefs.mini_window_bounds, cx);
+                self.pet
+                    .update(cx, |pet, cx| pet.chosen(prefs.pet, &prefs.pet_place, cx));
                 let relay = self.client.clone().filter(|_| prefs.relay_covers);
                 self.artwork.update(cx, |artwork, cx| {
                     artwork.set_relay(relay, cx);
@@ -595,6 +609,18 @@ impl Shell {
             Message::Event(Event::AiView(view)) => {
                 self.incoming_view = Some(view);
                 self.open_urls(cx);
+            }
+            Message::Event(Event::Agent(chat)) => {
+                agent::state(cx).update(cx, |agent, cx| agent.changed(*chat, cx));
+            }
+            Message::Event(Event::AiPreview { preview }) => {
+                if preview.as_ref().is_some_and(|it| !it.is_agent) {
+                    // Somebody has to see it: the AI app may have the whole screen.
+                    platform::restore(cx);
+                }
+                agent::state(cx).update(cx, |agent, cx| {
+                    agent.preview_changed(preview.map(|it| *it), cx);
+                });
             }
             Message::Event(Event::LocalOrder { id }) => songs::order_changed(id, cx),
             Message::Collapsed(revision, collapsed, result) => {
@@ -774,13 +800,30 @@ impl Render for Shell {
             .child(self.player.clone().cached(player.clone()))
             .child(self.player.read(cx).line.over({
                 let toast = self.toast.clone();
+                let pet = self.pet.clone();
                 move |window, cx| {
                     open_layers(window, cx) > 0
                         || toast.read(cx).stands()
                         || player::fullscreen_lyrics(cx).read(cx).stands()
                         || cx.has_active_drag()
+                        || pet.read(cx).is_held()
                 }
             }));
+        // Now Playing is on the other side where reading goes from right to left.
+        let from = if rtl { whole - left } else { 0. };
+        let capsule = capsule::WIDTH.min(left);
+        let beside = from + (left - capsule) / 2.;
+        let room = Room {
+            width: whole,
+            height: window.viewport_size().height.into(),
+            top: gap,
+            page: from + left,
+            capsule: (self.player.read(cx).is_there()).then_some((beside, beside + capsule)),
+        };
+        let covered = player::fullscreen_lyrics(cx).read(cx).covers();
+        self.pet.update(cx, |pet, cx| {
+            pet.stands_in(room, !covered && !alone, window, cx);
+        });
         // It comes out from under the window's edge, itself standing still.
         let panel = (shown > 0.).then(|| {
             div()
@@ -817,7 +860,6 @@ impl Render for Shell {
                         ),
                 )
         });
-        let covered = player::fullscreen_lyrics(cx).read(cx).covers();
         self.artwork
             .update(cx, |artwork, _| artwork.covered = covered);
         let Size { width, height } = window.viewport_size();
@@ -848,6 +890,7 @@ impl Render for Shell {
                                     .child(app)
                                     .children(panel),
                             )
+                            .child(self.pet.clone())
                             .child(
                                 div()
                                     .absolute()
@@ -861,6 +904,7 @@ impl Render for Shell {
             )
             .child(player::fullscreen_lyrics(cx))
             .children(player::sheets(cx))
+            .child(agent::sheet(cx))
             .child(self.menus.clone().cached(player.clone()))
             .child(share::host(cx).cached(player.clone()))
             .child(self.dialogs.clone().cached(player.clone()))

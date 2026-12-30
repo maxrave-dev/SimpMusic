@@ -176,6 +176,10 @@ class LibraryDynamicPlaylistViewModel(
         getFollowedArtist()
         getMostPlayedSong()
         getDownloadedSong()
+        whenAgentSaves {
+            getFavoriteSong()
+            getFollowedArtist()
+        }
         viewModelScope.launch {
             combine(songRepository.getPendingDownloads(), downloadUtils.downloadTask) { pending, tasks ->
                 val pausedIds = pending.filter { it.reason == PendingDownloadEntity.PAUSED }.mapTo(HashSet()) { it.videoId }

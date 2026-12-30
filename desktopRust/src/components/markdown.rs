@@ -25,8 +25,14 @@ use super::{
     text::Text,
 };
 use crate::theme::{Theme, metrics::MEDIA_CARD_RADIUS, typography::Role};
-use gpui_kit::{base::LayoutDirection, prelude::*, *};
-use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use gpui_kit::{
+    base::{LayoutDirection, TestSupportExt as _},
+    prelude::*,
+    *,
+};
+use pulldown_cmark::{
+    CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd, TextMergeWithOffset,
+};
 use std::rc::Rc;
 
 // MarkdownPadding.kt
@@ -109,8 +115,9 @@ fn blocks(source: &str) -> Vec<(f32, Block)> {
         }
     }
 
-    for (event, range) in Parser::new_ext(source, Options::ENABLE_STRIKETHROUGH).into_offset_iter()
-    {
+    // The parser stops at every `_`, which would cut an address there.
+    let events = Parser::new_ext(source, Options::ENABLE_STRIKETHROUGH).into_offset_iter();
+    for (event, range) in TextMergeWithOffset::new(events) {
         if open.len() == 1
             && matches!(event, Event::Start(ref tag) if !is_inline(tag))
                 | matches!(event, Event::Rule)
@@ -145,7 +152,9 @@ fn blocks(source: &str) -> Vec<(f32, Block)> {
                     mark.italic = true;
                 }
                 Tag::Strikethrough => mark.struck = true,
-                Tag::Link { dest_url, .. } => mark.to = Some(dest_url.to_string().into()),
+                Tag::Link { dest_url, .. } => {
+                    mark.to = on_the_web(&dest_url).then(|| dest_url.to_string().into())
+                }
                 Tag::Image { .. } | Tag::HtmlBlock => unseen += 1,
                 _ => {}
             },
@@ -223,6 +232,12 @@ fn blocks(source: &str) -> Vec<(f32, Block)> {
     }
 }
 
+/// What is read here can be written by anybody, and Windows starts whatever a link names.
+fn on_the_web(link: &str) -> bool {
+    let link = link.to_ascii_lowercase();
+    link.starts_with("https://") || link.starts_with("http://")
+}
+
 fn is_inline(tag: &Tag) -> bool {
     matches!(
         tag,
@@ -244,15 +259,20 @@ fn number(level: HeadingLevel) -> u8 {
 /// `source` in a column this wide. Its links are given to `open`.
 #[derive(IntoElement)]
 pub struct Markdown {
-    pub id: &'static str,
+    pub id: SharedString,
     pub source: SharedString,
     pub width: f32,
+    /// What its text is written in, and with what, if not in the colour of that.
+    pub role: Role,
+    pub ink: Option<Hsla>,
     pub open: Follow,
 }
 
 /// What every block is drawn with, and how many of them have been, for their ids.
 struct Pen<'a> {
-    id: &'static str,
+    id: SharedString,
+    role: Role,
+    ink: Option<Hsla>,
     open: Follow,
     theme: Theme,
     rtl: bool,
@@ -264,7 +284,7 @@ impl RenderOnce for Markdown {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let source = self.source.clone();
         // Read once, not on every frame the dialog fades in.
-        let blocks = window.use_keyed_state(self.id, cx, |_, _| {
+        let blocks = window.use_keyed_state(self.id.clone(), cx, |_, _| {
             (source.clone(), Rc::new(blocks(&source)))
         });
         if blocks.read(cx).0 != self.source {
@@ -273,7 +293,9 @@ impl RenderOnce for Markdown {
         }
         let blocks = blocks.read(cx).1.clone();
         let mut pen = Pen {
-            id: self.id,
+            id: self.id.clone(),
+            role: self.role,
+            ink: self.ink,
             open: self.open,
             theme: Theme::current(cx),
             rtl: LayoutDirection::global(cx).is_rtl(),
@@ -282,6 +304,7 @@ impl RenderOnce for Markdown {
         };
         div()
             .id(self.id)
+            .test_support()
             .w(px(self.width))
             .flex()
             .flex_col()
@@ -294,11 +317,16 @@ impl RenderOnce for Markdown {
 }
 
 impl Pen<'_> {
-    fn line(&mut self, line: &Line, role: Role, width: f32) -> AnyElement {
+    fn next(&mut self) -> ElementId {
         self.drawn += 1;
+        ElementId::NamedInteger(self.id.clone(), self.drawn as u64)
+    }
+
+    fn line(&mut self, line: &Line, role: Role, width: f32) -> AnyElement {
         let open = self.open.clone();
-        DescriptionView::new((self.id, self.drawn), line.text.clone(), width)
+        DescriptionView::new(self.next(), line.text.clone(), width)
             .role(role)
+            .when_some(self.ink, DescriptionView::color)
             .marked(line.marks.clone())
             .on_url(move |url, window, cx| open(url, window, cx))
             .into_any_element()
@@ -319,13 +347,17 @@ impl Pen<'_> {
                 };
                 self.line(line, role, width)
             }
-            Block::Paragraph(line) => self.line(line, Role::BodySmall, width),
+            Block::Paragraph(line) => self.line(line, self.role, width),
             Block::List(first, items) => {
                 let indent = INDENT * depth as f32;
                 let rows = items.iter().enumerate().map(|(index, item)| {
                     let (marker, role) = match first {
-                        Some(first) => (format!("{}. ", first + index as u64), Role::BodyLarge),
-                        None => (BULLET.to_owned(), Role::BodySmall),
+                        // The renderer writes the numbers of a small text a step larger.
+                        Some(first) if self.role == Role::BodySmall => {
+                            (format!("{}. ", first + index as u64), Role::BodyLarge)
+                        }
+                        Some(first) => (format!("{}. ", first + index as u64), self.role),
+                        None => (BULLET.to_owned(), self.role),
                     };
                     let style = role.resolve(&self.theme, None, None);
                     let taken = f32::from(style.shape(marker.clone().into(), self.window).width());
@@ -345,7 +377,10 @@ impl Pen<'_> {
                             div()
                                 .w(px(taken))
                                 .flex_shrink_0()
-                                .child(Text::new(marker).role(role)),
+                                .child(self.ink.map_or_else(
+                                    || Text::new(marker.clone()).role(role),
+                                    |ink| Text::new(marker.clone()).role(role).color(ink),
+                                )),
                         )
                         .child(
                             div().w(px(room)).children(
@@ -384,29 +419,26 @@ impl Pen<'_> {
                     .children(blocks)
                     .into_any_element()
             }
-            Block::Code(code) => {
-                self.drawn += 1;
-                div()
-                    .py(px(8.))
-                    .child(
-                        div()
-                            .id((self.id, self.drawn))
-                            .w_full()
-                            .rounded(px(MEDIA_CARD_RADIUS))
-                            .bg(colors.on_background.opacity(0.1))
-                            .overflow_x_scroll()
-                            .child(
-                                div().p(px(8.)).child(
-                                    Text::new(code.clone())
-                                        .role(Role::BodyMedium)
-                                        .monospace()
-                                        .align(TextAlign::Left)
-                                        .unwrapped(),
-                                ),
+            Block::Code(code) => div()
+                .py(px(8.))
+                .child(
+                    div()
+                        .id(self.next())
+                        .w_full()
+                        .rounded(px(MEDIA_CARD_RADIUS))
+                        .bg(colors.on_background.opacity(0.1))
+                        .overflow_x_scroll()
+                        .child(
+                            div().p(px(8.)).child(
+                                Text::new(code.clone())
+                                    .role(Role::BodyMedium)
+                                    .monospace()
+                                    .align(TextAlign::Left)
+                                    .unwrapped(),
                             ),
-                    )
-                    .into_any_element()
-            }
+                        ),
+                )
+                .into_any_element(),
             Block::Rule => div()
                 .w_full()
                 .h(px(1.))
@@ -487,6 +519,28 @@ mod tests {
             written(line),
             "*Full Changelog*: <https://e/v1...v2|https://e/v1...v2> and <so|https://e/so>"
         );
+    }
+
+    #[test]
+    fn addresses_in_a_row_keep_what_is_theirs_and_leave_the_commas() {
+        let read =
+            blocks("Sources: https://e/ovsky, https://e/Queen_(band)_live, **https://e/a_b**.");
+        let [(_, Block::Paragraph(line))] = &read[..] else {
+            panic!("{read:?}");
+        };
+        assert_eq!(
+            written(line),
+            "Sources: <https://e/ovsky|https://e/ovsky>, <https://e/Queen_(band)_live|https://e/Queen_(band)_live>, <https://e/a_b|https://e/a_b>."
+        );
+    }
+
+    #[test]
+    fn a_link_leads_to_the_web_or_nowhere() {
+        let read = blocks("[a](file:///C:/a.exe) [b](ms-settings:home) [c](HTTPS://e/c)");
+        let [(_, Block::Paragraph(line))] = &read[..] else {
+            panic!("{read:?}");
+        };
+        assert_eq!(written(line), "a b <c|HTTPS://e/c>");
     }
 
     #[test]

@@ -121,7 +121,17 @@ class ArtistViewModel(
         loadMediaItem(track, type = Config.SONG_CLICK)
     }
 
+    private var shownArtist: String? = null
+
+    init {
+        whenAgentSaves {
+            val row = artistRepository.getArtistById(shownArtist ?: return@whenAgentSaves).firstOrNull()
+            if (row != null && row.channelId == shownArtist) _followed.value = row.followed
+        }
+    }
+
     fun browseArtist(channelId: String) {
+        shownArtist = channelId
         _artistScreenState.value = Loading
         _artistLogo.value = null
         _artistMotion.value = null

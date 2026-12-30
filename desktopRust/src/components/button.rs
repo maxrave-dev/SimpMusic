@@ -17,7 +17,7 @@
  * hosting service or app store.
  */
 
-use super::{Click, TOUCH, guard, state_shape, text::Text};
+use super::{Click, TOUCH, guard, state_shape, text::Text, window_bar::raised};
 use crate::{
     effects::{ControlInteraction, Glass, glass},
     icons::{Icon, icon},
@@ -55,6 +55,7 @@ pub struct Button {
     fill_width: bool,
     icon_gap: f32,
     height: Option<f32>,
+    glass: bool,
     click: Option<Click>,
 }
 
@@ -76,8 +77,14 @@ impl Button {
             fill_width: false,
             icon_gap: 8.,
             height: None,
+            glass: false,
             click: None,
         }
+    }
+    /// On a pane of its own while the glass is turned on.
+    pub fn glass(mut self) -> Self {
+        self.glass = true;
+        self
     }
     pub fn kind(mut self, kind: ButtonKind) -> Self {
         self.kind = kind;
@@ -148,7 +155,10 @@ impl RenderOnce for Button {
         let theme = Theme::current(cx);
         let c = &theme.scheme;
         let transparent = c.surface.opacity(0.);
+        let glass = self.glass && theme.appearance.liquid_glass;
         let (fill, ink) = match (self.kind, self.disabled) {
+            (_, true) if glass => (transparent, c.on_surface.opacity(0.38)),
+            (_, false) if glass => (transparent, c.on_surface),
             // FilledButtonTokens.kt:32–42; FilledTonalButtonTokens.kt:40–46
             (ButtonKind::Filled, true) => (c.on_surface.opacity(0.10), c.on_surface.opacity(0.38)),
             (ButtonKind::Tonal, true) => (c.on_surface.opacity(0.12), c.on_surface.opacity(0.38)),
@@ -202,7 +212,7 @@ impl RenderOnce for Button {
             .children(self.icon.map(|symbol| icon(symbol, 18., ink)))
             .child(label)
             .children(self.trailing);
-        if matches!(self.kind, ButtonKind::Outlined) {
+        if matches!(self.kind, ButtonKind::Outlined) && !glass {
             // An inset border does not participate in measuring the label.
             body = body.child(
                 state_shape(radius)
@@ -214,7 +224,7 @@ impl RenderOnce for Button {
                     }),
             );
         }
-        Clickable {
+        let button = Clickable {
             id: self.id,
             label: self.label,
             face: body,
@@ -222,11 +232,17 @@ impl RenderOnce for Button {
             radius,
             dense: self.dense,
             disabled: self.disabled,
-            glass: false,
+            glass,
             checked: None,
             click: self.click,
+        };
+        if glass {
+            let wide = self.fill_width;
+            let under = |face| raised(&theme, face).when(wide, |pane| pane.w_full());
+            button.render_on(under, window, cx)
+        } else {
+            button.render(window, cx)
         }
-        .render(window, cx)
     }
 }
 
@@ -270,6 +286,16 @@ pub(super) struct Clickable {
 
 impl Clickable {
     pub fn render(self, window: &mut Window, cx: &mut App) -> Behavior {
+        self.render_on(|face| face, window, cx)
+    }
+
+    /// The same with `under` laid beneath the face, which is lower than what can be touched.
+    pub fn render_on(
+        self,
+        under: impl FnOnce(Div) -> Div,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Behavior {
         let mut face = self.face;
         let mut behavior = Behavior::new(self.id.clone())
             .accessibility_label(self.label)
@@ -297,6 +323,6 @@ impl Clickable {
             face = face.child(interaction.layer(state_shape(self.radius), self.ink, window, cx));
             behavior = interaction.bind(behavior.track_focus(&interaction.focus(cx)));
         }
-        behavior.child(face)
+        behavior.child(under(face))
     }
 }

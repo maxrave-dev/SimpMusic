@@ -32,6 +32,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
     *,
 };
+use std::{rc::Rc, time::Duration};
 
 /// One line of text, BodyMedium in the page's own ink, in a rounded box.
 #[derive(IntoElement)]
@@ -81,6 +82,24 @@ impl PlainField {
     }
     pub(in crate::components) fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = Some(hint.into());
+        self
+    }
+    /// What stands in it while it is empty, in the size of its text, and what it is called.
+    pub(in crate::components) fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
+        self.field = self.field.placeholder(text);
+        self.field.label = None;
+        self
+    }
+    /// Takes the focus by itself once what it opens in has settled.
+    pub(in crate::components) fn focused_after(mut self, delay: Duration) -> Self {
+        self.field.focus_after = Some(delay);
+        self
+    }
+    pub(in crate::components) fn on_submit(
+        mut self,
+        submit: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.field.submit = Some(Rc::new(submit));
         self
     }
     /// Takes the focus with this drawing.

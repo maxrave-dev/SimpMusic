@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         GoogleCastBridge.setUp()
         IosAppHooksKt.iosSetMetricsBridge(bridge: SentryMetricsBridge())
         IosAppHooksKt.iosSetWebViewLinkBridge(bridge: InAppWebViewLinkBridge())
+        if #available(iOS 26.0, *), AppleModelState.current.isPossible { IosAppHooksKt.iosSetAppleModelBridge(bridge: AppleIntelligenceBridge()) }
         return true
     }
 
@@ -66,6 +67,19 @@ nonisolated final class SentryMetricsBridge: NSObject, MetricsBridge {
         let context = TransactionContext(name: "app.open", operation: "app.open", sampled: .yes,
                                          sampleRate: NSNumber(value: 1.0), sampleRand: nil)
         SentrySDK.startTransaction(transactionContext: context).finish()
+    }
+}
+
+/// The model of Apple Intelligence as one of the AI providers (AppleModel.swift), which Swift alone can reach.
+/// Nonisolated: Kotlin asks from background threads, and takes the answer on any.
+nonisolated final class AppleIntelligenceBridge: NSObject, AppleModelBridge {
+    func isPossible() -> Bool {
+        AppleModelState.current.isPossible
+    }
+
+    func answer(request: String, onAnswer: @escaping (String) -> Void) {
+        nonisolated(unsafe) let onAnswer = onAnswer
+        Task { onAnswer(await AppleModel.answer(request)) }
     }
 }
 

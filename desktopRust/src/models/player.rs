@@ -160,6 +160,13 @@ pub enum Event {
     },
     #[serde(rename = "ai_view")]
     AiView(AiView),
+    /// The agent's chat, all of it.
+    Agent(Box<super::agent::Chat>),
+    /// The change to a playlist that waits for the user, None once it does not.
+    #[serde(rename = "ai_preview")]
+    AiPreview {
+        preview: Option<Box<super::agent::Preview>>,
+    },
     /// An AI has added songs to the playlist of this id, taken them out of it or moved them in it.
     #[serde(rename = "local_order")]
     LocalOrder {

@@ -55,7 +55,7 @@ use tokio::{
 };
 
 const OFF: &str =
-    "AI apps are turned off in SimpMusic. Turn them on in SimpMusic: Settings, AI apps.";
+    "AI apps are turned off in SimpMusic. Turn them on in SimpMusic: Settings, AI.";
 const STOPPED: &str = "SimpMusic stopped answering. Try again.";
 const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const NEXT_TOKEN: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";

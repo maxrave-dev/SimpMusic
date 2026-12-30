@@ -79,7 +79,9 @@ class ServerDtoTest {
               "signedIn": false,
               "animatedLyricsBackground": true,
               "lyricsBackgroundPulse": false,
-              "relayCovers": false
+              "relayCovers": false,
+              "pet": false,
+              "petPlace": ""
             }
             """.trimIndent()
 

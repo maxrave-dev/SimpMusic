@@ -144,6 +144,8 @@ pub struct BarButton {
     pub label: SharedString,
     pub symbol: Icon,
     pub icon_size: f32,
+    /// Something that draws itself, in the place of the icon.
+    pub glyph: Option<AnyElement>,
     pub enabled: bool,
     pub click: Click,
 }
@@ -161,6 +163,7 @@ impl RenderOnce for BarButton {
                 .dense()
                 .color(c.on_surface_variant)
                 .disabled(!self.enabled)
+                .when_some(self.glyph, IconButton::glyph)
                 .on_click(move |event, window, cx| click(event, window, cx)),
         )
     }

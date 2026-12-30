@@ -102,6 +102,7 @@ import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.agent.AgentMark
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.FastForward
@@ -808,9 +809,10 @@ internal fun AppleMusicDockButton(
 }
 
 /**
- * Lyrics · [Output | Listen Together | Comments] · Queue. The capsule holds the two
+ * Lyrics · [Output | Listen Together | Comments | Agent] · Queue. The capsule holds the two
  * answers to "where is this playing": which speaker (the output sheet, which is also where Cast
- * lives now) and which people (Listen Together), with the comments sheet at its right end. Joined
+ * lives now) and which people (Listen Together), then the comments sheet and, while Settings has
+ * it on ([onOpenAgent] is null otherwise), the agent at its right end. Joined
  * by hairlines rather than gaps, so the segments read as one object.
  */
 @Composable
@@ -823,6 +825,7 @@ internal fun AppleMusicActionRow(
     onOpenOutput: () -> Unit,
     onOpenListenTogether: () -> Unit,
     onOpenComments: () -> Unit,
+    onOpenAgent: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) = LeftToRight {
     // Straight off the repository, like ListenTogetherIconButton: one boolean off a StateFlow is all
@@ -833,11 +836,16 @@ internal fun AppleMusicActionRow(
         // At full width the row is 274dp, more than the landscape side panel holds on a narrow
         // tablet or Desktop window. There the segments give up width first, keeping 16dp spare, down
         // to 36dp (the glyph still clear of the capsule's rounded ends): the row fits down to 190dp.
+        // A fourth segment needs 227dp. Without the room for it the agent is left to its button on Home, rather than
+        // the queue being pushed out of the row.
+        val openAgent = onOpenAgent.takeIf { maxWidth >= DOCK_BUTTON_SIZE * 2 + 36.dp * 4 + 3.dp }
+        val segments = if (openAgent != null) 4 else 3
+        val hairlines = (segments - 1).dp
         val segmentWidth =
-            ((maxWidth - DOCK_BUTTON_SIZE * 2 - 2.dp - 16.dp) / 3).coerceIn(36.dp, CAPSULE_SEGMENT_WIDTH)
+            ((maxWidth - DOCK_BUTTON_SIZE * 2 - hairlines - 16.dp) / segments).coerceIn(36.dp, CAPSULE_SEGMENT_WIDTH)
         // A quarter of the spare width at each end, the rest between. SpaceEvenly
         // over the full row pushed the two glyphs out to the gutters, away from the capsule.
-        val content = DOCK_BUTTON_SIZE * 2 + segmentWidth * 3 + 2.dp
+        val content = DOCK_BUTTON_SIZE * 2 + segmentWidth * segments + hairlines
         val edgeInset = ((maxWidth - content) / 4).coerceAtLeast(0.dp)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
@@ -901,6 +909,18 @@ internal fun AppleMusicActionRow(
                         onClick = onOpenComments,
                     )
                 }
+                if (openAgent != null) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(Color.White.copy(alpha = 0.20f)),
+                    )
+                    AppleMusicCapsuleSegment(width = segmentWidth, highlighted = false, onClick = openAgent) { tint, modifier ->
+                        AgentMark(tint = tint, modifier = modifier, size = 22.dp)
+                    }
+                }
             }
             FeatureTip("player_queue") {
                 AppleMusicDockButton(
@@ -929,6 +949,18 @@ private fun AppleMusicCapsuleSegment(
     width: Dp,
     highlighted: Boolean,
     onClick: () -> Unit,
+) = AppleMusicCapsuleSegment(width = width, highlighted = highlighted, onClick = onClick) { tint, modifier ->
+    // 22dp like the dock buttons either side: Material Symbols are drawn to balance at one
+    // size, so every glyph in this row takes the same one.
+    Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = modifier.size(22.dp))
+}
+
+@Composable
+private fun AppleMusicCapsuleSegment(
+    width: Dp,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    glyph: @Composable (tint: Color, modifier: Modifier) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -951,18 +983,12 @@ private fun AppleMusicCapsuleSegment(
                 .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (highlighted) Color.White else Color.White.copy(alpha = 0.85f),
-            // 22dp like the dock buttons either side: Material Symbols are drawn to balance at one
-            // size, so every glyph in this row takes the same one.
-            modifier =
-                Modifier
-                    .graphicsLayer {
-                        scaleX = glyphScale
-                        scaleY = glyphScale
-                    }.size(22.dp),
+        glyph(
+            if (highlighted) Color.White else Color.White.copy(alpha = 0.85f),
+            Modifier.graphicsLayer {
+                scaleX = glyphScale
+                scaleY = glyphScale
+            },
         )
     }
 }
@@ -1060,6 +1086,7 @@ internal fun AppleMusicBottomCluster(
             onOpenOutput = onOpenOutput,
             onOpenListenTogether = actions.onOpenListenTogether,
             onOpenComments = actions.onShowComments,
+            onOpenAgent = actions.onShowAgent.takeIf { state.hasAgent },
         )
         Spacer(modifier = Modifier.height(14.dp))
         // Crossfaded, since it changes on its own — a headset connecting renames the line under the

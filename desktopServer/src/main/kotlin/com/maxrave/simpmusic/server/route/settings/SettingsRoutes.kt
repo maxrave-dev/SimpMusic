@@ -43,6 +43,7 @@ import com.maxrave.simpmusic.server.bridge.EqualizerChangeDto
 import com.maxrave.simpmusic.server.bridge.EqualizerPresetDto
 import com.maxrave.simpmusic.server.bridge.ImportFileDto
 import com.maxrave.simpmusic.server.bridge.MINI_WINDOW_BOUNDS
+import com.maxrave.simpmusic.server.bridge.PET_PLACE
 import com.maxrave.simpmusic.server.bridge.SettingBlockedArtistDto
 import com.maxrave.simpmusic.server.bridge.SettingsAudio
 import com.maxrave.simpmusic.server.bridge.SettingsJobs
@@ -149,6 +150,12 @@ private fun Route.rowRoutes(
         val fields = bounds.split(',', limit = 5).map { it.toFloatOrNull()?.takeIf { value -> value.isFinite() } ?: throw badSetting() }
         if (fields.size != 4 || fields[2] < 200f || fields[3] < 56f) throw badSetting()
         dataStore.putString(MINI_WINDOW_BOUNDS, bounds)
+    }
+    postCommand("/pet-place") { body ->
+        val place = body.decodeBody<SettingValueDto>().value
+        // As phones keep it: from the left and from the top, and without the second it stands on the ground.
+        if (place.split(',', limit = 3).run { size > 2 || any { (it.toFloatOrNull() ?: -1f) !in 0f..1f } }) throw badSetting()
+        dataStore.putString(PET_PLACE, place)
     }
     post("/auto-download-liked") {
         val enabled = call.receiveText().decodeBody<SettingSwitchDto>().enabled

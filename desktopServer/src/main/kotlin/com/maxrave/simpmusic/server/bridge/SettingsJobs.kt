@@ -26,6 +26,7 @@ import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.AI_KILO_MODEL
 import com.maxrave.domain.manager.DataStoreManager.Values.AI_PROVIDER_KILO
+import com.maxrave.domain.manager.isKeylessAi
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.ImportProgress
@@ -136,10 +137,10 @@ internal class SettingsJobs(
         if (enabled) scope.launch { artists.syncFollowedArtistsToYouTube().collect { } }
     }
 
-    /** An empty key is the sign-out, and takes AI translation with it. Kilo translates without a key. */
+    /** An empty key is the sign-out, and takes AI translation with it, unless the provider translates without one. */
     suspend fun setAiKey(key: String) {
         dataStore.setAIApiKey(key)
-        if (key.isEmpty() && dataStore.aiProvider.first() != AI_PROVIDER_KILO) dataStore.setUseAITranslation(false)
+        if (key.isEmpty() && !isKeylessAi(dataStore.aiProvider.first())) dataStore.setUseAITranslation(false)
     }
 
     /** Leaves the library sync first, so other devices keep their history. Returns how many songs were removed. */

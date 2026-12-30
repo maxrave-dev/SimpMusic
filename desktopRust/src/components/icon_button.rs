@@ -49,6 +49,7 @@ pub struct IconButton {
     dense: bool,
     fill: bool,
     still: bool,
+    glyph: Option<AnyElement>,
     click: Option<Click>,
 }
 
@@ -70,6 +71,7 @@ impl IconButton {
             dense: false,
             fill: false,
             still: false,
+            glyph: None,
             click: None,
         }
     }
@@ -126,6 +128,11 @@ impl IconButton {
         self.still = true;
         self
     }
+    /// Something that draws itself, in the place of the icon.
+    pub fn glyph(mut self, glyph: impl IntoElement) -> Self {
+        self.glyph = Some(glyph.into_any_element());
+        self
+    }
     pub fn on_click(
         mut self,
         click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -166,15 +173,18 @@ impl RenderOnce for IconButton {
                     c.secondary_container
                 })
             })
-            .child(icon(
-                self.symbol,
-                if self.fill {
-                    (self.size - 8.).max(0.)
-                } else {
-                    self.icon_size
-                },
-                ink,
-            )); // RippleIconButton.kt:51
+            .child(self.glyph.unwrap_or_else(|| {
+                icon(
+                    self.symbol,
+                    if self.fill {
+                        (self.size - 8.).max(0.) // RippleIconButton.kt:51
+                    } else {
+                        self.icon_size
+                    },
+                    ink,
+                )
+                .into_any_element()
+            }));
         let mut control = Behavior::new(self.id.clone())
             .accessibility_label(self.label)
             .selected(self.selected)

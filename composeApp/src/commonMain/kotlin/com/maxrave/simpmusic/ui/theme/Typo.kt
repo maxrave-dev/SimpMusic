@@ -111,6 +111,8 @@ private fun Typography.scaled(scale: Float): Typography =
 private fun TextStyle.scaled(scale: Float): TextStyle =
     copy(fontSize = fontSize * scale, lineHeight = if (lineHeight.isSpecified) lineHeight * scale else lineHeight)
 
+private val MaterialTypography = Typography()
+
 @Composable
 fun typo(
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
@@ -237,7 +239,11 @@ fun typo(
                     textDirection = textDirection,
                     textAlign = textAlign,
                 ),
-            // ...
+            // Material's own size, weight and colour (none, so a button's text keeps the button's), in the app's font.
+            labelLarge = MaterialTypography.labelLarge.copy(fontFamily = fontFamily),
+            headlineSmall = MaterialTypography.headlineSmall.copy(fontFamily = fontFamily),
+            displayMedium = MaterialTypography.displayMedium.copy(fontFamily = fontFamily),
+            displaySmall = MaterialTypography.displaySmall.copy(fontFamily = fontFamily),
         )
     return typo.scaled(LocalTextScale.current)
 }

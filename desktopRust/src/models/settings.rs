@@ -131,6 +131,9 @@ pub mod keys {
         CONTRIBUTOR_EMAIL: Text = "contributor_email",
         AI_PROVIDER: Text = "ai_provider",
         AI_KEY: Secret = "ai_api_key",
+        EXA_KEY: Secret = "exa_api_key",
+        AGENT_INSTRUCTIONS: Text = "agent_instructions",
+        AGENT_PET: Switch = "agent_pet",
         AI_MODEL: Text = "custom_model_id",
         AI_BASE_URL: Text = "custom_openai_base_url",
         AI_HEADERS: Secret = "custom_openai_headers",
@@ -181,14 +184,17 @@ pub struct Settings {
     /// Hot reload can put this window over a server from before AI apps.
     #[serde(default)]
     pub ai_tools: AiTools,
+    /// Newest first.
+    pub memories: Vec<Memory>,
 }
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiTools {
-    pub enabled: bool,
-    pub library: bool,
-    pub history: bool,
+    /// AI apps, from outside.
+    pub apps: Allowance,
+    /// The agent inside the app.
+    pub agent: Allowance,
     pub other_devices: bool,
     pub door: AiDoor,
     pub port: u16,
@@ -198,6 +204,52 @@ pub struct AiTools {
     pub arguments: Vec<String>,
     pub last_caller: Option<String>,
     pub last_call_at: Option<i64>,
+}
+
+/// What one of them may do: what it reads, and what it can use.
+#[derive(Clone, Default, Deserialize)]
+pub struct Allowance {
+    pub enabled: bool,
+    pub data: Vec<Tick>,
+    pub tools: Vec<Tick>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tick {
+    /// As the server calls it.
+    pub access: String,
+    pub is_ticked: bool,
+}
+
+impl Tick {
+    pub fn name(&self) -> &str {
+        use crate::t;
+        match self.access.as_str() {
+            "library" => t!(ai_access_library),
+            "history" => t!(ai_access_history),
+            "play" => t!(ai_access_play),
+            "queue" => t!(ai_access_queue),
+            "save" => t!(ai_access_save),
+            "playlists" => t!(ai_access_playlists),
+            "sound" => t!(ai_access_sound),
+            "outputs" => t!(ai_access_outputs),
+            "view" => t!(ai_access_view),
+            other => other,
+        }
+    }
+}
+
+/// One thing the agent remembers about the user.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Memory {
+    pub id: i64,
+    /// "likes" or "asked".
+    pub kind: String,
+    pub text: String,
+    /// Milliseconds since 1970.
+    pub created_at: i64,
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -214,7 +266,7 @@ pub enum AiDoor {
 impl AiTools {
     /// Whether other devices may connect. How far the door is says `door`.
     pub fn is_open(&self) -> bool {
-        self.enabled && self.other_devices
+        self.apps.enabled && self.other_devices
     }
 }
 
@@ -428,7 +480,12 @@ mod tests {
     #[test]
     fn a_secret_has_no_value_to_read() {
         let table = table();
-        for key in ["proxy_password", "custom_openai_headers", "ai_api_key"] {
+        for key in [
+            "proxy_password",
+            "custom_openai_headers",
+            "ai_api_key",
+            "exa_api_key",
+        ] {
             assert_eq!(table[key].0, "secret", "{key}");
         }
         let source = include_str!(

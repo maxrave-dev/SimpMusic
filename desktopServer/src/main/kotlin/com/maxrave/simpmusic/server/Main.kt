@@ -26,6 +26,7 @@ import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.data.library.LibraryEdits
 import com.maxrave.data.mediaservice.QueueStarter
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.OnDeviceAi
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.notification.DesktopNotificationManager
 import com.maxrave.domain.repository.AccountRepository
@@ -45,6 +46,7 @@ import com.maxrave.simpmusic.server.bridge.Accounts
 import com.maxrave.simpmusic.server.bridge.AiDoor
 import com.maxrave.simpmusic.server.bridge.AiProgram
 import com.maxrave.simpmusic.server.bridge.AppNotifications
+import com.maxrave.simpmusic.server.bridge.AppleModelProgram
 import com.maxrave.simpmusic.server.bridge.Duties
 import com.maxrave.simpmusic.server.bridge.Menus
 import com.maxrave.simpmusic.server.bridge.PlayerBridge
@@ -64,6 +66,8 @@ import com.maxrave.simpmusic.server.route.account.roomRoutes
 import com.maxrave.simpmusic.server.route.account.syncEvents
 import com.maxrave.simpmusic.server.route.account.syncRoutes
 import com.maxrave.simpmusic.server.route.aiGates
+import com.maxrave.simpmusic.server.route.agentEvents
+import com.maxrave.simpmusic.server.route.agentRoutes
 import com.maxrave.simpmusic.server.route.aiToolRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
 import com.maxrave.simpmusic.server.route.page.albumRoutes
@@ -140,6 +144,15 @@ private const val MAIN_CLASS = "com.maxrave.simpmusic.server.MainKt"
 private object Main
 
 /**
+ * The program that reaches Apple's own model. The app names it on Macs with Apple Silicon alone, and the model is there
+ * from macOS 26 on, which a Java older than it calls 16.
+ */
+private fun appleModel(): AppleModelProgram? =
+    System.getenv("SIMPMUSIC_APPLE_MODEL")
+        ?.takeIf { (System.getProperty("os.version").substringBefore('.').toIntOrNull() ?: 0) >= 16 }
+        ?.let { AppleModelProgram(it) }
+
+/**
  * Waits for the server of an app that crashed or was killed a moment ago, which still saves its queue. It only looks:
  * [SingleInstanceManager] brings the app that has the lock to the front each time it is asked.
  */
@@ -197,6 +210,8 @@ fun main() {
     MpvVideoFrameSource.publishesFrames = false
     // The system keeps the file in memory as well, where it is free to take it back.
     databaseCacheKb = 256
+    val appleModel = appleModel()
+    OnDeviceAi.model = appleModel
     val koin =
         startKoin {
             loadAllModules(identity)
@@ -247,7 +262,12 @@ fun main() {
         }
     // Ctrl+C in a terminal and a computer that shuts down end this process along with the app. The queue is saved
     // then too: whichever of the two comes second waits for the first, though never for a thread that hangs.
-    Runtime.getRuntime().addShutdownHook(Thread { if (savesWhenEnded) thread(isDaemon = true) { end.value }.join(5_000) })
+    Runtime.getRuntime().addShutdownHook(
+        Thread {
+            appleModel?.close()
+            if (savesWhenEnded) thread(isDaemon = true) { end.value }.join(5_000)
+        },
+    )
     try {
         System.`in`.transferTo(OutputStream.nullOutputStream())
     } finally {
@@ -299,6 +319,7 @@ private fun Application.serverRoutes(
             homeEvents(dataStore, koin.get()),
             notifications.posted,
             aiDoor.events,
+            agentEvents(koin.get(), koin.get(), koin.get(), dataStore),
         )
     val libraryEdits = koin.get<LibraryEdits>()
     val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room, libraryEdits)
@@ -314,7 +335,7 @@ private fun Application.serverRoutes(
         libraryRoutes(common, songs, albums, artists, podcasts, playlists, localPlaylists, analytics, room, dataStore, accountRepository)
         val handler = koin.get<MediaPlayerHandler>()
         val jobs = SettingsJobs(dataStore, songs, artists, common, koin.get(), koin.get(), koin.get(), aiDoor)
-        val pages = SettingsPages(dataStore, koin.get(), koin.get(), koin.get(), koin.get(), handler, jobs, aiDoor)
+        val pages = SettingsPages(dataStore, koin.get(), koin.get(), koin.get(), koin.get(), handler, jobs, aiDoor, koin.get())
         val audio = SettingsAudio(dataStore, koin.get(), handler.player)
         settingsRoutes(dataStore, handler, jobs, pages, audio, koin.get(), common, koin.get(), koin.get(), koin.get(), koin.get())
         accountRoutes(accounts)
@@ -337,6 +358,7 @@ private fun Application.serverRoutes(
         analyticsRoutes(analytics, songs, artists, albums, dataStore, accountRepository)
         tasteRoutes(taste, analytics, songs, artists, albums, dataStore)
         aiToolRoutes(koin.get(), aiDoor)
+        agentRoutes(koin.get(), koin.get(), koin.get(), koin.get(), dataStore)
         eventRoutes(bridge, preferences, libraryEvents, menus)
     }
 }

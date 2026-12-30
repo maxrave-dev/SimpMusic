@@ -194,6 +194,8 @@ internal data class PreferencesDto(
     val animatedLyricsBackground: Boolean = false,
     val lyricsBackgroundPulse: Boolean = false,
     val relayCovers: Boolean = false,
+    val pet: Boolean = false,
+    val petPlace: String = "",
 ) : ServerEvent
 
 @Serializable
@@ -426,6 +428,102 @@ internal data class AiChangeDto(val caller: String, val change: String, val coun
 @Serializable
 @SerialName("ai_view")
 internal data class AiViewDto(val kind: String, val id: String?) : ServerEvent
+
+/**
+ * The agent's chat, all of it whenever something in it changes. [mood], [doing] and [problem] are an AgentMood, an
+ * AgentDeed and an AgentProblem in lower case. [provider] is what the AI's company calls itself, null for an endpoint
+ * of the user's own.
+ */
+@Serializable
+@SerialName("agent")
+internal data class AgentDto(
+    val isOn: Boolean,
+    val isSetUp: Boolean,
+    val provider: String?,
+    val mood: String,
+    val doing: String?,
+    /** How many of how many songs a playlist has got so far, while it is at that. */
+    val adding: AgentAddingDto?,
+    /** The one it looks after. */
+    val run: AgentRunDto?,
+    val problem: String?,
+    /** What the provider said about it. */
+    val said: String?,
+    val isUnseen: Boolean,
+    val lines: List<AgentLineDto>,
+) : ServerEvent
+
+@Serializable
+internal data class AgentAddingDto(val done: Int, val total: Int)
+
+@Serializable
+internal sealed interface AgentLineDto
+
+@Serializable
+@SerialName("asked")
+internal data class AgentAskedDto(val id: Long, val text: String) : AgentLineDto
+
+@Serializable
+@SerialName("said")
+internal data class AgentSaidDto(val id: Long, val text: String) : AgentLineDto
+
+/** [deed] is an AgentDeed in lower case. */
+@Serializable
+@SerialName("did")
+internal data class AgentDidDto(val id: Long, val deed: String) : AgentLineDto
+
+@Serializable
+@SerialName("songs")
+internal data class AgentSongsDto(val id: Long, val songs: List<Track>, val isSaved: Boolean) : AgentLineDto
+
+@Serializable
+@SerialName("remembered")
+internal data class AgentRememberedDto(val id: Long, val text: String, val isUndone: Boolean) : AgentLineDto
+
+@Serializable
+@SerialName("run")
+internal data class AgentRunLineDto(val id: Long, val run: AgentRunDto, val isSaved: Boolean) : AgentLineDto
+
+/** Times are milliseconds since 1970; a null [until] is no end, a null [endedAt] goes on. [played] counts songs. */
+@Serializable
+internal data class AgentRunDto(
+    val id: Long,
+    val title: String,
+    val startedAt: Long,
+    val until: Long?,
+    val endedAt: Long?,
+    val played: Int,
+    val events: List<AgentRunEventDto>,
+)
+
+/** [kind] is an AgentRunEvent.Kind in lower case. */
+@Serializable
+internal data class AgentRunEventDto(val at: Long, val kind: String, val count: Int, val note: String?, val covers: List<String>)
+
+/** What an empty chat suggests out of the listening history. [moment] is a DayMoment in lower case, a null [until] is no end. */
+@Serializable
+internal data class AgentSuggestionsDto(val moment: String, val until: Long?, val artist: String?, val genre: String?)
+
+/** The change to a playlist that waits for the user, null while none does. */
+@Serializable
+@SerialName("ai_preview")
+internal data class AiPreviewChangeDto(val preview: AiPreviewDto?) : ServerEvent
+
+/** [isAgent]: shown in the agent's chat, any other in a dialog that names the [caller]. [kind] is an AiPreviewKind in lower case. */
+@Serializable
+internal data class AiPreviewDto(
+    val id: Long,
+    val isAgent: Boolean,
+    val caller: String,
+    val kind: String,
+    val name: String,
+    val newName: String?,
+    /** Of a move: the song it is to come after, null for the top. */
+    val after: String?,
+    val songs: List<Track>,
+    val total: Int,
+    val canLeaveOut: Boolean,
+)
 
 /** An AI app has added songs to the playlist [id], taken them out of it or moved them in it. */
 @Serializable

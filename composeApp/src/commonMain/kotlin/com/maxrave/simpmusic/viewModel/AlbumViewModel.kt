@@ -42,6 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
@@ -63,6 +64,13 @@ class AlbumViewModel(
 
     private var job: Job? = null
     private var collectDownloadStateJob: Job? = null
+
+    init {
+        whenAgentSaves {
+            val row = albumRepository.getAlbum(uiState.value.browseId).firstOrNull()
+            _uiState.update { if (row != null && it.browseId == row.browseId) it.copy(liked = row.liked) else it }
+        }
+    }
 
     fun updateBrowseId(browseId: String) {
         viewModelScope.launch {

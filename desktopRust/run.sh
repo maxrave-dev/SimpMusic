@@ -1,11 +1,12 @@
 #!/bin/bash
-# Runs the Rust Desktop app on a COPY of your SimpMusic data, never on ~/.simpmusic itself:
+# Runs the Rust Desktop app. Hot reload works on your own data in ~/.simpmusic, everything else on a COPY of it:
 # the server may upgrade the database, and an older installed SimpMusic could not open it afterwards.
 #
 #   desktopRust/run.sh            build the Kotlin server if it changed, then run
 #   desktopRust/run.sh --fresh    start over from a new copy of your data
 #   desktopRust/run.sh --empty    start over signed out, with no library
-#   desktopRust/run.sh --hot      hot reload: every change of the Rust code is in the window seconds later, music goes on
+#   desktopRust/run.sh --hot      hot reload on ~/.simpmusic: every change of the Rust code is in the window seconds later,
+#                                 music goes on. With --fresh or --empty it takes the copy.
 #   desktopRust/run.sh --gallery [--shots DIRECTORY]   standalone design system gallery
 #   desktopRust/run.sh --compare   render Compose reference and open the comparison report
 set -euo pipefail
@@ -70,9 +71,11 @@ for arg in "$@"; do
     --hot) hot=yes prebuilt=no ;;
     --fresh) data=copy ;;
     --empty) data=empty ;;
-    *) sed -n '2,10p' desktopRust/run.sh; exit 1 ;;
+    *) sed -n '2,11p' desktopRust/run.sh; exit 1 ;;
   esac
 done
+own=no
+if [ $hot = yes ] && [ $data = keep ]; then own=yes; fi
 
 # Closing its window only hides SimpMusic in the menu bar or tray; it still holds the data and the lock.
 if pgrep -xi simpmusic >/dev/null || pgrep -f 'com\.maxrave\.simpmusic\.MainKt' >/dev/null; then
@@ -161,6 +164,15 @@ if [ $prebuilt = no ]; then
 elif [ -x desktopRust/prebuilt/simpmusic-mcp ]; then
   export SIMPMUSIC_MCP="$PWD/desktopRust/prebuilt/simpmusic-mcp"
 fi
+# What reaches the model of Apple Intelligence, which no Intel Mac has. The app does without it as well.
+if [ "$(uname -sm)" = "Darwin arm64" ]; then
+  apple_model="${CARGO_TARGET_DIR:-$PWD/desktopRust/target}/simpmusic-apple-model"
+  if xcode-select -p >/dev/null 2>&1 && desktopRust/apple-model/build.sh "$apple_model"; then
+    export SIMPMUSIC_APPLE_MODEL="$apple_model"
+  else
+    echo "simpmusic-apple-model did not build: there is no Apple Intelligence in this run." >&2
+  fi
+fi
 
 home="$HOME/Library/SimpMusicRustTest"
 if [ "$(uname -s)" != Darwin ]; then home="${XDG_DATA_HOME:-$HOME/.local/share}/SimpMusicRustTest"; fi
@@ -171,7 +183,10 @@ if [ "$data" != keep ]; then
   else rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/simpmusic-last-start"
   fi
 fi
-if [ ! -d "$home" ]; then
+if [ $own = yes ]; then
+  export SIMPMUSIC_HOT_KEEP_DB="$PWD/desktopRust/keep_db.sh"
+  "$SIMPMUSIC_HOT_KEEP_DB"
+elif [ ! -d "$home" ]; then
   # Moved into place once complete, so an interrupted copy is never mistaken for your library.
   rm -rf "$home.partial"
   mkdir -p "$home.partial/.simpmusic"
@@ -204,8 +219,10 @@ if [ -n "${JAVA_HOME:-}" ]; then
   fi
   if "$named/bin/SimpMusic Server" -version >/dev/null 2>&1; then export JAVA_HOME="$named"; fi
 fi
-# Quoted for the JVM, which splits this at spaces.
-export JAVA_TOOL_OPTIONS="\"-Duser.home=$home\""
+if [ $own = no ]; then
+  # Quoted for the JVM, which splits this at spaces.
+  export JAVA_TOOL_OPTIONS="\"-Duser.home=$home\""
+fi
 
 if [ $prebuilt = yes ]; then
   desktopRust/prebuilt/simpmusic-desktop-rust --prepare

@@ -39,7 +39,7 @@ use tokio::{
 };
 
 pub const OFF: &str =
-    "AI apps are turned off in SimpMusic. Turn them on in SimpMusic: Settings, AI apps.";
+    "AI apps are turned off in SimpMusic. Turn them on in SimpMusic: Settings, AI.";
 pub const STOPPED: &str = "SimpMusic stopped answering. Try again.";
 const BROKEN: &str = "SimpMusic could not read the AI apps file.";
 const NOT_STARTED: &str = "SimpMusic did not start. Open it and try again.";
@@ -58,7 +58,8 @@ pub struct Timing {
 impl Default for Timing {
     fn default() -> Self {
         Self {
-            deadline: Duration::from_secs(50),
+            // AI apps give up after a minute. The user has 45 seconds of it to answer what a change asks.
+            deadline: Duration::from_secs(58),
             startup: Duration::from_secs(20),
             poll: Duration::from_millis(250),
             watch: Duration::from_secs(2),
@@ -375,10 +376,8 @@ impl Link {
         let mut request = self.post("/ai-tools/call", call)?;
         let headers = request.headers_mut();
         headers.insert(header::AUTHORIZATION, self.auth.clone());
-        headers.insert(
-            header::CONNECTION,
-            header::HeaderValue::from_static("close"),
-        );
+        // No "Connection: close": Ktor reads no further then, and never finds out that this end has hung up. The link
+        // ends with this function, and a change that still waits for the user's yes has to go with it.
         let response = self
             .sender
             .send_request(request)

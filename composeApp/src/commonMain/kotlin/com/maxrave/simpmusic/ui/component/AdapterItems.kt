@@ -936,7 +936,8 @@ fun QuickPicksItem(
                         .build(),
                 placeholder = rememberHolderPainter(),
                 contentDescription = stringResource(Res.string.description),
-                contentScale = ContentScale.Crop,
+                // As the rows of the search have it: a video whole, in the middle of the square.
+                contentScale = ContentScale.FillWidth,
                 modifier =
                     Modifier
                         .align(Alignment.CenterVertically)

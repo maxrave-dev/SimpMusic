@@ -42,9 +42,12 @@ private const val DOT_DELAY_MS = 160
 private val Rise = CubicBezierEasing(0.3f, 0f, 0.2f, 1f)
 private val Fall = CubicBezierEasing(0.5f, 0f, 0.6f, 1f)
 
-/** Three dots that hop one after the other, for as long as something loads. */
+/** Three dots that hop one after the other, for as long as something loads. [scale] makes all of it smaller. */
 @Composable
-fun CenterLoadingBox(modifier: Modifier) {
+fun CenterLoadingBox(
+    modifier: Modifier,
+    scale: Float = 1f,
+) {
     val transition = rememberInfiniteTransition(label = "Loading dots")
     val hops =
         List(3) { index ->
@@ -70,11 +73,11 @@ fun CenterLoadingBox(modifier: Modifier) {
         Canvas(
             modifier =
                 Modifier
-                    .size(width = 44.dp, height = 24.dp)
+                    .size(width = 44.dp * scale, height = 24.dp * scale)
                     .align(Alignment.Center)
                     .progressSemantics(),
         ) {
-            val dot = 8.dp.toPx()
+            val dot = 8.dp.toPx() * scale
             hops.forEachIndexed { index, hop ->
                 // The dots rest a little under the middle, so the wave as a whole looks centred.
                 val rest = Offset(center.x + (index - 1) * dot * 2.18f, center.y + dot * 0.3f)

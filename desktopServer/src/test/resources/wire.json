@@ -94,6 +94,342 @@
             ".row"
         ]
     },
+    "AgentAddingDto": {
+        "sample": {
+            "done": 1,
+            "total": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentAskedDto": {
+        "sample": {
+            "type": "asked",
+            "id": 1,
+            "text": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentDidDto": {
+        "sample": {
+            "type": "did",
+            "id": 1,
+            "deed": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentDto": {
+        "sample": {
+            "type": "agent",
+            "isOn": true,
+            "isSetUp": true,
+            "provider": "2026-12-25T10:00:00",
+            "mood": "2026-12-25T10:00:00",
+            "doing": "2026-12-25T10:00:00",
+            "adding": {
+                "done": 1,
+                "total": 1
+            },
+            "run": {
+                "id": 1,
+                "title": "2026-12-25T10:00:00",
+                "startedAt": 1,
+                "until": 1,
+                "endedAt": 1,
+                "played": 1,
+                "events": [
+                    {
+                        "at": 1,
+                        "kind": "2026-12-25T10:00:00",
+                        "count": 1,
+                        "note": "2026-12-25T10:00:00",
+                        "covers": [
+                            "2026-12-25T10:00:00"
+                        ]
+                    }
+                ]
+            },
+            "problem": "2026-12-25T10:00:00",
+            "said": "2026-12-25T10:00:00",
+            "isUnseen": true,
+            "lines": [
+                {
+                    "type": "asked",
+                    "id": 1,
+                    "text": "2026-12-25T10:00:00"
+                }
+            ]
+        },
+        "optional": [],
+        "nullable": [
+            ".provider",
+            ".doing",
+            ".adding",
+            ".run",
+            ".run.until",
+            ".run.endedAt",
+            ".run.events.[].note",
+            ".problem",
+            ".said"
+        ]
+    },
+    "AgentLineIdDto": {
+        "sample": {
+            "line": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentMemoryDto": {
+        "sample": {
+            "id": 1,
+            "kind": "2026-12-25T10:00:00",
+            "text": "2026-12-25T10:00:00",
+            "createdAt": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentMemoryIdDto": {
+        "sample": {
+            "id": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentPlayDto": {
+        "sample": {
+            "line": 1,
+            "index": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentRememberedDto": {
+        "sample": {
+            "type": "remembered",
+            "id": 1,
+            "text": "2026-12-25T10:00:00",
+            "isUndone": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentRunDto": {
+        "sample": {
+            "id": 1,
+            "title": "2026-12-25T10:00:00",
+            "startedAt": 1,
+            "until": 1,
+            "endedAt": 1,
+            "played": 1,
+            "events": [
+                {
+                    "at": 1,
+                    "kind": "2026-12-25T10:00:00",
+                    "count": 1,
+                    "note": "2026-12-25T10:00:00",
+                    "covers": [
+                        "2026-12-25T10:00:00"
+                    ]
+                }
+            ]
+        },
+        "optional": [],
+        "nullable": [
+            ".until",
+            ".endedAt",
+            ".events.[].note"
+        ]
+    },
+    "AgentRunEventDto": {
+        "sample": {
+            "at": 1,
+            "kind": "2026-12-25T10:00:00",
+            "count": 1,
+            "note": "2026-12-25T10:00:00",
+            "covers": [
+                "2026-12-25T10:00:00"
+            ]
+        },
+        "optional": [],
+        "nullable": [
+            ".note"
+        ]
+    },
+    "AgentRunLineDto": {
+        "sample": {
+            "type": "run",
+            "id": 1,
+            "run": {
+                "id": 1,
+                "title": "2026-12-25T10:00:00",
+                "startedAt": 1,
+                "until": 1,
+                "endedAt": 1,
+                "played": 1,
+                "events": [
+                    {
+                        "at": 1,
+                        "kind": "2026-12-25T10:00:00",
+                        "count": 1,
+                        "note": "2026-12-25T10:00:00",
+                        "covers": [
+                            "2026-12-25T10:00:00"
+                        ]
+                    }
+                ]
+            },
+            "isSaved": true
+        },
+        "optional": [],
+        "nullable": [
+            ".run.until",
+            ".run.endedAt",
+            ".run.events.[].note"
+        ]
+    },
+    "AgentSaidDto": {
+        "sample": {
+            "type": "said",
+            "id": 1,
+            "text": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AgentSongsDto": {
+        "sample": {
+            "type": "songs",
+            "id": 1,
+            "songs": [
+                {
+                    "album": {
+                        "id": "2026-12-25T10:00:00",
+                        "name": "2026-12-25T10:00:00"
+                    },
+                    "artists": [
+                        {
+                            "id": "2026-12-25T10:00:00",
+                            "name": "2026-12-25T10:00:00"
+                        }
+                    ],
+                    "duration": "2026-12-25T10:00:00",
+                    "durationSeconds": 1,
+                    "isAvailable": true,
+                    "isExplicit": true,
+                    "likeStatus": "2026-12-25T10:00:00",
+                    "thumbnails": [
+                        {
+                            "height": 1,
+                            "url": "2026-12-25T10:00:00",
+                            "width": 1
+                        }
+                    ],
+                    "title": "2026-12-25T10:00:00",
+                    "videoId": "2026-12-25T10:00:00",
+                    "videoType": "2026-12-25T10:00:00",
+                    "category": "2026-12-25T10:00:00",
+                    "feedbackTokens": {
+                        "add": "2026-12-25T10:00:00",
+                        "remove": "2026-12-25T10:00:00"
+                    },
+                    "resultType": "2026-12-25T10:00:00",
+                    "year": "2026-12-25T10:00:00",
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
+                }
+            ],
+            "isSaved": true
+        },
+        "optional": [
+            ".songs.[].year",
+            ".songs.[].views",
+            ".songs.[].queueSource",
+            ".songs.[].rowId"
+        ],
+        "nullable": [
+            ".songs.[].album",
+            ".songs.[].artists",
+            ".songs.[].artists.[].id",
+            ".songs.[].duration",
+            ".songs.[].durationSeconds",
+            ".songs.[].likeStatus",
+            ".songs.[].thumbnails",
+            ".songs.[].videoType",
+            ".songs.[].category",
+            ".songs.[].feedbackTokens",
+            ".songs.[].feedbackTokens.add",
+            ".songs.[].feedbackTokens.remove",
+            ".songs.[].resultType",
+            ".songs.[].year",
+            ".songs.[].views"
+        ]
+    },
+    "AgentSuggestionsDto": {
+        "sample": {
+            "moment": "2026-12-25T10:00:00",
+            "until": 1,
+            "artist": "2026-12-25T10:00:00",
+            "genre": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": [
+            ".until",
+            ".artist",
+            ".genre"
+        ]
+    },
+    "AgentTextDto": {
+        "sample": {
+            "text": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AiAllowanceChoiceDto": {
+        "sample": {
+            "enabled": true,
+            "data": [
+                "2026-12-25T10:00:00"
+            ],
+            "tools": [
+                "2026-12-25T10:00:00"
+            ]
+        },
+        "optional": [
+            ".enabled",
+            ".data",
+            ".tools"
+        ],
+        "nullable": [
+            ".enabled",
+            ".data",
+            ".tools"
+        ]
+    },
+    "AiAllowanceDto": {
+        "sample": {
+            "enabled": true,
+            "data": [
+                {
+                    "access": "2026-12-25T10:00:00",
+                    "isTicked": true
+                }
+            ],
+            "tools": [
+                {
+                    "access": "2026-12-25T10:00:00",
+                    "isTicked": true
+                }
+            ]
+        },
+        "optional": [],
+        "nullable": []
+    },
     "AiAnswerDto": {
         "sample": {
             "text": "2026-12-25T10:00:00",
@@ -132,6 +468,181 @@
         "optional": [],
         "nullable": []
     },
+    "AiPreviewAnswerDto": {
+        "sample": {
+            "id": 1,
+            "accepted": true,
+            "name": "2026-12-25T10:00:00",
+            "without": [
+                1
+            ]
+        },
+        "optional": [
+            ".name",
+            ".without"
+        ],
+        "nullable": [
+            ".name"
+        ]
+    },
+    "AiPreviewChangeDto": {
+        "sample": {
+            "type": "ai_preview",
+            "preview": {
+                "id": 1,
+                "isAgent": true,
+                "caller": "2026-12-25T10:00:00",
+                "kind": "2026-12-25T10:00:00",
+                "name": "2026-12-25T10:00:00",
+                "newName": "2026-12-25T10:00:00",
+                "after": "2026-12-25T10:00:00",
+                "songs": [
+                    {
+                        "album": {
+                            "id": "2026-12-25T10:00:00",
+                            "name": "2026-12-25T10:00:00"
+                        },
+                        "artists": [
+                            {
+                                "id": "2026-12-25T10:00:00",
+                                "name": "2026-12-25T10:00:00"
+                            }
+                        ],
+                        "duration": "2026-12-25T10:00:00",
+                        "durationSeconds": 1,
+                        "isAvailable": true,
+                        "isExplicit": true,
+                        "likeStatus": "2026-12-25T10:00:00",
+                        "thumbnails": [
+                            {
+                                "height": 1,
+                                "url": "2026-12-25T10:00:00",
+                                "width": 1
+                            }
+                        ],
+                        "title": "2026-12-25T10:00:00",
+                        "videoId": "2026-12-25T10:00:00",
+                        "videoType": "2026-12-25T10:00:00",
+                        "category": "2026-12-25T10:00:00",
+                        "feedbackTokens": {
+                            "add": "2026-12-25T10:00:00",
+                            "remove": "2026-12-25T10:00:00"
+                        },
+                        "resultType": "2026-12-25T10:00:00",
+                        "year": "2026-12-25T10:00:00",
+                        "views": "2026-12-25T10:00:00",
+                        "queueSource": "QUEUED",
+                        "rowId": 1
+                    }
+                ],
+                "total": 1,
+                "canLeaveOut": true
+            }
+        },
+        "optional": [
+            ".preview.songs.[].year",
+            ".preview.songs.[].views",
+            ".preview.songs.[].queueSource",
+            ".preview.songs.[].rowId"
+        ],
+        "nullable": [
+            ".preview",
+            ".preview.newName",
+            ".preview.after",
+            ".preview.songs.[].album",
+            ".preview.songs.[].artists",
+            ".preview.songs.[].artists.[].id",
+            ".preview.songs.[].duration",
+            ".preview.songs.[].durationSeconds",
+            ".preview.songs.[].likeStatus",
+            ".preview.songs.[].thumbnails",
+            ".preview.songs.[].videoType",
+            ".preview.songs.[].category",
+            ".preview.songs.[].feedbackTokens",
+            ".preview.songs.[].feedbackTokens.add",
+            ".preview.songs.[].feedbackTokens.remove",
+            ".preview.songs.[].resultType",
+            ".preview.songs.[].year",
+            ".preview.songs.[].views"
+        ]
+    },
+    "AiPreviewDto": {
+        "sample": {
+            "id": 1,
+            "isAgent": true,
+            "caller": "2026-12-25T10:00:00",
+            "kind": "2026-12-25T10:00:00",
+            "name": "2026-12-25T10:00:00",
+            "newName": "2026-12-25T10:00:00",
+            "after": "2026-12-25T10:00:00",
+            "songs": [
+                {
+                    "album": {
+                        "id": "2026-12-25T10:00:00",
+                        "name": "2026-12-25T10:00:00"
+                    },
+                    "artists": [
+                        {
+                            "id": "2026-12-25T10:00:00",
+                            "name": "2026-12-25T10:00:00"
+                        }
+                    ],
+                    "duration": "2026-12-25T10:00:00",
+                    "durationSeconds": 1,
+                    "isAvailable": true,
+                    "isExplicit": true,
+                    "likeStatus": "2026-12-25T10:00:00",
+                    "thumbnails": [
+                        {
+                            "height": 1,
+                            "url": "2026-12-25T10:00:00",
+                            "width": 1
+                        }
+                    ],
+                    "title": "2026-12-25T10:00:00",
+                    "videoId": "2026-12-25T10:00:00",
+                    "videoType": "2026-12-25T10:00:00",
+                    "category": "2026-12-25T10:00:00",
+                    "feedbackTokens": {
+                        "add": "2026-12-25T10:00:00",
+                        "remove": "2026-12-25T10:00:00"
+                    },
+                    "resultType": "2026-12-25T10:00:00",
+                    "year": "2026-12-25T10:00:00",
+                    "views": "2026-12-25T10:00:00",
+                    "queueSource": "QUEUED",
+                    "rowId": 1
+                }
+            ],
+            "total": 1,
+            "canLeaveOut": true
+        },
+        "optional": [
+            ".songs.[].year",
+            ".songs.[].views",
+            ".songs.[].queueSource",
+            ".songs.[].rowId"
+        ],
+        "nullable": [
+            ".newName",
+            ".after",
+            ".songs.[].album",
+            ".songs.[].artists",
+            ".songs.[].artists.[].id",
+            ".songs.[].duration",
+            ".songs.[].durationSeconds",
+            ".songs.[].likeStatus",
+            ".songs.[].thumbnails",
+            ".songs.[].videoType",
+            ".songs.[].category",
+            ".songs.[].feedbackTokens",
+            ".songs.[].feedbackTokens.add",
+            ".songs.[].feedbackTokens.remove",
+            ".songs.[].resultType",
+            ".songs.[].year",
+            ".songs.[].views"
+        ]
+    },
     "AiProofDto": {
         "sample": {
             "run": "2026-12-25T10:00:00",
@@ -140,31 +651,89 @@
         "optional": [],
         "nullable": []
     },
+    "AiTickDto": {
+        "sample": {
+            "access": "2026-12-25T10:00:00",
+            "isTicked": true
+        },
+        "optional": [],
+        "nullable": []
+    },
     "AiToolsChoiceDto": {
         "sample": {
-            "enabled": true,
-            "library": true,
-            "history": true,
+            "apps": {
+                "enabled": true,
+                "data": [
+                    "2026-12-25T10:00:00"
+                ],
+                "tools": [
+                    "2026-12-25T10:00:00"
+                ]
+            },
+            "agent": {
+                "enabled": true,
+                "data": [
+                    "2026-12-25T10:00:00"
+                ],
+                "tools": [
+                    "2026-12-25T10:00:00"
+                ]
+            },
             "otherDevices": true
         },
         "optional": [
-            ".enabled",
-            ".library",
-            ".history",
+            ".apps",
+            ".apps.enabled",
+            ".apps.data",
+            ".apps.tools",
+            ".agent",
+            ".agent.enabled",
+            ".agent.data",
+            ".agent.tools",
             ".otherDevices"
         ],
         "nullable": [
-            ".enabled",
-            ".library",
-            ".history",
+            ".apps.enabled",
+            ".apps.data",
+            ".apps.tools",
+            ".agent.enabled",
+            ".agent.data",
+            ".agent.tools",
             ".otherDevices"
         ]
     },
     "AiToolsDto": {
         "sample": {
-            "enabled": true,
-            "library": true,
-            "history": true,
+            "apps": {
+                "enabled": true,
+                "data": [
+                    {
+                        "access": "2026-12-25T10:00:00",
+                        "isTicked": true
+                    }
+                ],
+                "tools": [
+                    {
+                        "access": "2026-12-25T10:00:00",
+                        "isTicked": true
+                    }
+                ]
+            },
+            "agent": {
+                "enabled": true,
+                "data": [
+                    {
+                        "access": "2026-12-25T10:00:00",
+                        "isTicked": true
+                    }
+                ],
+                "tools": [
+                    {
+                        "access": "2026-12-25T10:00:00",
+                        "isTicked": true
+                    }
+                ]
+            },
             "otherDevices": true,
             "door": "off",
             "port": 1,
@@ -4706,7 +5275,9 @@
             "signedIn": true,
             "animatedLyricsBackground": true,
             "lyricsBackgroundPulse": true,
-            "relayCovers": true
+            "relayCovers": true,
+            "pet": true,
+            "petPlace": "2026-12-25T10:00:00"
         },
         "optional": [
             ".lyricsOffsetMs",
@@ -4715,7 +5286,9 @@
             ".signedIn",
             ".animatedLyricsBackground",
             ".lyricsBackgroundPulse",
-            ".relayCovers"
+            ".relayCovers",
+            ".pet",
+            ".petPlace"
         ],
         "nullable": []
     },
@@ -5726,9 +6299,36 @@
                 "message": "2026-12-25T10:00:00"
             },
             "aiTools": {
-                "enabled": true,
-                "library": true,
-                "history": true,
+                "apps": {
+                    "enabled": true,
+                    "data": [
+                        {
+                            "access": "2026-12-25T10:00:00",
+                            "isTicked": true
+                        }
+                    ],
+                    "tools": [
+                        {
+                            "access": "2026-12-25T10:00:00",
+                            "isTicked": true
+                        }
+                    ]
+                },
+                "agent": {
+                    "enabled": true,
+                    "data": [
+                        {
+                            "access": "2026-12-25T10:00:00",
+                            "isTicked": true
+                        }
+                    ],
+                    "tools": [
+                        {
+                            "access": "2026-12-25T10:00:00",
+                            "isTicked": true
+                        }
+                    ]
+                },
                 "otherDevices": true,
                 "door": "off",
                 "port": 1,
@@ -5743,6 +6343,14 @@
                 "lastCaller": "2026-12-25T10:00:00",
                 "lastCallAt": 1
             },
+            "memories": [
+                {
+                    "id": 1,
+                    "kind": "2026-12-25T10:00:00",
+                    "text": "2026-12-25T10:00:00",
+                    "createdAt": 1
+                }
+            ],
             "options": {
                 "languages": [
                     {

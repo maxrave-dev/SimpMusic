@@ -34,6 +34,7 @@ use super::{
 };
 use crate::{
     artwork::Picture,
+    components::agent_mark::AgentMark,
     effects,
     icons::Icon,
     t,
@@ -582,6 +583,7 @@ pub enum PlayerAction {
     Info,
     Output,
     Comments,
+    Agent,
     AddToPlaylist,
     Queue,
 }
@@ -593,6 +595,8 @@ type Press = Rc<dyn Fn(PlayerAction, &mut Window, &mut App)>;
 pub struct ActionRow {
     /// The device the song plays on instead of this one.
     remote: Option<SharedString>,
+    /// None while the agent is switched off.
+    agent: Option<AgentMark>,
     act: Press,
 }
 
@@ -605,13 +609,21 @@ impl ActionRow {
     ) -> Self {
         Self {
             remote,
+            agent: None,
             act: Rc::new(act),
         }
+    }
+    pub fn agent(mut self, mark: Option<AgentMark>) -> Self {
+        self.agent = mark;
+        self
     }
 }
 
 impl RenderOnce for ActionRow {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        // The panel of a narrow window has room for six of them only this close, and for no name beside them.
+        let is_narrow = window.viewport_size().width < px(824.);
+        let gap = px(if is_narrow { 8. } else { 12. });
         let act = self.act;
         let button = |id: &'static str, symbol, label, size: f32, color: Hsla, action| {
             let act = act.clone();
@@ -647,7 +659,7 @@ impl RenderOnce for ActionRow {
                     .min_w_0()
                     .flex()
                     .items_center()
-                    .gap(px(12.))
+                    .gap(gap)
                     .child(slot(Tipped::plain(button(
                         "player-info",
                         Icon::Info,
@@ -667,7 +679,7 @@ impl RenderOnce for ActionRow {
                             PlayerAction::Output,
                         ),
                     )))
-                    .children(self.remote.map(|name| {
+                    .children(self.remote.filter(|_| !is_narrow).map(|name| {
                         div().min_w_0().child(
                             Text::new(t!(playing_on_device, name))
                                 .role(Role::BodySmall)
@@ -686,14 +698,25 @@ impl RenderOnce for ActionRow {
                             white(),
                             PlayerAction::Comments,
                         ),
-                    ))),
+                    )))
+                    .children(self.agent.map(|mark| {
+                        let button = button(
+                            "player-agent",
+                            Icon::Send,
+                            t!(agent),
+                            24.,
+                            white(),
+                            PlayerAction::Agent,
+                        );
+                        slot(Tipped::plain(button.glyph(mark.ink(white()))))
+                    })),
             )
             .child(
                 div()
                     .flex()
                     .flex_shrink_0()
                     .items_center()
-                    .gap(px(12.))
+                    .gap(gap)
                     .child(slot(Tipped::plain(button(
                         "player-playlist",
                         Icon::PlaylistAdd,

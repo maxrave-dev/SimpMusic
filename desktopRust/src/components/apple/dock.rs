@@ -21,6 +21,7 @@ use super::{GUTTER, Round, Tones, secondary};
 use crate::{
     components::{
         Act,
+        agent_mark::AgentMark,
         button::Clickable,
         crossfade::{crossfade, stacked},
         guard,
@@ -38,6 +39,7 @@ use crate::{
 };
 use gpui_kit::{
     base::{Button as Behavior, TestSupportExt as _, motion::spring},
+    prelude::FluentBuilder as _,
     *,
 };
 use std::rc::Rc;
@@ -46,6 +48,8 @@ const BUTTON: f32 = 40.;
 const GLYPH: f32 = 22.;
 const SEGMENT: f32 = 64.;
 const LINE: f32 = 1.;
+/// The glyph still clear of the capsule's rounded ends.
+const NARROWEST: f32 = 36.;
 
 /// Which of its three pages the style shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,6 +67,7 @@ pub enum DockAction {
     Output,
     ListenTogether,
     Comments,
+    Agent,
 }
 
 type Pressed = Rc<dyn Fn(DockAction, &mut Window, &mut App)>;
@@ -78,22 +83,36 @@ pub struct Dock {
     pub has_lyrics: bool,
     pub in_room: bool,
     pub output: SharedString,
+    /// None while the agent is switched off.
+    pub agent: Option<AgentMark>,
     /// The room over it.
     pub top: f32,
     pub act: Pressed,
 }
 
-/// How wide each segment of the capsule is in a row this wide, and how far the row keeps from both ends of it.
-fn spread(row: f32) -> (f32, f32) {
-    let buttons = 2. * BUTTON + 2. * LINE;
-    let segment = ((row - buttons - 16.) / 3.).clamp(36., SEGMENT);
-    let edge = (row - buttons - 3. * segment) / 4.;
+/// The least row that holds the two buttons and a capsule of so many segments.
+fn least(segments: usize) -> f32 {
+    2. * BUTTON + (segments as f32 - 1.) * LINE + segments as f32 * NARROWEST
+}
+
+/// How wide each segment of the capsule is in a row this wide with so many of them, and how far the row keeps from
+/// both ends of it.
+fn spread(row: f32, segments: usize) -> (f32, f32) {
+    let count = segments as f32;
+    let buttons = 2. * BUTTON + (count - 1.) * LINE;
+    let segment = ((row - buttons - 16.) / count).clamp(NARROWEST, SEGMENT);
+    let edge = (row - buttons - count * segment) / 4.;
     (segment, edge.max(0.))
 }
 
 impl RenderOnce for Dock {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let (segment, edge) = spread(self.width - 2. * GUTTER);
+        let row = self.width - 2. * GUTTER;
+        // Without room for it the agent is left to its button on the window's bar, rather than the queue being pushed
+        // out of the row.
+        let agent = self.agent.filter(|_| row >= least(4));
+        let segments = 3 + usize::from(agent.is_some());
+        let (segment, edge) = spread(row, segments);
         let tones = self.tones;
         let act = self.act;
         let mut button = |id: &'static str, symbol, label, tab: Tab, enabled: bool| {
@@ -131,6 +150,7 @@ impl RenderOnce for Dock {
             Segment {
                 id,
                 symbol,
+                mark: None,
                 label,
                 width: segment,
                 lit,
@@ -171,7 +191,19 @@ impl RenderOnce for Dock {
                     false,
                     DockAction::Comments,
                 ),
-            ));
+            ))
+            .when_some(agent, |capsule, mark| {
+                capsule.child(line()).child(Segment {
+                    mark: Some(mark),
+                    ..part(
+                        "apple-agent",
+                        Icon::Send,
+                        t!(agent),
+                        false,
+                        DockAction::Agent,
+                    )
+                })
+            });
         let names = crossfade("apple-output-name", self.output, 300, window, cx);
         let high = Role::BodySmall
             .resolve(&Theme::current(cx), None, None)
@@ -225,6 +257,8 @@ impl RenderOnce for Dock {
 struct Segment {
     id: &'static str,
     symbol: Icon,
+    /// In the place of the symbol.
+    mark: Option<AgentMark>,
     label: &'static str,
     width: f32,
     lit: bool,
@@ -261,7 +295,10 @@ impl RenderOnce for Segment {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(self.symbol, GLYPH * swell, ink)),
+                .child(match self.mark {
+                    Some(mark) => mark.ink(ink).size(GLYPH * swell).into_any_element(),
+                    None => icon(self.symbol, GLYPH * swell, ink).into_any_element(),
+                }),
             ink: white(),
             radius: 0.,
             dense: true,
@@ -324,16 +361,19 @@ mod tests {
     fn the_capsule_gives_up_width_before_the_row_runs_out_of_it() {
         // The panel of a 1500 wide window: everything at its own size, a quarter of what is left at each end.
         let row = 441.;
-        let (segment, edge) = spread(row);
+        let (segment, edge) = spread(row, 3);
         assert_eq!(segment, SEGMENT);
         assert_eq!(edge, (row - 274.) / 4.);
-        for row in [190., 230., 266., 289., 290.] {
-            let (segment, edge) = spread(row);
-            let content = 2. * BUTTON + 2. * LINE + 3. * segment + 2. * edge;
-            assert!(
-                (36. ..=SEGMENT).contains(&segment) && content <= row,
-                "{row}: {segment}, {edge}"
-            );
+        for count in [3, 4] {
+            for row in [230., 266., 289., 290., 340., 441.] {
+                let (segment, edge) = spread(row, count);
+                let segments = count as f32;
+                let content = 2. * BUTTON + (segments - 1.) * LINE + segments * segment + 2. * edge;
+                assert!(
+                    (36. ..=SEGMENT).contains(&segment) && content <= row,
+                    "{count} in {row}: {segment}, {edge}"
+                );
+            }
         }
     }
 }

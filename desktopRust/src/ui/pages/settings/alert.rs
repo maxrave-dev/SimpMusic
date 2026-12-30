@@ -22,13 +22,15 @@
 
 use crate::{
     components::{
+        button::{Button, ButtonKind},
         dialog::{AlertDialog, DialogAction, dialog_width},
         option_list::{Marks, OptionList},
         text_field::FormField,
     },
     t,
+    theme::Theme,
 };
-use gpui_kit::*;
+use gpui_kit::{base::LayoutDirection, prelude::*, *};
 use std::rc::Rc;
 
 /// What is wrong with a value, in words; None when it can be kept.
@@ -40,6 +42,8 @@ pub struct Field {
     pub value: SharedString,
     pub masked: bool,
     pub verify: Option<Verify>,
+    /// How many characters fit into it, for a text of several lines.
+    longest: Option<usize>,
     kept: bool,
     touched: bool,
 }
@@ -51,6 +55,7 @@ impl Field {
             value: value.into(),
             masked: false,
             verify: None,
+            longest: None,
             kept: false,
             touched: false,
         }
@@ -65,6 +70,17 @@ impl Field {
         self.masked = true;
         self
     }
+    /// Room for several lines, with the count of what is typed under them.
+    pub fn long(mut self, longest: usize) -> Self {
+        self.longest = Some(longest);
+        self
+    }
+    /// How long it is, counted as the server does, and whether that fits.
+    fn count(&self) -> Option<(SharedString, bool)> {
+        let longest = self.longest?;
+        let length = self.value.trim().encode_utf16().count();
+        Some((format!("{length} / {longest}").into(), length <= longest))
+    }
     pub fn verify(
         mut self,
         fits: impl Fn(&str) -> bool + 'static,
@@ -77,6 +93,9 @@ impl Field {
         self
     }
     fn wrong(&self) -> Option<SharedString> {
+        if let Some((count, false)) = self.count() {
+            return Some(count);
+        }
         self.verify.as_ref().and_then(|verify| verify(&self.value))
     }
 }
@@ -97,6 +116,14 @@ enum Body {
     Words,
     Field(Field),
     Choice(Rc<Vec<SharedString>>, Marks),
+}
+
+impl Body {
+    fn mark_all(&mut self, mark: bool) {
+        if let Self::Choice(_, Marks::Many(chosen)) = self {
+            chosen.fill(mark);
+        }
+    }
 }
 
 /// What was in the dialog when its confirming button was pressed.
@@ -302,8 +329,15 @@ impl Alerts {
                 alerts: alerts.clone(),
             }),
             Body::Choice(options, marks) => dialog.child(move || {
+                let all = match &marks {
+                    // With two of them it would be a row for one press.
+                    Marks::Many(chosen) if chosen.len() > 2 => {
+                        Some(all_of_them(chosen, alerts.clone()))
+                    }
+                    _ => None,
+                };
                 let alerts = alerts.clone();
-                OptionList::new(
+                let list = OptionList::new(
                     format!("setting-option-{id}"),
                     options.clone(),
                     marks.clone(),
@@ -321,9 +355,59 @@ impl Alerts {
                             )
                         });
                     },
-                )
+                );
+                let taken = if all.is_some() { ALL_ROW } else { 0. };
+                div().children(all).child(list.below(taken))
             }),
         }
+    }
+}
+
+/// How high the row over a list of several is.
+const ALL_ROW: f32 = 36.;
+
+/// Marks all there is, or nothing once all of it is.
+fn all_of_them(chosen: &[bool], alerts: WeakEntity<Alerts>) -> impl IntoElement + use<> {
+    let all = chosen.iter().all(|on| *on);
+    let label = if all {
+        t!(unselect_all)
+    } else {
+        t!(select_all)
+    };
+    AllOfThem {
+        label,
+        mark: !all,
+        alerts,
+    }
+}
+
+#[derive(IntoElement)]
+struct AllOfThem {
+    label: &'static str,
+    mark: bool,
+    alerts: WeakEntity<Alerts>,
+}
+impl RenderOnce for AllOfThem {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (mark, alerts) = (self.mark, self.alerts);
+        div()
+            .h(px(ALL_ROW))
+            .flex()
+            .items_center()
+            .when(LayoutDirection::global(cx).is_rtl(), |row| {
+                row.flex_row_reverse()
+            })
+            .child(
+                Button::new("setting-all", self.label)
+                    .kind(ButtonKind::Text)
+                    .color(Theme::current(cx).scheme.on_surface)
+                    .compact()
+                    .on_click(move |_, _, cx| {
+                        let _ = alerts.update(cx, |alerts, cx| {
+                            alerts.edit(|body| body.mark_all(mark), cx);
+                        });
+                    }),
+            )
     }
 }
 
@@ -336,10 +420,11 @@ struct AlertField {
 impl RenderOnce for AlertField {
     fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
         let wrong = self.field.wrong();
+        let count = self.field.count().map(|(count, _)| count);
         let mut field = FormField::new(("setting-field", self.id), self.field.value)
             .label(self.field.label)
             .error(wrong.is_some())
-            .supporting_text(wrong.unwrap_or_default())
+            .supporting_text(wrong.or_else(|| count.clone()).unwrap_or_default())
             .on_change(move |value, _, cx| {
                 let _ = self.alerts.update(cx, |alerts, cx| {
                     alerts.edit(
@@ -355,6 +440,9 @@ impl RenderOnce for AlertField {
             });
         if self.field.masked {
             field = field.masked();
+        }
+        if count.is_some() {
+            field = field.multiline(5);
         }
         div().w(px(dialog_width(window))).py(px(6.)).child(field)
     }
@@ -394,6 +482,15 @@ mod tests {
     }
 
     #[test]
+    fn a_long_text_shows_its_length_and_is_refused_once_it_is_too_long() {
+        let field = |value: &str| Field::new("", value.to_owned()).long(5);
+        assert_eq!(field(" một \n").count(), Some(("3 / 5".into(), true)));
+        assert_eq!(typed(field("một")).as_deref(), Some("một"));
+        assert_eq!(field("một hai").wrong().as_deref(), Some("7 / 5"));
+        assert_eq!(typed(field("một hai")), None);
+    }
+
+    #[test]
     fn a_secret_left_alone_stays_and_one_emptied_goes() {
         let mut field = Field::new("", "").kept();
         assert_eq!(typed(field.clone()), None);
@@ -404,8 +501,13 @@ mod tests {
     #[test]
     fn a_choice_answers_with_what_is_marked() {
         let options = vec!["a".into(), "b".into(), "c".into()];
-        let several = Alert::several("", options.clone(), vec![true, false, true], |_, _, _| {});
+        let mut several =
+            Alert::several("", options.clone(), vec![true, false, true], |_, _, _| {});
         assert!(matches!(several.answer(), Some(Answer::Many(on)) if on == [0, 2]));
+        several.body.mark_all(true);
+        assert!(matches!(several.answer(), Some(Answer::Many(on)) if on == [0, 1, 2]));
+        several.body.mark_all(false);
+        assert!(matches!(several.answer(), Some(Answer::Many(on)) if on.is_empty()));
         let mut one = Alert::one("", options, None, |_, _, _| {});
         assert!(one.answer().is_none(), "nothing is marked yet");
         if let Body::Choice(_, marks) = &mut one.body {

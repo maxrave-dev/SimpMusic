@@ -27,6 +27,7 @@ mod comments;
 mod covers;
 pub mod expressive;
 mod info;
+pub(crate) mod loudness;
 mod output;
 mod pager;
 mod queue;
@@ -79,6 +80,7 @@ impl Global for Player {}
 
 pub(crate) fn install(cx: &mut App) -> Entity<NowPlaying> {
     let state = cx.new(|_| NowPlaying::default());
+    loudness::install(&state, cx);
     let stage = video::install(&state, cx);
     let lyrics = cx.new(|cx| PlayerLyrics::new(state.clone(), cx));
     let player = Player {

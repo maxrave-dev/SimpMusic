@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.di
 
+import com.maxrave.simpmusic.ui.component.agent.AgentDraft
 import com.maxrave.simpmusic.viewModel.AndroidAutoViewModel
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
@@ -30,6 +31,7 @@ import com.maxrave.simpmusic.viewModel.ListenTogetherViewModel
 import com.maxrave.simpmusic.viewModel.ArtistViewModel
 import com.maxrave.simpmusic.viewModel.BrowseViewModel
 import com.maxrave.simpmusic.viewModel.BrowserLoginViewModel
+import com.maxrave.simpmusic.viewModel.AgentViewModel
 import com.maxrave.simpmusic.viewModel.CommentsViewModel
 import com.maxrave.simpmusic.viewModel.FindLyricsViewModel
 import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
@@ -107,6 +109,8 @@ val viewModelModule =
         viewModel { LibrarySyncPhoneViewModel(get()) }
         viewModel { BrowserLoginViewModel(get()) }
         viewModel { CommentsViewModel(get(), get()) }
+        single { AgentDraft() }
+        viewModel { AgentViewModel(get(), get(), get(), get(), get(), get(), get()) }
         viewModel { LyricsSourcesViewModel(get()) }
         viewModel { BlockedContentViewModel(get(), get()) }
         viewModel { RecognitionHistoryViewModel(get()) }
@@ -122,6 +126,7 @@ val viewModelModule =
         }
         viewModel {
             LibraryViewModel(
+                get(),
                 get(),
                 get(),
                 get(),
@@ -168,6 +173,7 @@ val viewModelModule =
         }
         viewModel {
             SettingsViewModel(
+                get(),
                 get(),
                 get(),
                 get(),
@@ -240,6 +246,7 @@ val viewModelModule =
         }
         viewModel {
             LocalPlaylistViewModel(
+                get(),
                 get(),
                 get(),
                 get(),

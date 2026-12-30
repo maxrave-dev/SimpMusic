@@ -61,6 +61,9 @@ pub(super) struct Mark {
     pub to: Option<SharedString>,
 }
 
+/// No `_`, in which the address of a video can end.
+const ENDS_A_SENTENCE: [char; 11] = ['.', ',', ':', ';', '!', '?', '"', '\'', '*', ']', '`'];
+
 /// The addresses in a text.
 pub(super) fn addresses(text: &str) -> impl Iterator<Item = Range<usize>> {
     links(text)
@@ -100,7 +103,9 @@ fn links(text: &str) -> Vec<Link> {
                     end += ch.len_utf8();
                 }
             }
-            if end == scheme.len() {
+            // What ends the sentence an address stands in is not a part of it.
+            end = rest[..end].trim_end_matches(ENDS_A_SENTENCE).len();
+            if end <= scheme.len() {
                 end = 0;
             }
         } else {
@@ -645,6 +650,21 @@ mod tests {
             [
                 ("https://example.org/Queen_(band)", false),
                 ("1:02:03", true)
+            ]
+        );
+    }
+
+    #[::core::prelude::v1::test]
+    fn what_ends_a_sentence_is_not_a_part_of_the_address_before_it() {
+        let text = "See https://e.org/a, https://e.org/b?c=1.5; \"https://e.org/Queen_(band)!\" https://youtu.be/dQw4w9WgXc_ https://...";
+        let found: Vec<_> = addresses(text).map(|bytes| &text[bytes]).collect();
+        assert_eq!(
+            found,
+            [
+                "https://e.org/a",
+                "https://e.org/b?c=1.5",
+                "https://e.org/Queen_(band)",
+                "https://youtu.be/dQw4w9WgXc_"
             ]
         );
     }

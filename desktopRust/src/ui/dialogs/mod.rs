@@ -27,10 +27,13 @@ mod update;
 
 use self::update::Raised;
 pub(crate) use self::update::look_for_release;
-use super::session;
+use super::{agent, session};
 use crate::{
     api::{self, Client, duties::Release},
-    components::dialog::{AlertDialog, DialogAction},
+    components::{
+        agent::PreviewBody,
+        dialog::{AlertDialog, DialogAction, dialog_width},
+    },
     models::{
         player::Sleep,
         sync::{LibrarySync, LoginSync, PendingLogins},
@@ -65,7 +68,11 @@ struct Installed(Entity<Host>);
 impl Global for Installed {}
 
 pub(crate) fn install(cx: &mut App) -> Entity<Host> {
-    let host = cx.new(|_| Host::default());
+    let host = cx.new(|cx| {
+        cx.observe(&agent::state(cx), |_, _, cx| cx.notify())
+            .detach();
+        Host::default()
+    });
     cx.set_global(Installed(host.clone()));
     host
 }
@@ -141,12 +148,45 @@ impl Host {
     }
 }
 
+/// What an AI app wants to change about a playlist: nothing of it is made until the user here says so. Only an answer
+/// closes it, or the app that gives up.
+fn preview_dialog(cx: &App) -> Option<AlertDialog> {
+    let agent = agent::state(cx);
+    let state = agent.read(cx);
+    let (preview, waiting) = state.asked_from_outside()?;
+    let id = preview.id;
+    let answer = |label, accepted: bool| {
+        let agent = agent.clone();
+        DialogAction::new(label, move |_, cx| {
+            agent.update(cx, |agent, cx| agent.answer(id, accepted, cx));
+        })
+    };
+    let body = state.body(preview, cx);
+    let dialog = AlertDialog::new("ai-preview", preview.question())
+        .open(waiting)
+        .child(move || PreviewFrame(body.clone()))
+        .action(answer(t!(ai_preview_refuse), false))
+        .action(answer(preview.confirm(), true).disabled(!state.acceptable()));
+    Some(dialog)
+}
+
+/// As wide as a dialog gives it room.
+#[derive(IntoElement)]
+struct PreviewFrame(PreviewBody);
+
+impl RenderOnce for PreviewFrame {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        div().w(px(dialog_width(window))).child(self.0)
+    }
+}
+
 impl Render for Host {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .children(self.open.iter().cloned())
             .children(self.raised.dialogs(cx))
             .child(self.logins_dialog(cx))
+            .children(preview_dialog(cx))
     }
 }
 

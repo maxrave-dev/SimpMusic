@@ -176,6 +176,10 @@ type Lacking = fn(&Value, &str) -> Result<Vec<String>, Error>;
 fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
     answers! {
         "PreferencesDto" => crate::prefs::Preferences,
+        "AgentDto" => models::agent::Chat,
+        "AiPreviewDto" => models::agent::Preview,
+        "AgentRunDto" => models::agent::Run,
+        "AgentSuggestionsDto" => super::agent::Suggested,
         "PositionDto" => models::collection::Position,
         "AccountDto" => models::account::Account,
         "BrowserProfileDto" => models::account::Profile,
@@ -555,6 +559,7 @@ fn differences(sent: &Value, read: &Value, known: &Value, at: &str, wrong: &mut 
 fn sent(wire: &Value) -> Vec<(String, Value)> {
     use super::{duties, local_playlist, lyrics, menu, playback, player, settings, songs, sync};
     use models::lyrics::Source;
+    use settings::{AiChoice, AiUser};
     let track = &wire["PlayTrackDto"]["sample"]["track"];
     let track = || serde_json::from_value::<models::track::Track>(track.clone()).unwrap();
     let address = || models::sync::Address {
@@ -611,6 +616,10 @@ fn sent(wire: &Value) -> Vec<(String, Value)> {
         told(|server| menu::sleep(server, menu::SleepChoice::Minutes(1))),
         told(|server| settings::edit_equalizer(server, None, Some(&[0.]), Some(0.))),
         told(|server| settings::set_lyrics_sources(server, sources.into_iter())),
+        told(|server| settings::set_ai_tools(server, AiChoice::On(AiUser::Apps, true))),
+        told(|server| settings::set_ai_tools(server, AiChoice::Data(vec!["".into()]))),
+        told(|server| settings::set_ai_tools(server, AiChoice::Tools(vec!["".into()]))),
+        told(|server| settings::set_ai_tools(server, AiChoice::OtherDevices(true))),
         told(|server| sync::select_login_address(server, address())),
         told(|server| sync::select_pairing_address(server, address())),
         told(|server| duties::event(server, "name", &[("key", "value")])),
@@ -695,6 +704,24 @@ fn every_event_and_every_thing_found_is_of_a_kind_that_is_known() {
             continue;
         }
         let nullable = written["nullable"].as_array().unwrap().iter();
+        // Lines of the agent's chat. One of a kind this app does not know would be an empty row.
+        if name.starts_with("Agent") && name != "AgentDto" {
+            let kind = serde_json::json!({ "type": sample["type"] });
+            assert!(
+                serde_json::from_value::<models::agent::Line>(kind).is_err(),
+                "{name} is a line of no kind that is known"
+            );
+            for null in nullable.filter_map(Value::as_str).chain([""]) {
+                if let Err(error) = lacking::<models::agent::Line>(sample, null) {
+                    let error = error.to_string();
+                    assert!(
+                        error.contains(ANY_TEXT),
+                        "{name}, null at {null:?}: {error}"
+                    );
+                }
+            }
+            continue;
+        }
         for null in nullable.filter_map(Value::as_str).chain([""]) {
             let refused = [
                 lacking::<models::player::Event>(sample, null).err(),

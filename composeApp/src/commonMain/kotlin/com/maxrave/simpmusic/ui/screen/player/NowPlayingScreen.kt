@@ -46,6 +46,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -95,6 +96,12 @@ import com.maxrave.simpmusic.ui.component.FindLyricsSheet
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsContent
 import com.maxrave.simpmusic.ui.component.FullscreenLyricsSheet
 import com.maxrave.simpmusic.ui.component.CommentsBottomSheet
+import com.maxrave.simpmusic.ui.component.agent.AgentPet
+import com.maxrave.simpmusic.ui.component.agent.AgentSheet
+import com.maxrave.simpmusic.ui.component.agent.LocalPetGround
+import com.maxrave.simpmusic.ui.component.agent.PetGround
+import com.maxrave.simpmusic.ui.component.agent.PetHome
+import com.maxrave.simpmusic.ui.component.agent.petPage
 import com.maxrave.simpmusic.ui.component.InfoPlayerBottomSheet
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.mediaservice.handler.playFromQueue
@@ -122,6 +129,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeCovers
 import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeLight
 import com.maxrave.simpmusic.ui.screen.player.content.rememberSliderHandover
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
+import com.maxrave.simpmusic.viewModel.AgentViewModel
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
@@ -179,17 +187,31 @@ fun NowPlayingScreen(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        // The full-screen player is a tooltip layer of its own: its tips show over the page's.
-        TipLayer {
-            NowPlayingScreenContent(
-                sharedViewModel = sharedViewModel,
-                navController = navController,
-                isExpanded = sheetState.currentValue == SheetValue.Expanded,
-                dismissIcon = SimpIcons.KeyboardArrowDown,
-                onDismiss = {
-                    hideSheet()
-                },
-            )
+        val petGround = remember { PetGround() }
+        val hasGround by remember { derivedStateOf { petGround.line != null } }
+        Box(Modifier.petPage(petGround)) {
+            // The full-screen player is a tooltip layer of its own: its tips show over the page's.
+            TipLayer {
+                CompositionLocalProvider(LocalPetGround provides petGround) {
+                    NowPlayingScreenContent(
+                        sharedViewModel = sharedViewModel,
+                        navController = navController,
+                        isExpanded = sheetState.currentValue == SheetValue.Expanded,
+                        dismissIcon = SimpIcons.KeyboardArrowDown,
+                        onDismiss = {
+                            hideSheet()
+                        },
+                    )
+                }
+            }
+            if (hasGround) {
+                AgentPet(
+                    home = PetHome.PLAYER,
+                    ground = { petGround.line },
+                    navController = navController,
+                    onLeave = hideSheet,
+                )
+            }
         }
     }
 }
@@ -424,6 +446,13 @@ fun NowPlayingScreenContent(
     var showQueueBottomSheet by rememberSaveable {
         mutableStateOf(false)
     }
+    val queueRequested by sharedViewModel.queueRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(queueRequested) {
+        if (queueRequested) {
+            showQueueBottomSheet = true
+            sharedViewModel.requestQueue(false)
+        }
+    }
     // A queue row's ⋯ in the Apple Music style, whose queue is a tab of this screen rather than a
     // sheet: its position and the track that was there. The other styles' queue sheet hosts its own.
     var queueMoreFor by remember { mutableStateOf<Track?>(null) }
@@ -442,6 +471,8 @@ fun NowPlayingScreenContent(
         mutableStateOf(false)
     }
     var commentDraft by rememberSaveable { mutableStateOf("") }
+    var showAgentSheet by rememberSaveable { mutableStateOf(false) }
+    val hasAgent by koinViewModel<AgentViewModel>().isOn.collectAsStateWithLifecycle()
 
     var showVoteDialog by rememberSaveable {
         mutableStateOf(false)
@@ -685,6 +716,7 @@ fun NowPlayingScreenContent(
             lyricsOffsetMs = lyricsOffsetMs.toLong(),
             videoAspectRatio = rememberVideoAspectRatio(MAIN_PLAYER) ?: 16f / 9,
             videoId = commentsVideoId,
+            hasAgent = hasAgent,
         )
     val actions =
         NowPlayingContentActions(
@@ -736,6 +768,7 @@ fun NowPlayingScreenContent(
                 commentDraft = draft
                 showCommentsSheet = true
             },
+            onShowAgent = { showAgentSheet = true },
             onShowFullscreenLyrics = { showFullscreenLyrics = true },
             onShowVoteDialog = { showVoteDialog = true },
             onLyricsOffsetChange = { sharedViewModel.setLyricsOffsetMs(it) },
@@ -931,6 +964,15 @@ fun NowPlayingScreenContent(
                 initialDraft = commentDraft,
             )
         }
+    }
+
+    if (showAgentSheet) {
+        AgentSheet(
+            navController = navController,
+            onDismiss = { showAgentSheet = false },
+            aboutSong = true,
+            onLeave = onDismiss,
+        )
     }
 
     addLyricsFor?.let { (videoId, title, artist) ->

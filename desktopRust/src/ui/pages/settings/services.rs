@@ -29,7 +29,7 @@ use crate::{
         description::DescriptionView,
         setting::{SettingGroup, SettingItem, words},
     },
-    models::settings::{Accounts, Text, keys},
+    models::settings::{Text, keys},
     t,
     theme::{Theme, typography::Role},
     ui::{
@@ -136,35 +136,11 @@ pub fn discord(rows: &Rows) -> SettingGroup {
         )
 }
 
-fn connected(accounts: &Accounts) -> String {
-    let names: Vec<_> = [
-        (
-            accounts.lastfm_available && accounts.lastfm.is_some(),
-            t!(lastfm_integration),
-        ),
-        (accounts.listen_brainz.is_some(), t!(listenbrainz)),
-        (accounts.librefm.is_some(), t!(librefm)),
-        (accounts.teal.is_some(), t!(teal)),
-    ]
-    .into_iter()
-    .filter_map(|(on, name)| on.then_some(name))
-    .collect();
-    if names.is_empty() {
-        t!(scrobbling_summary_none).into()
-    } else {
-        names.join(" · ")
-    }
-}
-
 pub fn scrobbling(rows: &Rows) -> SettingGroup {
     rows.group(t!(scrobbling)).row(
-        SettingItem::new(
-            "scrobbling",
-            t!(scrobbling),
-            connected(&rows.settings.accounts),
-        )
-        .tip("settings_scrobbling")
-        .on_click(|_, _, cx| nav::open(Route::Scrobbling, cx)),
+        SettingItem::new("scrobbling", t!(scrobbling), t!(scrobbling_summary_none))
+            .tip("settings_scrobbling")
+            .on_click(|_, _, cx| nav::open(Route::Scrobbling, cx)),
     )
 }
 
@@ -421,27 +397,7 @@ pub fn developer(rows: &Rows) -> SettingGroup {
 
 #[cfg(test)]
 mod tests {
-    use super::{Accounts, clock, connected};
-    use crate::t;
-
-    #[test]
-    fn the_scrobbling_row_names_whoever_is_connected() {
-        let mut accounts = Accounts {
-            lastfm: Some("me".into()),
-            ..Accounts::default()
-        };
-        assert_eq!(
-            connected(&accounts),
-            t!(scrobbling_summary_none),
-            "a build without Last.fm shows nothing of it"
-        );
-        accounts.lastfm_available = true;
-        accounts.teal = Some("me.bsky.social".into());
-        assert_eq!(
-            connected(&accounts),
-            format!("{} · {}", t!(lastfm_integration), t!(teal))
-        );
-    }
+    use super::clock;
 
     #[test]
     fn a_time_is_written_the_way_the_compose_app_writes_it() {

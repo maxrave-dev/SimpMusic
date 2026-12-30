@@ -369,12 +369,31 @@ pub struct Sound {
 
 impl Sound {
     /// MUSIC_BANDS and MUSIC_LEVELS_PER_SECOND in core/domain's MusicLevels.kt.
-    const BANDS: usize = 5;
+    pub(super) const BANDS: usize = 5;
     const SLOTS: f32 = 40.;
 
     /// How much of a song these levels tell of.
     pub fn told_ms(levels: &[u8]) -> i64 {
         (levels.len() / Self::BANDS) as i64 * 1000 / Self::SLOTS as i64
+    }
+
+    /// Whether there is a wave to show: it plays, and is measured this far or cannot be at all.
+    pub(super) fn is_heard(&self) -> bool {
+        self.playing && (self.levels.is_none() || self.heights().is_some())
+    }
+
+    /// How hard the bass hits right now, None while nothing is known of it.
+    pub fn bass(&self) -> Option<f32> {
+        self.heights().map(|bands| bands[0])
+    }
+
+    /// How high each bar stands, from 0 to 1. Where nothing can be measured they have swayed by themselves for `run` s.
+    pub(super) fn bars(&self, run: f32) -> [f32; Self::BANDS] {
+        let sway = |band: usize| {
+            let turn = run * [1.3, 1.9, 1.1, 2.3, 1.6][band] + band as f32 * 0.37;
+            f32::from(self.levels.is_none()) * (0.5 + 0.4 * (turn * TAU).sin())
+        };
+        self.heights().unwrap_or_else(|| std::array::from_fn(sway))
     }
 
     /// Each band from 0 to 1 at this moment: up with the sound at once, and down again a little after it.
@@ -411,6 +430,7 @@ pub struct SoundBars {
 impl SoundBars {
     pub const WIDTH: f32 = 20.;
     pub const HEIGHT: f32 = 18.;
+    pub(super) const BAR: f32 = 2.4;
 
     pub fn new(id: impl Into<ElementId>, sound: Sound, color: Hsla) -> Self {
         Self {
@@ -423,12 +443,9 @@ impl SoundBars {
 
 impl RenderOnce for SoundBars {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        const BAR: f32 = 2.4;
-        let heights = self.sound.heights();
-        let sways = self.sound.levels.is_none();
         let up = transition(
             (self.id.clone(), "up"),
-            f32::from(self.sound.playing && (sways || heights.is_some())),
+            f32::from(self.sound.is_heard()),
             crate::theme::motion::compose_tween(250),
             window,
             cx,
@@ -437,17 +454,13 @@ impl RenderOnce for SoundBars {
             [0.; Sound::BANDS]
         } else {
             let run = animation_seconds((self.id, "run").into(), window, cx);
-            let sway = |band: usize| {
-                let turn = run * [1.3, 1.9, 1.1, 2.3, 1.6][band] + band as f32 * 0.37;
-                f32::from(sways) * (0.5 + 0.4 * (turn * TAU).sin())
-            };
-            heights.unwrap_or_else(|| std::array::from_fn(sway))
+            self.sound.bars(run)
         };
         let color = self.color;
         canvas(
             |_, _, _| (),
             move |bounds, (), window, _| {
-                let wide = bounds.size.width / Self::WIDTH * BAR;
+                let wide = bounds.size.width / Self::WIDTH * Self::BAR;
                 let step = (bounds.size.width - wide) / (Sound::BANDS - 1) as f32;
                 for (band, height) in heights.into_iter().enumerate() {
                     let tall = wide + (bounds.size.height - wide) * height * up;

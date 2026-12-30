@@ -54,6 +54,11 @@ pub struct PlayerBar {
 }
 
 impl PlayerBar {
+    /// Whether there is anything to play, and with it the capsule.
+    pub(super) fn is_there(&self) -> bool {
+        self.visible
+    }
+
     pub fn new(artwork: Entity<Artwork>) -> Self {
         Self {
             client: None,

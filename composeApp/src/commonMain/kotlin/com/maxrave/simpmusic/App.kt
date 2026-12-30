@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic
 
+import androidx.compose.runtime.rememberUpdatedState
+import com.maxrave.simpmusic.ui.navigation.toDestination
 import com.maxrave.simpmusic.ui.tips.TipLayer
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import androidx.compose.animation.AnimatedVisibility
@@ -77,6 +79,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -89,6 +92,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import com.maxrave.common.LibraryChipType
+import com.maxrave.domain.data.model.aitools.AiToolViewKind
 import com.maxrave.domain.data.model.browse.LinkedPage
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
@@ -110,6 +114,9 @@ import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
 import com.maxrave.simpmusic.ui.component.LocalUserStarted
+import com.maxrave.simpmusic.ui.component.agent.AgentOverPage
+import com.maxrave.simpmusic.ui.component.agent.AgentPet
+import com.maxrave.simpmusic.ui.component.agent.PetHome
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
@@ -586,6 +593,26 @@ fun App(
     }
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
+    val playerCoversPages by rememberUpdatedState(!isTabletLandscape)
+
+    // What an AI has the app show. The agent's sheet makes way by itself.
+    LaunchedEffect(Unit) {
+        var opened: Pair<Any, String?>? = null
+        viewModel.aiViews.collect { view ->
+            val page = view.toDestination()
+            if (page == null) {
+                if (view.kind == AiToolViewKind.QUEUE) viewModel.requestQueue(true) else viewModel.requestFullscreenLyrics()
+                isShowNowPlaylistScreen = true
+            } else {
+                if (playerCoversPages) isShowNowPlaylistScreen = false
+                // Not twice over itself. launchSingleTop would open one playlist in the place of another as well.
+                if (opened != page to navController.currentBackStackEntry?.id) {
+                    navController.navigate(page)
+                    opened = page to navController.currentBackStackEntry?.id
+                }
+            }
+        }
+    }
 
     AppTheme(
         themeMode = themeMode,
@@ -697,6 +724,28 @@ fun App(
                 }
             },
             content = { innerPadding ->
+                // How wide Now Playing is beside the page, see where it is laid out.
+                val nowPlayingWidth: Density.(Int) -> Int = { whole ->
+                    (((whole - 80.dp.roundToPx()) * 0.35f).roundToInt() - if (isDesktopShell) 8.dp.roundToPx() else 0).coerceIn(0, whole)
+                }
+                // Above the pages, and outside of what glass records: it would draw all of that anew with each move of the pet.
+                val pet: @Composable () -> Unit = {
+                    if (isNavBarVisible && !isInFullscreen && (!isShowNowPlaylistScreen || isTabletLandscape)) {
+                        CompositionLocalProvider(
+                            LocalAppBackdrop provides backdrop,
+                            LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
+                        ) {
+                            AgentPet(
+                                home = PetHome.PAGES,
+                                ground = { height -> height - innerPadding.calculateBottomPadding().toPx() },
+                                // Now Playing beside the page: it goes there when it is put there, and does not begin on it.
+                                beside = { width -> if (isShowNowPlaylistScreen) nowPlayingWidth(width).toFloat() else 0f },
+                                navController = navController,
+                                onLeave = {},
+                            )
+                        }
+                    }
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -868,6 +917,10 @@ fun App(
                                                     isScrolledToTop = it
                                                 },
                                             )
+                                            AgentOverPage(
+                                                navController = navController,
+                                                onLeave = { if (playerCoversPages) isShowNowPlaylistScreen = false },
+                                            )
                                         }
                                     }
                                     if (!isDesktopShell) {
@@ -894,11 +947,7 @@ fun App(
                                         // own width; otherwise it would follow the sidebar. On Desktop it is 8dp
                                         // less, the spacer it no longer has, so the card keeps its exact size.
                                         .layout { measurable, constraints ->
-                                            val width =
-                                                (
-                                                    ((constraints.maxWidth - 80.dp.roundToPx()) * 0.35f).roundToInt() -
-                                                        if (isDesktopShell) 8.dp.roundToPx() else 0
-                                                ).coerceIn(0, constraints.maxWidth)
+                                            val width = nowPlayingWidth(constraints.maxWidth)
                                             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                                             layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
                                         },
@@ -960,6 +1009,8 @@ fun App(
                         }
                     }
                 }
+
+                pet()
 
                 if (isShowNowPlaylistScreen && !isTabletLandscape) {
                     ForceDarkContent {

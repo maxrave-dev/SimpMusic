@@ -91,7 +91,7 @@ impl Role {
             DisplaySmall => (36., W::NORMAL, Some(44.), 0.),
         };
         let is_title = matches!(self, TitleSmall | TitleMedium | TitleLarge);
-        let is_system = height.is_some() || theme.appearance.system_font;
+        let is_system = theme.appearance.system_font;
         let color =
             color.unwrap_or_else(
                 || match (is_title, theme.force_dark_text, height.is_some()) {

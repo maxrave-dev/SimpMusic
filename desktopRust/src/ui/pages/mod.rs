@@ -268,6 +268,7 @@ pub fn build(route: &Route, window: &mut Window, cx: &mut App) -> Option<AnyView
         Route::Notifications => Some(cx.new(notifications::Notifications::new).into()),
         Route::ListenTogether => Some(cx.new(room::ListenTogether::new).into()),
         Route::ListenTogetherSettings => Some(cx.new(room::Settings::new).into()),
+        Route::AgentMemory => Some(cx.new(settings::Memory::new).into()),
         Route::RadioBuilder => Some(cx.new(radio_builder::RadioBuilder::new).into()),
         Route::AppLog => Some(cx.new(app_log::AppLog::new).into()),
         Route::Login => Some(

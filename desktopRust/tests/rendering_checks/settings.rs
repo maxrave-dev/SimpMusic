@@ -681,6 +681,35 @@ fn looks() -> Result<()> {
 }
 
 /// The group "AI apps": its switches, the door for other devices and what is copied into an AI app.
+/// Apple's model on this Mac takes neither a key nor a model, and nothing it reads is sent anywhere.
+pub fn apple_model() -> Result<()> {
+    let mut stage = Stage::new(WIDE)?;
+    stage
+        .screen
+        .event(appearance("DARK", "en", "DEFAULT", false, false));
+    stage.kept.change(|kept| {
+        let apple = json!({ "id": "apple", "name": "Apple Intelligence (free, on this device)" });
+        let providers = kept["options"]["aiProviders"].as_array_mut();
+        providers.expect("the providers").push(apple);
+        kept["values"]["ai_provider"] = "apple".into();
+        kept["aiTools"]["agent"]["enabled"] = true.into();
+        kept["aiTools"]["agent"]["data"][0]["isTicked"] = true.into();
+    });
+    stage.open(Route::Settings, "settings-viewport", "settings-search")?;
+    stage.press("ai_provider")?;
+    stage.picture("ai-apple-providers")?;
+    stage.answer(0)?;
+    stage.find("ai-data")?;
+    stage.picture("ai-apple")?;
+    for row in ["ai_api_key", "custom_model_id"] {
+        ensure!(
+            stage.screen.bounds(row)?.is_none(),
+            "{row} can be pressed with Apple's model"
+        );
+    }
+    Ok(())
+}
+
 pub fn ai_apps() -> Result<()> {
     const PICTURES: [(&str, (u32, u32), &str, bool); 3] = [
         ("dark", WIDE, "DARK", false),
@@ -696,25 +725,67 @@ pub fn ai_apps() -> Result<()> {
         stage.find("ai-apps-connect")?;
         stage.picture(&format!("ai-{name}-off"))?;
 
+        // What the user wants in every chat, whether or not the agent is on.
+        stage.press("agent_instructions")?;
+        stage.screen.click("field-body")?;
+        stage.type_in("Gọi anh là anh, xưng em.\nTrả lời ngắn. Ưu tiên nhạc Việt.")?;
+        stage.picture(&format!("ai-{name}-instructions"))?;
+        stage.answer(1)?;
+        stage.wait_for(
+            "agent_instructions",
+            "Gọi anh là anh, xưng em.\nTrả lời ngắn. Ưu tiên nhạc Việt.",
+        )?;
+        stage.rest()?;
+
         // The rest waits for the first switch.
-        stage.toggle("ai-apps-library")?;
+        ensure!(
+            stage.screen.bounds("ai-data")?.is_none(),
+            "a row that rests can be pressed"
+        );
+        stage.toggle("ai-apps-other-devices")?;
         stage.rest()?;
         ensure!(
             stage.fixture.count("/ai-tools/settings") == 0,
             "a switch that rests was heard"
         );
         stage.toggle("ai-apps-enabled")?;
-        stage.sent("/ai-tools/settings", json!({ "enabled": true }))?;
+        stage.sent("/ai-tools/settings", json!({ "apps": { "enabled": true } }))?;
         stage.rest()?;
-        // One right after the other: each says only what was pressed, so the second cannot undo the first.
-        stage.toggle("ai-apps-library")?;
+        // What they may read has two rows to tick, what they may use seven, and so a row for all of them.
+        stage.press("ai-data")?;
+        stage.picture(&format!("ai-{name}-data"))?;
+        ensure!(
+            stage.screen.bounds("setting-all")?.is_none(),
+            "two rows to tick have a third for both"
+        );
+        stage.screen.click("setting-option-2-0")?;
+        stage.answer(1)?;
+        stage.sent(
+            "/ai-tools/settings",
+            json!({ "apps": { "data": ["library"] }, "agent": { "data": ["library"] } }),
+        )?;
+        stage.rest()?;
+        stage.press("ai-tools")?;
+        stage.picture(&format!("ai-{name}-tools"))?;
+        stage.screen.click("setting-all")?;
+        stage.picture(&format!("ai-{name}-tools-all"))?;
+        stage.screen.click("setting-all")?;
+        stage.rest()?;
+        stage.answer(1)?;
+        stage.sent(
+            "/ai-tools/settings",
+            json!({ "apps": { "tools": [] }, "agent": { "tools": [] } }),
+        )?;
+        stage.rest()?;
+        // Each says only what was pressed, so none undoes the one before.
         stage.toggle("ai-apps-other-devices")?;
         stage.sent("/ai-tools/settings", json!({ "otherDevices": true }))?;
         ensure!(
-            stage.kept.read("/aiTools/library") == true,
-            "the switch before was undone"
+            stage.kept.read("/aiTools/apps/data/0/isTicked") == true
+                && stage.kept.read("/aiTools/agent/enabled") == false,
+            "a choice before was undone, or was somebody else's"
         );
-        stage.screen.shown("ai-apps-copy-key")?;
+        stage.find("ai-apps-copy-key")?;
         stage.kept.change(|kept| {
             kept["aiTools"]["lastCaller"] = "Claude".into();
             kept["aiTools"]["lastCallAt"] =

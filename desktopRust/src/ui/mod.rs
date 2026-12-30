@@ -17,6 +17,7 @@
  * hosting service or app store.
  */
 
+mod agent;
 mod ai_view;
 pub mod dialogs;
 pub mod home;
@@ -26,6 +27,7 @@ pub mod mini_window;
 pub mod nav;
 pub mod notify;
 pub mod pages;
+mod pet;
 pub mod play;
 pub mod player;
 pub mod player_bar;

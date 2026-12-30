@@ -70,7 +70,7 @@ class SettingsTableTest {
     fun aSecretSaysOnlyWhetherThereIsOne() =
         runBlocking {
             val secrets = all.filter { it.secret }
-            assertEquals(setOf("proxy_password", "custom_openai_headers", "ai_api_key"), secrets.map { it.key }.toSet())
+            assertEquals(setOf("proxy_password", "custom_openai_headers", "ai_api_key", "exa_api_key"), secrets.map { it.key }.toSet())
             secrets.forEach { setting ->
                 assertEquals(setting.key, JsonPrimitive(true), setting.read.invoke(holding("hunter2")).first())
                 assertEquals(setting.key, JsonPrimitive(false), setting.read.invoke(holding("")).first())

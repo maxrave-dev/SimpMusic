@@ -17,90 +17,208 @@
  * hosting service or app store.
  */
 
-use super::{alert::Alert, dialogs::Panel, interface::synced_ago, rows::Rows};
+use super::{
+    alert::{Alert, Field},
+    dialogs::Panel,
+    interface::synced_ago,
+    rows::Rows,
+};
 use crate::{
-    api,
+    api::{
+        self,
+        settings::{AiChoice, AiUser},
+    },
     components::{
         button::{Button, ButtonKind},
-        setting::{SettingGroup, SettingItem},
+        setting::SettingItem,
     },
     icons::{Icon, icon},
-    models::settings::AiDoor,
+    models::settings::{AiDoor, Tick, keys},
     t,
     theme::Theme,
     ui::session,
 };
 use gpui_kit::*;
 
-pub fn group(rows: &Rows, cx: &App) -> SettingGroup {
+/// DataStoreManager.LONGEST_AGENT_INSTRUCTIONS.
+const LONGEST_INSTRUCTIONS: usize = 1_500;
+const SUBTITLE_LENGTH: usize = 80;
+
+/// Lets AI apps in, beside the switch of the agent.
+pub(super) fn switch(rows: &Rows) -> SettingItem {
+    SettingItem::new(
+        "ai-apps-enabled",
+        t!(ai_apps_enabled),
+        t!(ai_apps_enabled_summary),
+    )
+    .small_subtitle()
+    .switch(
+        rows.settings.ai_tools.apps.enabled,
+        choose(rows, |on| AiChoice::On(AiUser::Apps, on)),
+    )
+}
+
+/// How AI apps get in: other devices, where they find this computer, and how one is set up.
+pub(super) fn ways_in(rows: &Rows, cx: &App) -> Vec<SettingItem> {
     let ai = &rows.settings.ai_tools;
-    let mut group = rows.group(t!(ai_apps));
-    // The first one opens the rest.
-    for (id, title, subtitle, name, on, active) in [
-        (
-            "ai-apps-enabled",
-            t!(ai_apps_enabled),
-            t!(ai_apps_enabled_summary),
-            "enabled",
-            ai.enabled,
-            true,
-        ),
-        (
-            "ai-apps-library",
-            t!(ai_apps_library),
-            t!(ai_apps_library_summary),
-            "library",
-            ai.library,
-            ai.enabled,
-        ),
-        (
-            "ai-apps-history",
-            t!(ai_apps_history),
-            t!(ai_apps_history_summary),
-            "history",
-            ai.history,
-            ai.enabled,
-        ),
-        (
-            "ai-apps-other-devices",
-            t!(ai_apps_other_devices),
-            t!(ai_apps_other_devices_summary),
-            "otherDevices",
-            ai.other_devices,
-            ai.enabled,
-        ),
-    ] {
-        let store = rows.store.clone();
-        let row = SettingItem::new(id, title, subtitle)
-            .small_subtitle()
-            .enabled(active)
-            .switch(on, move |on, _, cx| {
-                store.update(cx, |store, cx| {
-                    store.write(
-                        move |client| api::settings::set_ai_tools(client, name, on),
-                        cx,
-                    );
-                });
-            });
-        group = group.row(row);
-    }
-    if ai.is_open() {
-        group = group.row(door(rows));
-    }
+    let other_devices = SettingItem::new(
+        "ai-apps-other-devices",
+        t!(ai_apps_other_devices),
+        t!(ai_apps_other_devices_summary),
+    )
+    .small_subtitle()
+    .enabled(ai.apps.enabled)
+    .switch(ai.other_devices, choose(rows, AiChoice::OtherDevices));
     let used = ai.last_caller.as_deref().zip(ai.last_call_at);
     let used = used.map_or_else(String::new, |(caller, at)| {
         let now = jiff::Timestamp::now().as_millisecond();
         t!(ai_apps_last_used, caller, synced_ago(at, now))
     });
     let arrow = Theme::current(cx).scheme.on_surface_variant;
-    group.row(
-        SettingItem::new("ai-apps-connect", t!(ai_apps_connect), used)
+    let connect = SettingItem::new("ai-apps-connect", t!(ai_apps_connect), used)
+        .small_subtitle()
+        .trailing(icon(Icon::ArrowForwardIos, 14., arrow))
+        .on_click(rows.page(|page, _, cx| page.open(|_| Panel::AiApps(Default::default()), cx)));
+    let door = ai.is_open().then(|| door(rows));
+    [other_devices]
+        .into_iter()
+        .chain(door)
+        .chain([connect])
+        .collect()
+}
+
+/// Writes what a switch or a dialog chose.
+pub(super) fn choose<T: 'static>(
+    rows: &Rows,
+    choice: fn(T) -> AiChoice,
+) -> impl Fn(T, &mut Window, &mut App) + 'static {
+    let store = rows.store.clone();
+    move |value, _, cx| {
+        let choice = choice(value);
+        store.update(cx, |store, cx| {
+            store.write(
+                move |client| api::settings::set_ai_tools(client, choice),
+                cx,
+            );
+        });
+    }
+}
+
+/// The two rows under the switches of the agent and of AI apps, for both alike: what they read, and what they do.
+///
+/// `hidden` cannot be had right now: it is not there to tick, and whether it is ticked stays as it was. `is_sent` is
+/// whether what is read goes to the company behind an AI.
+pub(super) fn access(rows: &Rows, hidden: &str, is_sent: bool) -> [SettingItem; 2] {
+    let ai = &rows.settings.ai_tools;
+    let (allowance, enabled) = (&ai.agent, ai.agent.enabled || ai.apps.enabled);
+    let (held, seen): (Vec<_>, Vec<_>) = allowance
+        .data
+        .iter()
+        .cloned()
+        .partition(|it| it.access == hidden);
+    let held: Vec<_> = held.into_iter().filter(|it| it.is_ticked).collect();
+    let names = |ticks: &[Tick]| {
+        let ticked = ticks.iter().filter(|it| it.is_ticked).map(Tick::name);
+        ticked.collect::<Vec<_>>().join(", ")
+    };
+    let read = names(&seen);
+    let data = if read.is_empty() {
+        t!(ai_access_nothing).to_owned()
+    } else if !is_sent {
+        read
+    } else {
+        t!(ai_access_sent, read.as_str())
+    };
+    let used = allowance.tools.iter().filter(|it| it.is_ticked).count();
+    let count = t!(ai_access_count, used, allowance.tools.len());
+    let row = |id: &'static str,
+               title: &'static str,
+               subtitle: String,
+               ticks: &[Tick],
+               held: &[Tick],
+               choice| {
+        let (ticks, held) = (ticks.to_vec(), held.to_vec());
+        SettingItem::new(id, title, subtitle)
             .small_subtitle()
-            .trailing(icon(Icon::ArrowForwardIos, 14., arrow))
-            .on_click(
-                rows.page(|page, _, cx| page.open(|_| Panel::AiApps(Default::default()), cx)),
-            ),
+            .enabled(enabled)
+            .on_click(rows.asks(move |rows| {
+                let done = choose(rows, choice);
+                let access: Vec<_> = ticks.iter().map(|it| it.access.clone()).collect();
+                let held: Vec<_> = held.iter().map(|it| it.access.clone()).collect();
+                Alert::several(
+                    title,
+                    ticks.iter().map(|it| it.name().to_owned().into()).collect(),
+                    ticks.iter().map(|it| it.is_ticked).collect(),
+                    move |on, window, cx| {
+                        let ticked = on.into_iter().map(|index| access[index].clone());
+                        done(ticked.chain(held.clone()).collect(), window, cx);
+                    },
+                )
+            }))
+    };
+    [
+        row(
+            "ai-data",
+            t!(ai_access_data),
+            data,
+            &seen,
+            &held,
+            AiChoice::Data,
+        ),
+        row(
+            "ai-tools",
+            t!(ai_access_tools),
+            count,
+            &allowance.tools,
+            &[],
+            AiChoice::Tools,
+        ),
+    ]
+}
+
+/// What the user wants of the agent in every chat (SettingScreen.kt).
+pub(super) fn instructions(rows: &Rows) -> SettingItem {
+    let line = as_subtitle(rows.settings.text(keys::AGENT_INSTRUCTIONS));
+    let subtitle = if line.is_empty() {
+        t!(agent_instructions_summary).to_owned()
+    } else {
+        line
+    };
+    SettingItem::new(keys::AGENT_INSTRUCTIONS.0, t!(agent_instructions), subtitle).on_click(
+        rows.asks(|rows| {
+            let store = rows.store.clone();
+            let written = rows.settings.text(keys::AGENT_INSTRUCTIONS).to_owned();
+            Alert::field(
+                t!(agent_instructions),
+                t!(agent_instructions_message),
+                Field::new(t!(agent_instructions), written).long(LONGEST_INSTRUCTIONS),
+                t!(save),
+                move |value, _, cx| {
+                    let value = value.trim().to_owned();
+                    store.update(cx, |store, cx| {
+                        store.text(keys::AGENT_INSTRUCTIONS, value, cx)
+                    })
+                },
+            )
+        }),
     )
+}
+
+/// The agent as a pet in the window (SettingScreen.kt).
+pub(super) fn pet(rows: &Rows) -> SettingItem {
+    rows.switch(keys::AGENT_PET, t!(agent_pet), t!(agent_pet_summary))
+        .enabled(rows.settings.ai_tools.agent.enabled)
+}
+
+/// The beginning of a long text, in one line.
+fn as_subtitle(text: &str) -> String {
+    let line: Vec<char> = text.replace('\n', " ").chars().collect();
+    let shown: String = line.iter().take(SUBTITLE_LENGTH).collect();
+    if line.len() <= SUBTITLE_LENGTH {
+        shown
+    } else {
+        format!("{}…", shown.trim_end())
+    }
 }
 
 /// Where other devices find this computer, and the key they need.
@@ -186,7 +304,16 @@ pub(super) fn copy_text(text: String, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::short_key;
+    use super::{as_subtitle, short_key};
+
+    #[test]
+    fn a_long_text_stands_under_its_row_in_one_short_line() {
+        assert_eq!(
+            as_subtitle("Gọi anh là anh.\nNgắn thôi"),
+            "Gọi anh là anh. Ngắn thôi"
+        );
+        assert_eq!(as_subtitle(&"a".repeat(81)), format!("{}…", "a".repeat(80)));
+    }
 
     #[test]
     fn only_the_first_eight_and_last_two_key_characters_are_visible() {

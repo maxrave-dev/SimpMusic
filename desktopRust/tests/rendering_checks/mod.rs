@@ -17,6 +17,7 @@
  * hosting service or app store.
  */
 
+pub mod agent;
 pub mod analytics;
 pub mod app_log;
 pub mod apple;
@@ -468,7 +469,7 @@ impl Render for Measures {
                     .text_system()
                     .shape_line(value.into(), kind.size, &[kind.run(value)], None);
             let width = f32::from(shaped.width);
-            assert!((65. ..=530.).contains(&width), "{role:?} width {width}");
+            assert!((65. ..=560.).contains(&width), "{role:?} width {width}");
             let expected = match role {
                 Role::BodySmall => 16.5,
                 Role::TitleSmall | Role::BodyMedium => 19.5,
@@ -490,7 +491,13 @@ impl Render for Measures {
                     "{role:?} height of {sample:?}: {height} vs {expected}"
                 );
             }
-            if kind.font.family == typography::FAMILY {
+            // Material's own four keep the line height it gives them, whatever draws the text.
+            let is_fixed = matches!(
+                role,
+                Role::LabelLarge | Role::HeadlineSmall | Role::DisplayMedium | Role::DisplaySmall
+            );
+            assert_eq!(kind.font.family, typography::FAMILY, "{role:?}");
+            if !is_fixed {
                 let height = |text| f32::from(kind.line_height(text, window, cx));
                 assert!(
                     (height("音楽") - expected).abs() > 0.5,

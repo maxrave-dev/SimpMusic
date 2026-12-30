@@ -237,12 +237,15 @@ internal class UsageStatistics(
                     // A model name, not personal data; capped because it is typed by hand.
                     "ai_model" to d.customModelId.first().take(64).ifEmpty { "default" },
                     "ai_key_set" to d.aiApiKey.isSet(),
+                    "exa_key_set" to d.exaApiKey.isSet(),
+                    "agent_instructions_set" to d.agentInstructions.isSet(),
                     "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
                     "ai_headers_set" to d.customOpenAIHeaders.isSet(),
                     "ai_translation" to d.useAITranslation.on(),
-                    "ai_apps" to apps.enabled.toString(),
-                    "ai_apps_library" to apps.library.toString(),
-                    "ai_apps_history" to apps.history.toString(),
+                    "agent" to apps.isAgentOn.toString(),
+                    "agent_pet" to key(AGENT_PET),
+                    "ai_ticked" to apps.ticked.map { it.name.lowercase() }.sorted().joinToString(","),
+                    "ai_apps" to apps.isOutsideOn.toString(),
                     "ai_apps_other_devices" to apps.otherDevices.toString(),
                 ),
             "settings_services" to

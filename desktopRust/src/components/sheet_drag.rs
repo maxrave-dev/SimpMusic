@@ -29,22 +29,25 @@ const VELOCITY_THRESHOLD: f32 = 125.; // SheetDefaults.kt:559
 const SLOP: f32 = 4.;
 const SETTLE: Duration = Duration::from_millis(450);
 
-/// What a sheet can rest at: its open height in a window `h` tall, and half of that window.
+/// What a sheet can rest at in a window `h` tall: its open height, and a lower one it may have.
 #[derive(Clone, Copy)]
 pub(super) struct Rest {
     pub(super) h: f32,
     pub(super) open: f32,
-    pub(super) half: bool,
+    pub(super) low: Option<f32>,
 }
 
 impl Rest {
     fn top(self) -> f32 {
         self.h - self.open
     }
+    fn middle(self) -> f32 {
+        self.h - self.low.unwrap_or(0.)
+    }
 
-    /// AnchoredDraggable.kt:1485–1523, over the anchors open, half open and gone.
+    /// AnchoredDraggable.kt:1485–1523, over the anchors open, lower and gone.
     fn target(self, y: f32, velocity: f32) -> f32 {
-        let middle = if self.half { self.h / 2. } else { self.h };
+        let middle = self.middle();
         if y == middle {
             return y;
         }
@@ -82,7 +85,7 @@ enum Grip {
 pub(super) struct Drag {
     /// Where the sheet's top was drawn last, or has been pulled to since.
     y: f32,
-    /// A sheet that can rest half open has been opened the rest of the way.
+    /// A sheet with a lower rest has been opened the rest of the way.
     expanded: bool,
     grip: Option<Grip>,
     /// The sheet stands at `y` and not at rest: it is held there, or was left there to go away.
@@ -107,8 +110,8 @@ impl Drag {
             // Whoever was asked to close it has not.
             self.settle(now);
         }
-        let to = if rest.half && !self.expanded {
-            rest.h / 2.
+        let to = if rest.low.is_some() && !self.expanded {
+            rest.middle()
         } else {
             rest.top()
         };
@@ -211,9 +214,9 @@ impl Drag {
         Some(content)
     }
 
-    /// Opens a half-open sheet the rest of the way.
+    /// Opens a sheet that stands at its lower rest the rest of the way.
     pub(super) fn expand(&mut self, now: Instant, rest: Rest) -> bool {
-        if !rest.half || self.expanded || self.grip.is_some() {
+        if rest.low.is_none() || self.expanded || self.grip.is_some() {
             return false;
         }
         self.expanded = true;

@@ -20,7 +20,8 @@
 use super::{Labels, Lower, PADDING, Sleeve, on_card};
 use crate::{
     components::{
-        Act, On, guard, icon_button::IconButton, now_playing::YouTubeLike, text::Text, tip::Tipped,
+        Act, On, agent_mark::AgentMark, guard, icon_button::IconButton, now_playing::YouTubeLike,
+        text::Text, tip::Tipped,
     },
     effects,
     icons::Icon,
@@ -163,6 +164,7 @@ pub enum CornerButton {
     Output,
     Lyrics,
     Playlists,
+    Agent,
     Fullscreen,
     Subtitles,
 }
@@ -176,6 +178,8 @@ pub struct Corner {
     pub has_lyrics: bool,
     /// There for an account only.
     pub youtube: Option<YouTubeLike>,
+    /// None while the agent is switched off.
+    pub agent: Option<AgentMark>,
     /// While a music video plays: whether its lyrics lie over it, when it has some.
     pub video: Option<Option<bool>>,
     pub act: On<CornerButton>,
@@ -255,6 +259,16 @@ impl RenderOnce for Corner {
                 plain,
                 CornerButton::Playlists,
             ))
+            .children(self.agent.map(|mark| {
+                button(
+                    "cloud-agent",
+                    Icon::Send,
+                    t!(agent),
+                    plain,
+                    CornerButton::Agent,
+                )
+                .glyph(mark.ink(plain))
+            }))
             .children(video)
             .children(subtitles)
     }

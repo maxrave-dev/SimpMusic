@@ -21,7 +21,7 @@ import AppIntents
 import ComposeApp
 
 // What Siri, the Shortcuts app and the Action button can do, from iOS 16. The work is Kotlin's (IosSiri.kt), behind the
-// switches in Settings › Siri and Shortcuts. The words are in Localizable.xcstrings, what people say to start a command
+// switches in Settings › AI. The words are in Localizable.xcstrings, what people say to start a command
 // below and in vi.lproj/AppShortcuts.strings; both have English and Vietnamese.
 //
 // iOS may run an intent on any thread, and Kotlin takes these calls on the main one alone: hence @MainActor on every
@@ -33,8 +33,8 @@ struct SiriProblem: Error, CustomLocalizedStringResourceConvertible {
 
     var localizedStringResource: LocalizedStringResource {
         switch reason {
-        case "OFF": "SimpMusic does not let Siri control it yet. Turn it on in SimpMusic, Settings, Siri and Shortcuts."
-        case "LIBRARY_OFF": "This needs “Change my library”. Turn it on in SimpMusic, Settings, Siri and Shortcuts."
+        case "OFF": "SimpMusic does not let Siri control it yet. Turn it on in SimpMusic, Settings, AI."
+        case "NOT_TICKED": "SimpMusic does not let Siri do that yet. Tick it in SimpMusic, Settings, AI."
         case "NOT_FOUND": "SimpMusic could not find that."
         case "EMPTY": "There are no songs in it yet."
         case "NOTHING_PLAYING": "Nothing is playing in SimpMusic."
@@ -187,6 +187,18 @@ struct LikeSongIntent: AppIntent {
     }
 }
 
+extension AppIntent {
+    /// A playlist changes only after a yes, whoever asks for it. A no ends the intent.
+    @MainActor func confirmAdding(_ song: String, to playlist: String) async throws {
+        let question: IntentDialog = "Add \(song) to \(playlist)?"
+        if #available(iOS 18.0, *) {
+            try await requestConfirmation(actionName: .add, dialog: question)
+        } else {
+            try await requestConfirmation(result: .result(dialog: question), confirmationActionName: .add)
+        }
+    }
+}
+
 struct AddToPlaylistIntent: AppIntent {
     static let title: LocalizedStringResource = "Add This Song to a Playlist"
     static let description = IntentDescription("Adds the song that is playing to a playlist you made in SimpMusic.")
@@ -197,6 +209,7 @@ struct AddToPlaylistIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let song = try await songPlayingNow()
+        try await confirmAdding(song.title, to: playlist.title)
         let added = try await IosSiriKt.iosSiriAddToPlaylist(playlist: playlist.id, id: song.id).get()
         return .result(dialog: added.isEmpty
             ? "\(song.title) is in \(playlist.title) already"

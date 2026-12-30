@@ -29,8 +29,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -48,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.player.MUSIC_BANDS
 import com.maxrave.domain.mediaservice.player.MUSIC_LEVELS_PER_SECOND
+import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberSweepPlayhead
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlin.math.PI
@@ -164,34 +167,13 @@ fun SoundBars(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val player = koinInject<MediaPlayerHandler>().player
-    val timeline by koinInject<SharedViewModel>().timeline.collectAsStateWithLifecycle()
-    val playhead = rememberSweepPlayhead(timeline.current, running = isPlaying)
+    val sound = rememberSongSound(videoId, isPlaying)
     val up by animateFloatAsState(if (isPlaying) 1f else 0f, tween(250))
-    // Up with the sound at once, and down again a little after it.
-    val shown = remember(videoId) { FloatArray(MUSIC_BANDS) }
-    val drawnAt = remember(videoId) { longArrayOf(0L) }
     Canvas(modifier.size(SOUND_WIDTH, SOUND_HEIGHT)) {
-        val position = playhead.value
-        // The levels come in steps; between two of them the bars are on their way.
-        val step = 1_000L / MUSIC_LEVELS_PER_SECOND
-        val from = if (up > 0f) player.musicLevels(videoId, position) else null
-        val to = if (from != null) player.musicLevels(videoId, position + step) ?: from else null
-        val share = (position % step).toFloat() / step
-        val fall = exp(-abs(position - drawnAt[0]) / SOUND_FALL_MS)
-        drawnAt[0] = position
+        val heights = sound.heights(isShown = up > 0f)
         val width = SOUND_BAR.toPx()
         repeat(MUSIC_BANDS) { band ->
-            val level =
-                if (from != null && to != null) {
-                    from[band] + (to[band] - from[band]) * share
-                } else if (!timeline.isLive) {
-                    0f
-                } else {
-                    0.5f + 0.4f * sin((position / 1_000f * SWAY_HZ[band] + band * 0.37f) * 2f * PI.toFloat())
-                }
-            shown[band] = maxOf(level, shown[band] * fall).coerceIn(0f, 1f)
-            val height = width + (size.height - width) * shown[band] * up
+            val height = width + (size.height - width) * heights[band] * up
             val left = (size.width - width) / (MUSIC_BANDS - 1) * band
             drawRoundRect(
                 color = color,
@@ -201,6 +183,57 @@ fun SoundBars(
             )
         }
     }
+}
+
+/** What the song playing sounds like at the moment it is asked, which is as a frame is drawn. */
+internal class SongSound(
+    private val player: MediaPlayerInterface,
+    private val videoId: String,
+    private val playhead: State<Long>,
+    private val isLive: State<Boolean>,
+) {
+    private val shown = FloatArray(MUSIC_BANDS)
+    private var drawnAt = 0L
+
+    /** Whether anything can be told of this moment. A live stream is measured nowhere, and sways by itself. */
+    val isHeard: Boolean get() = isLive.value || player.musicLevels(videoId, playhead.value) != null
+
+    /** How high each bar stands, from 0 to 1: up with the sound at once, and down again a little after it. */
+    fun heights(isShown: Boolean = true): FloatArray {
+        val position = playhead.value
+        // The levels come in steps; between two of them the bars are on their way.
+        val step = 1_000L / MUSIC_LEVELS_PER_SECOND
+        val from = if (isShown) player.musicLevels(videoId, position) else null
+        val to = if (from != null) player.musicLevels(videoId, position + step) ?: from else null
+        val share = (position % step).toFloat() / step
+        val fall = exp(-abs(position - drawnAt) / SOUND_FALL_MS)
+        drawnAt = position
+        repeat(MUSIC_BANDS) { band ->
+            val level =
+                if (from != null && to != null) {
+                    from[band] + (to[band] - from[band]) * share
+                } else if (!isLive.value) {
+                    0f
+                } else {
+                    0.5f + 0.4f * sin((position / 1_000f * SWAY_HZ[band] + band * 0.37f) * 2f * PI.toFloat())
+                }
+            shown[band] = maxOf(level, shown[band] * fall).coerceIn(0f, 1f)
+        }
+        return shown
+    }
+}
+
+/** Follows the player from frame to frame while [isPlaying], so only for as long as it is drawn. */
+@Composable
+internal fun rememberSongSound(
+    videoId: String,
+    isPlaying: Boolean,
+): SongSound {
+    val player = koinInject<MediaPlayerHandler>().player
+    val timeline by koinInject<SharedViewModel>().timeline.collectAsStateWithLifecycle()
+    val playhead = rememberSweepPlayhead(timeline.current, running = isPlaying)
+    val isLive = rememberUpdatedState(timeline.isLive)
+    return remember(player, videoId) { SongSound(player, videoId, playhead, isLive) }
 }
 
 private val SOUND_WIDTH = 20.dp

@@ -254,10 +254,19 @@ maxrave-dev",
 #[derive(IntoElement)]
 pub struct LoadingIndicator {
     id: ElementId,
+    scale: f32,
 }
 impl LoadingIndicator {
     pub fn new(id: impl Into<ElementId>) -> Self {
-        Self { id: id.into() }
+        Self {
+            id: id.into(),
+            scale: 1.,
+        }
+    }
+    /// All of it that much smaller, for beside a line of text.
+    pub fn scale(mut self, scale: f32) -> Self {
+        self.scale = scale;
+        self
     }
 }
 
@@ -274,13 +283,13 @@ fn hop(seconds: f32) -> f32 {
 
 impl RenderOnce for LoadingIndicator {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        const DOT: f32 = 8.;
+        let dot_size = 8. * self.scale;
         let t = animation_seconds((self.id.clone(), "hop").into(), window, cx);
         let color = Theme::current(cx).scheme.on_surface;
         Behavior::new(self.id)
             .accessibility_label(t!(loading))
-            .w(px(44.))
-            .h(px(24.))
+            .w(px(44. * self.scale))
+            .h(px(24. * self.scale))
             .child(
                 canvas(
                     |_, _, _| (),
@@ -289,13 +298,16 @@ impl RenderOnce for LoadingIndicator {
                             let up = hop(t - dot * 0.16);
                             // The dots rest a little under the middle, so the wave as a whole looks centred.
                             let center = b.center()
-                                + point(px((dot - 1.) * DOT * 2.18), px(DOT * (0.3 - up * 1.25)));
+                                + point(
+                                    px((dot - 1.) * dot_size * 2.18),
+                                    px(dot_size * (0.3 - up * 1.25)),
+                                );
                             window.paint_quad(
                                 fill(
-                                    Bounds::centered_at(center, size(px(DOT), px(DOT))),
+                                    Bounds::centered_at(center, size(px(dot_size), px(dot_size))),
                                     color.opacity(0.5 + up / 2.),
                                 )
-                                .corner_radii(px(DOT / 2.)),
+                                .corner_radii(px(dot_size / 2.)),
                             );
                         }
                     },

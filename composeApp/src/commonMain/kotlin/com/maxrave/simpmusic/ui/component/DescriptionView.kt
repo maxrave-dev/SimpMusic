@@ -96,10 +96,7 @@ fun DescriptionView(
     }
 
     val timeRegex = TIMESTAMP_REGEX
-    // Parentheses count only as a pair: descriptions wrap links in them — "From Wikipedia
-    // (https://…/Ariana_Grande)" — and `\S+` swallowed the closing one into the URL, while
-    // "…/Queen_(band)" must keep its own.
-    val urlRegex = Regex("""https?://(?:[^\s()]|\([^\s()]*\))+""")
+    val urlRegex = URL_REGEX
     val annotatedString = AnnotatedString.Builder()
     var currentIndex = 0
     val style =
@@ -223,6 +220,13 @@ fun DescriptionView(
         }
     }
 }
+
+/**
+ * Parentheses count only as a pair: descriptions wrap links in them — "From Wikipedia (https://…/Ariana_Grande)" — and
+ * `\S+` swallowed the closing one into the URL, while "…/Queen_(band)" must keep its own. What ends the sentence a link
+ * stands in is not a part of it either.
+ */
+internal val URL_REGEX = Regex("""https?://(?:[^\s()]|\([^\s()]*\))*(?:[^\s().,:;!?"'*\]`]|\([^\s()]*\))""")
 
 /**
  * A moment written into text, "m:ss" or "h:mm:ss". Descriptions and comments turn it into a seek link,

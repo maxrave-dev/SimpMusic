@@ -244,9 +244,9 @@ fun LibraryDynamicPlaylistScreen(
         }
     }
 
-    // Keyed on the downloaded list as well: a download removed while searching has to leave the
-    // filtered list too, not only the full one.
-    LaunchedEffect(query, downloaded) {
+    // Keyed on these lists as well: a download removed while searching, or what the agent saves or takes
+    // out meanwhile, has to change the filtered list too, not only the full one.
+    LaunchedEffect(query, downloaded, favorite, followed) {
         tempFavorite = favorite.filter { it.matches(query) }
         tempFollowed = followed.filter { it.name.contains(query, ignoreCase = true) }
         tempMostPlayed = mostPlayed.filter { it.matches(query) }

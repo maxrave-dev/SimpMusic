@@ -190,6 +190,12 @@ pub fn help(_: &mut Window, cx: &mut App) {
 pub fn sleep_timer(_: &mut Window, cx: &mut App) {
     sleep::open(cx);
 }
+
+/// Takes away whatever menu is open, or is about to be.
+pub(super) fn clear(cx: &mut App) {
+    host(cx).update(cx, Host::clear);
+}
+
 pub(in crate::ui) fn sleep_state(cx: &App) -> (Entity<Host>, bool) {
     let host = host(cx);
     let running = host.read(cx).sleep.running();
@@ -297,6 +303,14 @@ pub(crate) struct Host {
 }
 
 impl Host {
+    fn clear(&mut self, cx: &mut Context<Self>) {
+        self.opening = Task::ready(());
+        for layer in &mut self.layers {
+            layer.open = false;
+        }
+        cx.notify();
+    }
+
     pub(crate) fn sleep(&mut self, sleep: Sleep, cx: &mut Context<Self>) {
         self.sleep = sleep;
         cx.notify();

@@ -57,6 +57,7 @@ pub enum Route {
     Mood(String),
     Wrapped,
     RadioBuilder,
+    AgentMemory,
     ListenTogether,
     ListenTogetherSettings,
     Notifications,

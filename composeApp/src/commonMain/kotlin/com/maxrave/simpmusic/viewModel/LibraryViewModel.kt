@@ -27,6 +27,7 @@ import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.aitools.AiToolChange
 import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
@@ -36,6 +37,7 @@ import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.data.type.RecentlyType
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.CacheRepository
@@ -89,6 +91,7 @@ class LibraryViewModel(
     private val albumRepository: AlbumRepository,
     private val podcastRepository: PodcastRepository,
     private val cacheRepository: CacheRepository,
+    private val aiToolsRepository: AiToolsRepository,
 ) : BaseViewModel() {
     private val _currentScreen: MutableStateFlow<LibraryChipType> = MutableStateFlow(LibraryChipType.YOUR_LIBRARY)
     val currentScreen: StateFlow<LibraryChipType> get() = _currentScreen.asStateFlow()
@@ -175,6 +178,22 @@ class LibraryViewModel(
     val localTrackingEnabled = dataStoreManager.localTrackingEnabled.mapLatest { it == DataStoreManager.TRUE }
 
     init {
+        // The agent works in a sheet over this page.
+        viewModelScope.launch {
+            aiToolsRepository.uses.collect { use ->
+                when (use.change) {
+                    in PLAYLIST_CHANGES -> readLocalPlaylists()
+                    AiToolChange.SAVED, AiToolChange.UNSAVED ->
+                        when (currentScreen.value) {
+                            LibraryChipType.FAVORITE_PLAYLIST -> getPlaylistFavorite()
+                            LibraryChipType.FAVORITE_PODCAST -> getFavoritePodcasts()
+                            LibraryChipType.YOUR_LIBRARY -> getRecentlyAdded()
+                            else -> Unit
+                        }
+                    else -> Unit
+                }
+            }
+        }
         viewModelScope.launch {
             val currentScreenJob =
                 launch {
@@ -333,13 +352,13 @@ class LibraryViewModel(
 
     fun getLocalPlaylist() {
         _yourLocalPlaylist.value = LocalResource.Loading()
-        viewModelScope.launch {
-            localPlaylistRepository.getAllLocalPlaylists().collect { values ->
-//                    _listLocalPlaylist.postValue(values)
-                _yourLocalPlaylist.value = LocalResource.Success(values.reversed())
-            }
-        }
+        viewModelScope.launch { readLocalPlaylists() }
     }
+
+    private suspend fun readLocalPlaylists() =
+        localPlaylistRepository.getAllLocalPlaylists().collect { values ->
+            _yourLocalPlaylist.value = LocalResource.Success(values.reversed())
+        }
 
     fun getDownloadedPlaylist() {
         viewModelScope.launch {
@@ -458,5 +477,8 @@ class LibraryViewModel(
     companion object {
         /** How far back the Wrapped tab offers recaps, counting the current month as the first. */
         private const val MONTHS_OF_RECAP = 12
+
+        private val PLAYLIST_CHANGES =
+            setOf(AiToolChange.PLAYLIST_CREATED, AiToolChange.PLAYLIST_ADDED, AiToolChange.PLAYLIST_REMOVED, AiToolChange.PLAYLIST_RENAMED, AiToolChange.PLAYLIST_DELETED)
     }
 }

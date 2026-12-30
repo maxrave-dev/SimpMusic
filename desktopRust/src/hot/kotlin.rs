@@ -28,7 +28,7 @@ use std::{
     ffi::OsString,
     fs,
     path::{Path, PathBuf},
-    process::Child,
+    process::{Child, Command},
     time::{Duration, Instant, SystemTime},
 };
 
@@ -71,6 +71,12 @@ pub(super) struct Kotlin {
     looked: Instant,
     pub code: Code,
     building: Option<(Building, Files)>,
+}
+
+/// The new server can upgrade the database, which is the user's own (run.sh). False: it could not be kept as it is.
+fn keeps_database() -> bool {
+    std::env::var_os("SIMPMUSIC_HOT_KEEP_DB")
+        .is_none_or(|keep| Command::new(keep).status().is_ok_and(|it| it.success()))
 }
 
 impl Kotlin {
@@ -162,6 +168,11 @@ impl Kotlin {
         let (_, files) = self.building.take()?;
         self.seen = Some(files.clone());
         let folder = Path::new(INSTALLED);
+        if !keeps_database() {
+            let why = "The database could not be kept before it is upgraded (keep_db.sh).";
+            self.fail("Server did not start", why.into());
+            return server::hosted();
+        }
         let why = match put_in(folder) {
             Ok(()) => match server::hosted() {
                 Some(next) => {

@@ -28,6 +28,7 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.manager.canAskAi
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.LyricsRomanizerRepository
@@ -312,8 +313,8 @@ internal fun Route.lyricsRoutes(
 
 private fun MediaPlayerHandler.playing(videoId: String) = nowPlayingState.value.track?.takeIf { it.videoId == videoId }
 
-/** Whether what has no translation yet gets one from an AI. Kilo is the one provider that needs no key for it. */
+/** Whether what has no translation yet gets one from an AI. */
 private suspend fun DataStoreManager.aiTranslationEnabled(): Boolean =
     useAITranslation.first() == TRUE &&
         enableTranslateLyric.first() == FALSE &&
-        (aiApiKey.first().isNotEmpty() || aiProvider.first() == DataStoreManager.AI_PROVIDER_KILO)
+        canAskAi(aiProvider.first(), aiApiKey.first())

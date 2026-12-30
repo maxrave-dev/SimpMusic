@@ -37,11 +37,13 @@ import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
 import com.maxrave.domain.data.entities.SetVideoIdEntity
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.aitools.AiToolChange
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.FilterState
@@ -71,6 +73,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
@@ -106,6 +109,7 @@ class LocalPlaylistViewModel(
     private val dataStoreManager: DataStoreManager,
     private val songRepository: SongRepository,
     private val localPlaylistRepository: LocalPlaylistRepository,
+    private val aiToolsRepository: AiToolsRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
 
@@ -132,7 +136,31 @@ class LocalPlaylistViewModel(
 
     private var newUpdateJob: Job? = null
 
+    /** An AI has deleted the playlist this page shows. */
+    private val _isDeleted = MutableStateFlow(false)
+    val isDeleted: StateFlow<Boolean> get() = _isDeleted
+
+    /** How often an AI has changed the playlist while it is open, for what is read only once. */
+    private val changes = MutableStateFlow(0)
+
     init {
+        viewModelScope.launch {
+            aiToolsRepository.uses.filter { it.change == AiToolChange.PLAYLIST_DELETED }.collect {
+                val id = uiState.value.id
+                if (id != 0L && localPlaylistRepository.getAllLocalPlaylists().first().none { it.id == id }) _isDeleted.value = true
+            }
+        }
+        // An AI changes the playlist while it is open: read again once the last of its songs is through.
+        viewModelScope.launch {
+            aiToolsRepository.reordered.filter { it == uiState.value.id }.collectLatest { id ->
+                delay(300)
+                if (id == uiState.value.id) {
+                    updatePlaylistState(id)
+                    rereadTracks()
+                }
+                changes.value++
+            }
+        }
         viewModelScope.launch {
             setFilter(
                 when (dataStoreManager.localPlaylistFilter.first()) {
@@ -240,9 +268,7 @@ class LocalPlaylistViewModel(
      */
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val searchResults: StateFlow<List<Pair<SongEntity, PairSongLocalPlaylist>>> =
-        _searchQuery
-            .debounce(250)
-            .distinctUntilChanged()
+        combine(_searchQuery.debounce(250).distinctUntilChanged(), changes) { raw, _ -> raw }
             .flatMapLatest { raw ->
                 val query = raw.trim()
                 if (query.length < 2) {
@@ -259,6 +285,12 @@ class LocalPlaylistViewModel(
     }
 
     private val modifications = MutableStateFlow<List<PagingActions<Pair<SongEntity, PairSongLocalPlaylist>>>>(emptyList())
+
+    /** The pager on screen reads again, down to the row the user is at. */
+    private fun rereadTracks() {
+        modifications.value = listOf()
+        lazyTrackPagingItems.value?.refresh()
+    }
 
     private fun getTracksPagingState(
         id: Long,

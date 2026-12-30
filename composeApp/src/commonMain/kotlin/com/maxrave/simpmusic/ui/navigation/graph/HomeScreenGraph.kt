@@ -19,7 +19,9 @@
 
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import com.maxrave.simpmusic.ui.navigation.destination.home.AgentMemoryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.AndroidAutoDestination
+import com.maxrave.simpmusic.ui.screen.home.AgentMemoryScreen
 import com.maxrave.simpmusic.ui.screen.home.AndroidAutoScreen
 import com.maxrave.simpmusic.ui.navigation.destination.home.ScrobblingDestination
 import com.maxrave.simpmusic.ui.screen.home.ScrobblingScreen
@@ -58,6 +60,12 @@ fun NavGraphBuilder.homeScreenGraph(
     }
     screen<MediaQualityDestination> {
         MediaQualityScreen(
+            innerPadding = innerPadding,
+            navController = navController,
+        )
+    }
+    screen<AgentMemoryDestination> {
+        AgentMemoryScreen(
             innerPadding = innerPadding,
             navController = navController,
         )

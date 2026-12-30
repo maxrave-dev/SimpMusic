@@ -803,15 +803,18 @@ pub(crate) fn place(options: WindowOptions) -> WindowOptions {
 }
 
 /// All but invisible while its page comes up, over the window it takes the place of. Not wholly: the system would
-/// have it stop drawing.
+/// have it stop drawing. The mouse is for the one that is seen.
 fn veil(window: &Window, veiled: bool) {
     #[cfg(target_os = "macos")]
     if let Some(window) = platform::window_of(window) {
         window.setAlphaValue(if veiled { 0.01 } else { 1. });
+        window.setIgnoresMouseEvents(veiled);
     }
     #[cfg(target_os = "linux")]
-    if let Some(window) = platform::window_of(window) {
-        let _ = platform::set_opacity(window, if veiled { 0.01 } else { 1. });
+    if let Some(window) = platform::window_of(window)
+        && let Err(error) = platform::veil(window, veiled)
+    {
+        eprintln!("The window can't be shown or hidden: {error}");
     }
 }
 

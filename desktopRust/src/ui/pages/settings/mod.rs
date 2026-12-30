@@ -31,6 +31,7 @@ mod frame;
 mod interface;
 pub(crate) mod lyrics;
 mod media_quality;
+mod memory;
 mod page;
 mod playback;
 mod rows;
@@ -45,6 +46,7 @@ mod store;
 pub use credits::Credits;
 pub(crate) use interface::synced_ago;
 pub use media_quality::MediaQuality;
+pub use memory::Memory;
 pub use page::SettingsPage;
 pub use scrobbling::Scrobbling;
 

@@ -118,7 +118,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -363,6 +365,11 @@ fun LocalPlaylistScreen(
     val onPlaylistMoreClick: () -> Unit = {
         playlistBottomSheetShow = true
     }
+
+    val isDeleted by viewModel.isDeleted.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Not while another page covers this one, which would go in its place.
+    LaunchedEffect(isDeleted) { if (isDeleted) lifecycle.withResumed { navController.navigateUp() } }
 
     LaunchedEffect(key1 = shouldShowSuggestions) {
         if (suggestedTracks.isEmpty() && uiState.syncState != LocalPlaylistEntity.YouTubeSyncState.NotSynced) {
