@@ -34,7 +34,7 @@ use crate::{
         tip::Tipped,
     },
     models::{
-        library::{Item, Kind, song_count},
+        library::{Item, Kind, LIKED_MUSIC, LIKED_MUSIC_COVER, song_count},
         library_page::{Preview, Recent},
         track::Track,
     },
@@ -76,7 +76,11 @@ pub(super) fn recents(mut rows: Vec<Recent>, signed_in: bool) -> Vec<Recent> {
     rows.retain(|row| !row.removed);
     if signed_in {
         rows.retain(|row| {
-            !(playlist(row) && row.item.as_ref().is_some_and(|item| item.open_id == "LM"))
+            !(playlist(row)
+                && row
+                    .item
+                    .as_ref()
+                    .is_some_and(|item| item.open_id == LIKED_MUSIC))
         });
         rows.push(Recent {
             track: None,
@@ -87,12 +91,9 @@ pub(super) fn recents(mut rows: Vec<Recent>, signed_in: bool) -> Vec<Recent> {
                 title: t!(youtube_liked_music).into(),
                 subtitle: Some("YouTube Music".into()),
                 track_count: None,
-                thumbnail: Some(
-                    "https://www.gstatic.com/youtube/media/ytm/images/pbg/liked-songs-delhi-1200.png"
-                        .into(),
-                ),
+                thumbnail: Some(LIKED_MUSIC_COVER.into()),
                 added_at: String::new(),
-                open_id: "LM".into(),
+                open_id: LIKED_MUSIC.into(),
                 queue_id: None,
                 is_local: false,
             }),

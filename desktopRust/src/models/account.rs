@@ -48,6 +48,8 @@ pub struct Profile {
     pub browser: String,
     pub name: String,
     pub status: ProfileStatus,
+    /// macOS asks before its cookies can be read.
+    pub keychain: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

@@ -20,7 +20,6 @@
 package com.maxrave.simpmusic.server.bridge
 
 import com.maxrave.common.Config
-import com.maxrave.data.io.fileDir
 import com.maxrave.domain.data.entities.GoogleAccountEntity
 import com.maxrave.domain.data.model.account.AccountInfo
 import com.maxrave.domain.extension.toNetScapeString
@@ -45,9 +44,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -56,16 +53,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
@@ -81,13 +78,13 @@ internal data class AccountDto(val email: String, val name: String, val thumbnai
 
 /** [status] is a BrowserProfileStatus. */
 @Serializable
-internal data class BrowserProfileDto(val id: String, val browser: String, val name: String, val status: String)
+internal data class BrowserProfileDto(val id: String, val browser: String, val name: String, val status: String, val keychain: Boolean)
 
 /** [failure] is a BrowserLoginFailure. Neither accepted nor failed: the service refused the sign-in. */
 @Serializable
 internal data class SignedInDto(val accepted: Boolean = false, val failure: String? = null)
 
-private fun BrowserProfile.toDto() = BrowserProfileDto(id, browser, name, status.name)
+private fun BrowserProfile.toDto() = BrowserProfileDto(id, browser, name, status.name, keychain)
 
 /** Where in the browser readers it was thrown: a native file error's own words can hold private paths. */
 private fun Throwable.browserLoginSite(): String {
@@ -112,11 +109,23 @@ internal suspend fun shownAccount(dataStore: DataStoreManager, accounts: Account
 
 /** Not the name and the picture: each answer of Home writes those, so Home would load over and over. */
 @OptIn(FlowPreview::class)
-internal fun accountChanges(dataStore: DataStoreManager, saved: Flow<Unit> = emptyFlow()): Flow<ServerEvent> {
+internal fun accountChanges(
+    dataStore: DataStoreManager,
+    saved: Flow<Unit> = emptyFlow(),
+    /** Whether the second cookie only took the place of the first, for the same account. */
+    renewed: (old: String, new: String) -> Boolean = { _, _ -> false },
+): Flow<ServerEvent> {
     val changed =
-        combine(dataStore.cookie, dataStore.pageId, dataStore.authUser, dataStore.loggedIn) { cookie, pageId, authUser, loggedIn ->
-            listOf(cookie, pageId, authUser, loggedIn)
-        }.distinctUntilChanged().drop(1).map { }
+        flow {
+            var before: Pair<String, List<Any>>? = null
+            combine(dataStore.cookie, dataStore.pageId, dataStore.authUser, dataStore.loggedIn) { cookie, pageId, authUser, loggedIn ->
+                cookie to listOf(pageId, authUser, loggedIn)
+            }.distinctUntilChanged().collect { now ->
+                val last = before
+                before = now
+                if (last != null && !(last.second == now.second && renewed(last.first, now.first))) emit(Unit)
+            }
+        }
     // Together, so that a sign-in whose name comes right after its cookie loads Home once.
     return merge(changed, saved).debounce(ACCOUNT_SETTLE_MS).map { AccountChangedDto }
 }
@@ -129,17 +138,19 @@ internal class Accounts(
     private val browsers: BrowserLoginRepository,
     private val scope: CoroutineScope,
 ) {
+    private val browserSignIn = BrowserSignIn(dataStore, accounts, browsers)
     private val sessionExpired = MutableStateFlow(false)
     private val sessionChecked = AtomicBoolean(false)
-
-    @Volatile
-    private var signing: Job? = null
 
     /** The name and the picture of a new sign-in are saved well after its cookie, whose change alone comes too early. */
     private val accountSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     fun events(): Flow<ServerEvent> =
-        merge(accountChanges(dataStore, accountSaved), sessionExpired.map { SessionExpiredDto(it) })
+        merge(accountChanges(dataStore, accountSaved, browserSignIn::renewed), sessionExpired.map { SessionExpiredDto(it) })
+
+    fun keepSignedIn() {
+        scope.launch { browserSignIn.keep() }
+    }
 
     /** SettingsViewModel.getAllGoogleAccount: a sign-in that no saved account belongs to is saved now. */
     suspend fun saved(): List<AccountDto> {
@@ -169,6 +180,12 @@ internal class Accounts(
 
     /** SettingsViewModel.setUsedAccount. */
     suspend fun use(email: String?) {
+        browserSignIn.changing.withLock { change(email) }
+        // Only the account in use is kept up to date, so this one's cookies may be old.
+        scope.launch { browserSignIn.readAgain() }
+    }
+
+    private suspend fun change(email: String?) {
         val saved = accounts.getGoogleAccounts().first().orEmpty()
         val chosen =
             email?.let { wanted ->
@@ -182,17 +199,17 @@ internal class Accounts(
         }
         nameAccount(chosen.name, chosen.thumbnailUrl)
         accounts.updateGoogleAccountUsed(chosen.email, true).singleOrNull()
-        chosen.netscapeCookie?.let { writeCookieFile(it) }
         dataStore.setCookie(chosen.cache ?: "", chosen.pageId, chosen.authUser)
         dataStore.setLoggedIn(true)
         Logger.i("Auth", "YouTube: switched account")
     }
 
-    suspend fun logOutAll() {
-        accounts.getGoogleAccounts().first().orEmpty().forEach { accounts.deleteGoogleAccount(it.email) }
-        signOut()
-        Logger.i("Auth", "YouTube: signed out of all accounts")
-    }
+    suspend fun logOutAll() =
+        browserSignIn.changing.withLock {
+            accounts.getGoogleAccounts().first().orEmpty().forEach { accounts.deleteGoogleAccount(it.email) }
+            signOut()
+            Logger.i("Auth", "YouTube: signed out of all accounts")
+        }
 
     private suspend fun signOut() {
         nameAccount("", "")
@@ -203,15 +220,13 @@ internal class Accounts(
     }
 
     suspend fun signIn(target: BrowserLoginTarget, value: String): SignedInDto =
-        signingIn {
-            SignedInDto(
-                accepted =
-                    when (target) {
-                        BrowserLoginTarget.YOUTUBE -> addAccount(value, null)
-                        BrowserLoginTarget.SPOTIFY -> saveSpDc("sp_dc=$value")
-                    },
-            )
-        }
+        SignedInDto(
+            accepted =
+                when (target) {
+                    BrowserLoginTarget.YOUTUBE -> addAccount(value, null, null)
+                    BrowserLoginTarget.SPOTIFY -> saveSpDc("sp_dc=$value")
+                },
+        )
 
     suspend fun profiles(target: BrowserLoginTarget): List<BrowserProfileDto> =
         try {
@@ -223,32 +238,13 @@ internal class Accounts(
             throw HttpFailure(HttpStatusCode.InternalServerError, "The browsers could not be read")
         }
 
-    suspend fun importFrom(profile: BrowserProfile, target: BrowserLoginTarget): SignedInDto = signingIn { importNow(profile, target) }
-
-    /** Given up by [cancelSignIn]: a page that was left must not sign in once the system has been answered. */
-    private suspend fun signingIn(work: suspend () -> SignedInDto): SignedInDto =
-        supervisorScope {
-            val job = async { work() }
-            signing = job
-            try {
-                job.await()
-            } catch (_: CancellationException) {
-                currentCoroutineContext().ensureActive()
-                SignedInDto()
-            }
-        }
-
-    fun cancelSignIn() {
-        signing?.cancel()
-    }
-
-    private suspend fun importNow(profile: BrowserProfile, target: BrowserLoginTarget): SignedInDto =
+    suspend fun importFrom(profile: BrowserProfile, target: BrowserLoginTarget): SignedInDto =
         try {
             val cookies: BrowserCookies = browsers.cookies(profile, target)
             currentCoroutineContext().ensureActive()
             val accepted =
                 when (target) {
-                    BrowserLoginTarget.YOUTUBE -> addAccount(cookies.cookie, cookies.netscapeCookie)
+                    BrowserLoginTarget.YOUTUBE -> addAccount(cookies.cookie, cookies.netscapeCookie, profile.key)
                     BrowserLoginTarget.SPOTIFY -> saveSpDc(cookies.cookie)
                 }
             SignedInDto(accepted = accepted)
@@ -261,7 +257,10 @@ internal class Accounts(
         }
 
     /** SettingsViewModel.addAccount: what was signed in before comes back when YouTube knows no account of this cookie. */
-    private suspend fun addAccount(cookie: String, netscapeCookie: String?): Boolean {
+    private suspend fun addAccount(cookie: String, netscapeCookie: String?, browserProfile: String?): Boolean =
+        browserSignIn.changing.withLock { tryAccount(cookie, netscapeCookie, browserProfile) }
+
+    private suspend fun tryAccount(cookie: String, netscapeCookie: String?, browserProfile: String?): Boolean {
         val oldCookie = dataStore.cookie.first()
         val oldPageId = dataStore.pageId.first()
         val oldAuthUser = dataStore.authUser.first()
@@ -274,7 +273,7 @@ internal class Accounts(
             if (found.isEmpty()) {
                 Logger.w("Auth", "YouTube: sign-in failed, YouTube returned no account for this cookie")
             } else {
-                keep(found, cookie, netscapeCookie)
+                keep(found, cookie, netscapeCookie, browserProfile)
                 accepted = true
                 Logger.i("Auth", "YouTube: signed in, ${found.size} account(s) on this cookie")
             }
@@ -294,13 +293,12 @@ internal class Accounts(
     }
 
     /** Every account this cookie opens is saved; the first of them is the one in use. */
-    private suspend fun keep(found: List<AccountInfo>, cookie: String, netscapeCookie: String?) {
+    private suspend fun keep(found: List<AccountInfo>, cookie: String, netscapeCookie: String?, browserProfile: String?) {
         accounts.getGoogleAccounts().first().orEmpty().forEach { accounts.updateGoogleAccountUsed(it.email, false).singleOrNull() }
         val first = found.first()
         nameAccount(first.name, first.thumbnail())
         val cookieFile =
             netscapeCookie ?: common.getCookiesFromInternalDatabase(Config.YOUTUBE_MUSIC_MAIN_URL, "").toNetScapeString()
-        writeCookieFile(cookieFile)
         found.forEachIndexed { index, account ->
             accounts
                 .insertGoogleAccount(
@@ -313,6 +311,7 @@ internal class Accounts(
                         cache = cookie,
                         isUsed = index == 0,
                         netscapeCookie = cookieFile,
+                        browserProfile = browserProfile,
                     ),
                 ).firstOrNull()
         }
@@ -339,10 +338,6 @@ internal class Accounts(
         dataStore.putString(ACCOUNT_THUMBNAIL, thumbnail)
     }
 
-    private suspend fun writeCookieFile(text: String) {
-        common.writeTextToFile(text, "${fileDir()}/ytdlp-cookie.txt")
-    }
-
     private fun AccountInfo.thumbnail(): String = thumbnails.lastOrNull()?.url ?: ""
 
     /** SharedViewModel.checkYouTubeSession: asked each time the app comes on screen, until YouTube has answered once. */
@@ -358,6 +353,8 @@ internal class Accounts(
                 checked?.let { (cookie, authUser, pageId) ->
                     accounts.isYouTubeSessionValid(cookie, authUser, pageId.ifEmpty { null }).first()
                 }
+            // Before the user is told: the browser it was imported from may have a newer one.
+            if (answer is Resource.Success && answer.data == false) browserSignIn.readAgain()
             // Signed out, no answer, or one about an account no longer in use: ask again the next time on screen.
             if (answer !is Resource.Success || signIn.first() != checked) {
                 sessionChecked.set(false)

@@ -75,6 +75,7 @@ import simpmusic.composeapp.generated.resources.removed_download
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
 import com.maxrave.domain.data.entities.PendingDownloadEntity
+import com.maxrave.domain.data.model.browse.album.Track
 import kotlinx.coroutines.flow.combine
 
 class LibraryDynamicPlaylistViewModel(
@@ -171,6 +172,10 @@ class LibraryDynamicPlaylistViewModel(
     private val _downloadStatus = MutableStateFlow(DownloadStatus())
     val downloadStatus: StateFlow<DownloadStatus> get() = _downloadStatus
 
+    /** The songs behind the card's failed count. */
+    private val _failedDownloads = MutableStateFlow<List<Track>>(emptyList())
+    val failedDownloads: StateFlow<List<Track>> get() = _failedDownloads
+
     init {
         getFavoriteSong()
         getFollowedArtist()
@@ -201,6 +206,9 @@ class LibraryDynamicPlaylistViewModel(
                 )
             }.collect { _downloadStatus.value = it }
         }
+        viewModelScope.launch {
+            songRepository.getFailedDownloads().collect { _failedDownloads.value = it }
+        }
     }
 
     fun pauseAllDownloads() {
@@ -211,8 +219,13 @@ class LibraryDynamicPlaylistViewModel(
         viewModelScope.launch { downloadUtils.resumeAll() }
     }
 
-    fun retryFailedDownloads() {
-        viewModelScope.launch { downloadUtils.retryFailed() }
+    /** Null: every one that failed. */
+    fun retryFailedDownloads(videoIds: Set<String>? = null) {
+        viewModelScope.launch { downloadUtils.retryFailed(videoIds) }
+    }
+
+    fun cancelFailedDownloads(videoIds: Set<String>) {
+        viewModelScope.launch { downloadUtils.cancelFailed(videoIds) }
     }
 
     private fun getFavoriteSong() {

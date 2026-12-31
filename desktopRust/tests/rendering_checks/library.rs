@@ -638,6 +638,7 @@ fn downloads() -> Result<()> {
             ("downloads-pause", active > 0),
             ("downloads-resume", paused > 0),
             ("downloads-retry", failed > 0),
+            ("downloads-view", failed > 0),
         ] {
             ensure!(screen.bounds(id)?.is_some() == there, "{picture}: {id}");
         }
@@ -653,6 +654,30 @@ fn downloads() -> Result<()> {
             1,
         )?;
     }
+    screen.click("downloads-view")?;
+    screen.shown(within("failed-video-2", "retry"))?;
+    settle(&mut screen)?;
+    screen.capture("downloads-failed-list", SIZE)?;
+    let path = |change: &str| format!("/collection/downloads/failed/{change}");
+    screen.click(within("failed-video-1", "retry"))?;
+    let sent = posted(&mut screen, &fixture, &path("retry"), 1)?;
+    ensure!(sent == json!({"ids": ["video-1"]}), "{sent}");
+    screen.click(within("failed-video-2", "cancel"))?;
+    let sent = posted(&mut screen, &fixture, &path("cancel"), 1)?;
+    ensure!(sent == json!({"ids": ["video-2"]}), "{sent}");
+    let all = json!({"ids": ["video-0", "video-1", "video-2"]});
+    for (button, change) in [
+        ("failed-retry-all", "retry"),
+        ("failed-cancel-all", "cancel"),
+    ] {
+        screen.click(button)?;
+        let sent = posted(&mut screen, &fixture, &path(change), 2)?;
+        ensure!(sent == all, "{change}: {sent}");
+    }
+    screen.update(|w, cx| w.press("escape", cx))?;
+    screen.wait("the list is gone", |s| {
+        Ok(s.bounds("failed-retry-all")?.is_none())
+    })?;
     hold(&mut screen, "song-video-1-3")?;
     screen.click("selection-actions")?;
     choose(&mut screen, ("menu-extra", 0_usize))?;

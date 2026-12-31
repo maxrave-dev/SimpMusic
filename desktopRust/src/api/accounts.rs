@@ -55,10 +55,6 @@ pub fn sign_in(client: &Client, service: &str, value: &str) -> Request<SignedIn>
     )
 }
 
-pub fn cancel_sign_in(client: &Client) {
-    client.play("/accounts/cancel-sign-in", ());
-}
-
 /// The browsers' profiles on this computer.
 pub fn browser_profiles(client: &Client, service: &str) -> Request<Vec<Profile>> {
     client.get("/browser-login/profiles", &[("service", service)])

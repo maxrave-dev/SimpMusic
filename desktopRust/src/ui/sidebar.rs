@@ -41,7 +41,7 @@ use crate::{
     },
     effects,
     icons::{Icon, icon},
-    models::library::{Kind, Library, song_count},
+    models::library::{Item, Kind, LIKED_MUSIC, LIKED_MUSIC_COVER, Library, song_count},
     t,
     theme::{
         Theme,
@@ -58,6 +58,16 @@ use gpui_kit::{
 use std::rc::Rc;
 
 pub struct WidthChanged;
+
+/// A row that stands on top of the others.
+struct Pin {
+    id: &'static str,
+    title: &'static str,
+    detail: String,
+    /// None for the picture YouTube has for its list.
+    symbol: Option<Icon>,
+    route: Route,
+}
 
 pub struct Sidebar {
     pub client: Option<Client>,
@@ -184,27 +194,44 @@ impl Sidebar {
         self.filter_items(cx);
     }
 
-    fn pinned(&self) -> Vec<(&'static str, &'static str, &'static str, Icon, u32)> {
+    fn pinned(&self) -> Vec<Pin> {
         if !matches!(self.filter, None | Some(Kind::Playlist)) {
             return Vec::new();
         }
         let query = self.query();
+        let own = |id, name: &str, title, symbol, count| Pin {
+            id,
+            title,
+            detail: song_count(count),
+            symbol: Some(symbol),
+            route: Route::Collection(name.into()),
+        };
+        let liked_music = self.data.signed_in().then(|| Pin {
+            id: "pinned-liked-music",
+            title: t!(youtube_liked_music),
+            detail: "YouTube Music".into(),
+            symbol: None,
+            route: Route::Playlist {
+                id: LIKED_MUSIC.into(),
+                yours: false,
+            },
+        });
         [
-            (
+            own(
                 "pinned-favorites",
                 "favorite",
                 t!(favorite),
                 Icon::BaselineFavorite24,
                 self.data.favorite,
             ),
-            (
+            own(
                 "pinned-downloaded",
                 "downloaded",
                 t!(downloaded),
                 Icon::BaselineDownloaded,
                 self.data.downloaded,
             ),
-            (
+            own(
                 "pinned-most-played",
                 "most_played",
                 t!(most_played),
@@ -213,17 +240,23 @@ impl Sidebar {
             ),
         ]
         .into_iter()
-        .filter(|(_, _, title, _, _)| title.to_lowercase().contains(&query))
+        .chain(liked_music)
+        .filter(|pin| pin.title.to_lowercase().contains(&query))
         .collect()
     }
 
     fn filter_items(&mut self, cx: &mut Context<Self>) {
         let query = self.query();
         let items = &self.data.items;
+        // Saved to the library as well, it would stand there twice.
+        let is_pinned = |item: &Item| {
+            self.data.signed_in() && item.kind == Kind::Playlist && item.open_id == LIKED_MUSIC
+        };
         let mut indices: Vec<_> = (0..items.len())
             .filter(|&i| {
                 self.filter.is_none_or(|kind| items[i].kind == kind)
                     && items[i].title.to_lowercase().contains(&query)
+                    && !is_pinned(&items[i])
             })
             .collect();
         if self.alphabetical {
@@ -501,23 +534,29 @@ impl Render for Sidebar {
                 return div().h(px(header_height)).into_any_element();
             }
             let index = index - 1;
-            if let Some(&(id, route, name, symbol, count)) = pinned.get(index) {
-                let tint = match symbol {
-                    Icon::BaselineFavorite24 => pin_colors.0,
-                    Icon::BaselineDownloaded => pin_colors.1,
-                    _ => pin_colors.2,
+            if let Some(pin) = pinned.get(index) {
+                let cover = match pin.symbol {
+                    Some(symbol @ Icon::BaselineFavorite24) => Cover::Pinned(symbol, pin_colors.0),
+                    Some(symbol @ Icon::BaselineDownloaded) => Cover::Pinned(symbol, pin_colors.1),
+                    Some(symbol) => Cover::Pinned(symbol, pin_colors.2),
+                    None => {
+                        Cover::Picture(Picture::Remote(art.clone(), LIKED_MUSIC_COVER.into()))
+                    }
                 };
+                let route = pin.route.clone();
                 return LibraryRow {
-                    id: id.into(),
-                    title: name.into(),
-                    subtitle: format!("{} · {}", t!(playlist), song_count(count)),
-                    cover: Cover::Pinned(symbol, tint),
+                    id: pin.id.into(),
+                    title: pin.title.into(),
+                    subtitle: format!("{} · {}", t!(playlist), pin.detail),
+                    cover,
                     round: false,
                     pinned: true,
-                    playing: false,
+                    // The app's own lists queue without an id.
+                    playing: matches!(&route, Route::Playlist { id, .. } if Some(id.as_str()) == queue.as_deref()),
                     collapsed,
-                    click: Some(Box::new(move |_, _, cx| {
-                        nav::open(Route::Collection(route.into()), cx)
+                    click: Some(Box::new(move |_, _, cx| match route.clone() {
+                        route @ Route::Collection(_) => nav::open(route, cx),
+                        route => session::when_ready(cx, move |cx| nav::open(route, cx)),
                     })),
                 }
                 .into_any_element();

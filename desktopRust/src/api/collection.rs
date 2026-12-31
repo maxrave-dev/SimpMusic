@@ -125,6 +125,23 @@ pub fn retry_downloads(client: &Client) -> Request<()> {
     client.post("/collection/downloads/retry", &json!({}))
 }
 
+/// The songs whose download failed, oldest first.
+pub fn failed_downloads(client: &Client) -> Request<SongList> {
+    client.get("/collection/downloads/failed", &[])
+}
+
+pub fn retry_failed(client: &Client, ids: &[String]) -> Request<()> {
+    client.post("/collection/downloads/failed/retry", &json!({ "ids": ids }))
+}
+
+/// They leave the list, and a song that has its sound already keeps it.
+pub fn cancel_failed(client: &Client, ids: &[String]) -> Request<()> {
+    client.post(
+        "/collection/downloads/failed/cancel",
+        &json!({ "ids": ids }),
+    )
+}
+
 pub fn remove_downloads(client: &Client, ids: &[String]) -> Request<()> {
     client.post("/collection/downloads/remove", &json!({ "ids": ids }))
 }

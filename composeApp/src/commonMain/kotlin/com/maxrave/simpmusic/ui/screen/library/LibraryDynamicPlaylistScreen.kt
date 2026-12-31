@@ -155,6 +155,7 @@ import simpmusic.composeapp.generated.resources.your_top_albums
 import simpmusic.composeapp.generated.resources.your_top_artists
 import simpmusic.composeapp.generated.resources.your_top_tracks
 import com.maxrave.simpmusic.ui.component.DownloadStatusCard
+import com.maxrave.simpmusic.ui.component.FailedDownloadsSheet
 
 @Composable
 @ExperimentalMaterial3Api
@@ -186,6 +187,8 @@ fun LibraryDynamicPlaylistScreen(
     var tempMostPlayed by remember { mutableStateOf(emptyList<SongEntity>()) }
     val downloaded by viewModel.listDownloadedSong.collectAsStateWithLifecycle()
     val downloadStatus by viewModel.downloadStatus.collectAsStateWithLifecycle()
+    val failedDownloads by viewModel.failedDownloads.collectAsStateWithLifecycle()
+    var showFailedDownloads by rememberSaveable { mutableStateOf(false) }
     var tempDownloaded by remember { mutableStateOf(emptyList<SongEntity>()) }
     val cached by viewModel.listCachedSong.collectAsStateWithLifecycle()
     var tempCached by remember { mutableStateOf(emptyList<SongEntity>()) }
@@ -581,7 +584,8 @@ fun LibraryDynamicPlaylistScreen(
                         failed = downloadStatus.failed,
                         onPauseAll = viewModel::pauseAllDownloads,
                         onResume = viewModel::resumeAllDownloads,
-                        onRetry = viewModel::retryFailedDownloads,
+                        onRetry = { viewModel.retryFailedDownloads() },
+                        onViewFailed = { showFailedDownloads = true },
                     )
                 }
             }
@@ -625,6 +629,14 @@ fun LibraryDynamicPlaylistScreen(
             onDismiss = { showSaveSession = false },
             onCreate = viewModel::saveSession,
             initialName = sessionName,
+        )
+    }
+    if (showFailedDownloads) {
+        FailedDownloadsSheet(
+            songs = failedDownloads,
+            onRetry = viewModel::retryFailedDownloads,
+            onCancel = viewModel::cancelFailedDownloads,
+            onDismiss = { showFailedDownloads = false },
         )
     }
     if (showSelectionSheet) {

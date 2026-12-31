@@ -44,6 +44,7 @@ pub struct DownloadStatusCard {
     pause: Click,
     resume: Click,
     retry: Click,
+    view: Click,
 }
 impl DownloadStatusCard {
     pub fn new(
@@ -51,12 +52,14 @@ impl DownloadStatusCard {
         pause: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         resume: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        view: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
             status,
             pause: Box::new(pause),
             resume: Box::new(resume),
             retry: Box::new(retry),
+            view: Box::new(view),
         }
     }
 }
@@ -158,6 +161,13 @@ impl RenderOnce for DownloadStatusCard {
                                     t!(retry_failed_downloads, failed).into(),
                                     ButtonKind::Outlined,
                                     self.retry,
+                                ))
+                                .child(button(
+                                    "downloads-view",
+                                    Icon::FormatListBulleted,
+                                    t!(view_failed_downloads).into(),
+                                    ButtonKind::Outlined,
+                                    self.view,
                                 ))
                             }),
                     ),

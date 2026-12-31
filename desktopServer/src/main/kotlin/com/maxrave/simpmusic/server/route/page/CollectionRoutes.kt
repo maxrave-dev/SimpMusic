@@ -217,6 +217,16 @@ internal fun Route.collectionRoutes(
     // These two return once every song they start has ended.
     postCommand("/collection/downloads/resume") { scope.inBackground("Resuming downloads") { downloads.resumeAll() } }
     postCommand("/collection/downloads/retry") { scope.inBackground("Retrying downloads") { downloads.retryFailed() } }
+    get("/collection/downloads/failed") { call.respondJson(SongListDto(songs.getFailedDownloads().first())) }
+    // Once every song it starts has ended, as the two above.
+    postCommand("/collection/downloads/failed/retry") { body ->
+        val ids = body.decodeBody<SongIdsDto>().ids.toSet()
+        scope.inBackground("Retrying downloads") { downloads.retryFailed(ids) }
+    }
+    postCommand("/collection/downloads/failed/cancel") { body ->
+        val ids = body.decodeBody<SongIdsDto>().ids.toSet()
+        withContext(Dispatchers.IO) { downloads.cancelFailed(ids) }
+    }
     postCommand("/collection/downloads/remove") { body ->
         withContext(Dispatchers.IO) {
             body.decodeBody<SongIdsDto>().ids.forEach {

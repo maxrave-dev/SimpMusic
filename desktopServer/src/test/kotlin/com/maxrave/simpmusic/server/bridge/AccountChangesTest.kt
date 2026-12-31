@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -54,6 +55,20 @@ class AccountChangesTest {
             val change = async { withTimeoutOrNull(3_000) { accountChanges(dataStore).first() } }
             delay(100)
             stored.getValue("getAuthUser").value = 1
+            assertEquals(AccountChangedDto, change.await())
+        }
+
+    /** The browser's newer cookies come every hour, and Home must not load again for them. */
+    @Test
+    fun `a newer cookie of the same account is no change, any other cookie is`() =
+        runBlocking {
+            val changes = accountChanges(dataStore) { old, new -> old == "one" && new == "two" }
+            val change = async { withTimeoutOrNull(4_000) { changes.first() } }
+            delay(100)
+            stored.getValue("getCookie").value = "two"
+            delay(1_300)
+            assertFalse(change.isCompleted)
+            stored.getValue("getCookie").value = "three"
             assertEquals(AccountChangedDto, change.await())
         }
 }

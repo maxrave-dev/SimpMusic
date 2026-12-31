@@ -30,6 +30,8 @@ fn main() -> anyhow::Result<()> {
         ("foundation", rendering_checks::foundation),
         #[cfg(feature = "hot")]
         ("dev-tools", rendering_checks::dev_tools),
+        #[cfg(feature = "hot")]
+        ("hot-scroll", rendering_checks::hot_reload::scroll),
         ("sound-bars", rendering_checks::sound_bars),
         ("components", rendering_checks::components::run),
         ("composed", rendering_checks::composed::run),

@@ -2156,9 +2156,6 @@ class SettingsViewModel(
                         netscapeCookie ?: commonRepository
                             .getCookiesFromInternalDatabase(Config.YOUTUBE_MUSIC_MAIN_URL, getPackageName())
                             .toNetScapeString()
-                    commonRepository.writeTextToFile(cookieItem, (getFileDir() + "/ytdlp-cookie.txt")).let {
-                        Logger.d("getAllGoogleAccount", "addAccount: write cookie file: $it")
-                    }
                     accountInfoList.forEachIndexed { index, account ->
                         accountRepository
                             .insertGoogleAccount(
@@ -2225,9 +2222,6 @@ class SettingsViewModel(
                     ?.let {
                         Logger.d("getAllGoogleAccount", "set used: $it")
                     }
-                acc.netscapeCookie?.let { commonRepository.writeTextToFile(it, (getFileDir() + "/ytdlp-cookie.txt")) }.let {
-                    Logger.d("getAllGoogleAccount", "addAccount: write cookie file: $it")
-                }
                 dataStoreManager.setCookie(acc.cache ?: "", acc.pageId, acc.authUser)
                 dataStoreManager.setLoggedIn(true)
                 Logger.i("Auth", "YouTube: switched account")

@@ -204,6 +204,7 @@ pub fn serving(size: (u32, u32)) -> Result<(Screen, Arc<Fixture>, u16, Arc<Datab
             "/collection/favorite" => songs(40),
             "/collection/most-played" => songs(12),
             "/collection/downloaded" => songs(9),
+            "/collection/downloads/failed" => songs(3),
             "/collection/replay-mix" => songs(30),
             "/collection/recap" => songs(5),
             "/collection/artist" => json!({"songs": tracks(port, 0..3), "name": "The Weeknd"}),

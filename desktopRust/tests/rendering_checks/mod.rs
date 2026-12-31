@@ -28,6 +28,8 @@ pub mod composed;
 pub mod controls;
 pub mod desktop;
 pub mod early;
+#[cfg(feature = "hot")]
+pub mod hot_reload;
 pub mod kept;
 pub mod layers;
 pub mod library;

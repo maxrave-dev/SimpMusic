@@ -1245,6 +1245,9 @@
     <string name="browser_login_busy">Dữ liệu trình duyệt đã thay đổi trong lúc đang đọc. Hãy đóng trình duyệt rồi thử lại.</string>
     <string name="browser_login_rejected">Không xác minh được thông tin đăng nhập. Hãy kiểm tra kết nối, hoặc đăng nhập lại trong hồ sơ trình duyệt này rồi làm mới.</string>
     <string name="browser_login_refresh">Làm mới hồ sơ trình duyệt</string>
+    <string name="browser_login_keep_title">Giữ đăng nhập bằng %1$s</string>
+    <string name="browser_login_keep_message">Khi đang mở, SimpMusic sẽ đọc lại cookie YouTube của hồ sơ trình duyệt này mỗi giờ một lần để bạn không bị đăng xuất.</string>
+    <string name="browser_login_keep_keychain">Bây giờ macOS sẽ hỏi quyền truy cập %1$s. Hãy chọn Luôn cho phép, nếu không SimpMusic sẽ không đọc lại được.</string>
     <string name="soundcloud_play_count_info">%1$s - thông tin bài hát</string>
     <string name="replay_mix">Replay Mix</string>
     <string name="replay_mix_subtitle">Những bài bạn nghe nhiều gần đây · cập nhật mỗi ngày</string>

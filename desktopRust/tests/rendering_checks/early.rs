@@ -62,7 +62,11 @@ fn window(inbox: Inbox<Message>, cover: Option<&str>) -> Result<Screen> {
 }
 
 fn show(screen: &mut Screen, cover: Option<&str>) -> Result<()> {
-    let library = serde_json::from_value(library(cover))?;
+    show_library(screen, library(cover))
+}
+
+fn show_library(screen: &mut Screen, library: Value) -> Result<()> {
+    let library = serde_json::from_value(library)?;
     screen.app.update_window(screen.view, |root, _, cx| {
         let sidebar = root.downcast::<Shell>().unwrap().read(cx).sidebar.clone();
         sidebar.update(cx, |sidebar, cx| sidebar.replace(library, cx));
@@ -166,6 +170,40 @@ fn old_cover() -> Result<()> {
     Ok(())
 }
 
+/// YouTube's own list of liked songs is pinned for whoever is signed in, and stands there once.
+fn liked_music() -> Result<()> {
+    let (mut screen, fixture, port) = opened()?;
+    screen.click("pinned-liked-music")?;
+    ensure!(
+        rest(&mut screen)? == Route::Home,
+        "the list opened without a server"
+    );
+    screen.connect(port);
+    screen.wait("YouTube's liked songs", |_| {
+        Ok(fixture.count("/playlist") == 1)
+    })?;
+
+    let mut screen = window(Inbox::default(), None)?;
+    let mut saved = library(None);
+    let mut row = saved["items"][0].clone();
+    row["key"] = json!("playlist_LM");
+    row["openId"] = json!("LM");
+    row["isLocal"] = json!(false);
+    saved["items"].as_array_mut().unwrap().push(row);
+    for signed_in in [true, false] {
+        saved["showMixForYou"] = json!(signed_in);
+        show_library(&mut screen, saved.clone())?;
+        screen.draw()?;
+        let pinned = screen.bounds("pinned-liked-music")?.is_some();
+        let listed = screen.bounds("playlist_LM")?.is_some();
+        ensure!(
+            (pinned, listed) == (signed_in, !signed_in),
+            "signed in {signed_in}: pinned {pinned}, in the list {listed}"
+        );
+    }
+    Ok(())
+}
+
 fn rest(screen: &mut Screen) -> Result<Route> {
     for _ in 0..7 {
         screen.app.advance_clock(Duration::from_millis(100));
@@ -193,6 +231,8 @@ pub fn run() -> Result<()> {
             Ok(fixture.count(asks) > 0)
         })?;
     }
+
+    liked_music()?;
 
     // Something of the library opens as soon as it can be read,
     let (mut screen, fixture, port) = opened()?;

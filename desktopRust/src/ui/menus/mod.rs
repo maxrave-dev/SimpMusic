@@ -21,6 +21,7 @@
 
 mod block;
 mod cover;
+mod downloads;
 mod playlist;
 mod playlists;
 mod selected;
@@ -92,6 +93,11 @@ pub fn selected(selection: &Entity<Selection>, extra: Vec<Extra>, _: &mut Window
 /// One song shows the lists that hold it already and the YouTube ones too; several go into a local one together.
 pub fn add_to_playlist(tracks: Vec<Track>, _: &mut Window, cx: &mut App) {
     playlists::open_for(tracks, cx);
+}
+
+/// The songs whose download failed, to ask for again or to let go.
+pub fn failed_downloads(_: &mut Window, cx: &mut App) {
+    downloads::open(cx);
 }
 
 #[derive(Clone, Copy, PartialEq)]

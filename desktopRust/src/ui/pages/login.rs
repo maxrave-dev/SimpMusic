@@ -30,6 +30,7 @@ use crate::{
     api,
     components::{
         button::{Button, ButtonKind},
+        dialog::{AlertDialog, DialogAction},
         progress::Progress,
         scrollbar::Scrollbar,
         setting::{SettingGroup, SettingItem},
@@ -96,36 +97,27 @@ pub(super) struct Login {
     service: Service,
     state: State,
     manual: Entity<Manual>,
+    /// The profile that was pressed, while the user is told what that means from now on.
+    told: Option<Profile>,
     /// The sheet over the page's cookies, which only Spotify's page has.
     cookies: bool,
-    /// Signed in while another page was in front: this one goes once it is seen again.
+    /// Signed in while another page was in front, or the notice: this one goes once it is seen again.
     done: bool,
     scroll: ScrollHandle,
     looking: Task<()>,
-    /// The sign-in on its way, from a browser or by hand.
-    signing: Option<Task<()>>,
 }
 
 impl Login {
     pub fn new(service: Service, window: &mut Window, cx: &mut Context<Self>) -> Self {
         session::on_ready(cx, Self::look);
         nav::on_shown(cx, |page: &mut Self, cx| {
-            if page.done {
+            if page.done && page.told.is_none() {
                 page.leave(cx);
             }
         });
         cx.observe_window_activation(window, |page, window, cx| {
             if window.is_window_active() && page.state.awaiting_access {
                 page.look(cx);
-            }
-        })
-        .detach();
-        // Left, the page signs nobody in any more, whatever the system is still asking.
-        cx.on_release(|page, cx| {
-            if page.signing.is_some()
-                && let Some(client) = session::client(cx)
-            {
-                api::accounts::cancel_sign_in(&client);
             }
         })
         .detach();
@@ -137,11 +129,11 @@ impl Login {
             service,
             state: State::default(),
             manual: Manual::new(title, cx, Self::sign_in),
+            told: None,
             cookies: false,
             done: false,
             scroll: ScrollHandle::new(),
             looking: Task::ready(()),
-            signing: None,
         };
         page.look(cx);
         page
@@ -162,6 +154,44 @@ impl Login {
         cx.notify();
     }
 
+    /// The press is the whole decision. For YouTube it also means that the browser is read again every hour from then
+    /// on, which the user is told meanwhile.
+    fn choose(&mut self, profile: &Profile, cx: &mut Context<Self>) {
+        self.import(profile, cx);
+        if self.service == Service::YouTube {
+            self.told = Some(profile.clone());
+            cx.notify();
+        }
+    }
+
+    /// It tells and asks nothing: the import is on its way, however and whenever this is closed.
+    fn notice(&self, cx: &Context<Self>) -> AlertDialog {
+        let Some(profile) = &self.told else {
+            return AlertDialog::new("login-notice", "").open(false);
+        };
+        let browser = profile.browser.as_str();
+        let mut text = t!(browser_login_keep_message).to_owned();
+        if profile.keychain {
+            text += "\n\n";
+            text += &t!(browser_login_keep_keychain, browser);
+        }
+        let page = cx.weak_entity();
+        let close = move |_: &mut Window, cx: &mut App| {
+            let _ = page.update(cx, |page, cx| {
+                page.told = None;
+                if page.done {
+                    page.leave(cx);
+                }
+                cx.notify();
+            });
+        };
+        AlertDialog::new("login-notice", t!(browser_login_keep_title, browser))
+            .open(true)
+            .on_dismiss(close.clone())
+            .text(text)
+            .action(DialogAction::new(t!(ok), close))
+    }
+
     fn import(&mut self, profile: &Profile, cx: &mut Context<Self>) {
         // The system may ask whether the browser's key may be used, and waits as long as it takes.
         let Some(client) = session::client(cx).filter(|_| self.state.import(profile)) else {
@@ -169,16 +199,20 @@ impl Login {
         };
         let service = self.service.wire();
         let answer = api::accounts::import_from_browser(&client.patient(), service, profile);
-        self.signing = Some(cx.spawn(async move |page, cx| {
-            let answer = answer.await;
-            let _ = page.update(cx, |page, cx| {
-                page.signing = None;
-                if page.state.imported(answer.ok()) {
+        cx.spawn(async move |page, cx| {
+            let answer = answer.await.ok();
+            let accepted = answer.as_ref().is_some_and(|answer| answer.accepted);
+            let there = page.update(cx, |page, cx| {
+                if page.state.imported(answer) {
                     page.finish(cx);
                 }
                 cx.notify();
             });
-        }));
+            if there.is_err() {
+                cx.update(|cx| ended_alone(accepted, cx));
+            }
+        })
+        .detach();
         cx.notify();
     }
 
@@ -188,22 +222,25 @@ impl Login {
             return session::toast(t!(login_failed), cx);
         };
         let answer = api::accounts::sign_in(&client.patient(), self.service.wire(), &value);
-        self.signing = Some(cx.spawn(async move |page, cx| {
+        cx.spawn(async move |page, cx| {
             let accepted = answer.await.is_ok_and(|answer| answer.accepted);
-            let _ = page.update(cx, |page, cx| {
-                page.signing = None;
+            let there = page.update(cx, |page, cx| {
                 if accepted {
                     page.finish(cx);
                 } else {
                     session::toast(t!(login_failed), cx);
                 }
             });
-        }));
+            if there.is_err() {
+                cx.update(|cx| ended_alone(accepted, cx));
+            }
+        })
+        .detach();
     }
 
     fn finish(&mut self, cx: &mut Context<Self>) {
         self.done = true;
-        if nav::current(cx) == self.service.route() {
+        if self.told.is_none() && nav::current(cx) == self.service.route() {
             self.leave(cx);
         }
     }
@@ -245,7 +282,7 @@ impl Login {
                 if needs_access {
                     page.open_access(cx);
                 } else {
-                    page.import(&profile, cx);
+                    page.choose(&profile, cx);
                 }
             }))
         });
@@ -345,6 +382,16 @@ impl Login {
     }
 }
 
+/// A sign-in goes on when its page is left, as it was decided on with the press that started it.
+fn ended_alone(accepted: bool, cx: &mut App) {
+    let what = if accepted {
+        t!(login_success)
+    } else {
+        t!(login_failed)
+    };
+    session::toast(what, cx);
+}
+
 /// As wide as it is, where reading starts.
 fn at_start(el: impl IntoElement, cx: &App) -> Div {
     div()
@@ -391,5 +438,6 @@ impl Render for Login {
             .children(cookies.into_iter().flatten())
             .child(div().absolute().top_0().left_0().right_0().child(bar))
             .child(self.manual.clone())
+            .child(self.notice(cx))
     }
 }

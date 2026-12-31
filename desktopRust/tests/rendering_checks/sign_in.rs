@@ -208,7 +208,7 @@ impl Stage {
 }
 
 fn profile(id: &str, browser: &str, name: &str, status: &str) -> Value {
-    json!({"id":id,"browser":browser,"name":name,"status":status})
+    json!({"id":id,"browser":browser,"name":name,"status":status,"keychain":browser == "Chrome"})
 }
 
 fn browsers() -> Value {
@@ -234,6 +234,17 @@ pub fn run() -> Result<()> {
     other_looks()
 }
 
+/// The import is on its way from the press on, and the notice over it only has to be closed.
+fn told(stage: &mut Stage, imports: usize, picture: Option<&str>) -> Result<()> {
+    stage.sent("/browser-login/import", imports)?;
+    stage.screen.shown("alert-dialog-surface")?;
+    if let Some(name) = picture {
+        stage.picture(name)?;
+    }
+    stage.screen.click(("dialog-action", 0_usize))?;
+    stage.gone("alert-dialog-surface")
+}
+
 fn from_a_browser(stage: &mut Stage) -> Result<()> {
     *stage.says.profiles.lock().unwrap() = Some(browsers());
     stage.says.held.store(true, Ordering::Release);
@@ -248,12 +259,11 @@ fn from_a_browser(stage: &mut Stage) -> Result<()> {
     );
 
     // While it is read nothing else can be started, the sheet for a pasted cookie included.
-    stage.find("profile-a")?;
     stage.signing(
         "profile-a",
         json!({"accepted":false,"failure":"FILE_ACCESS_DENIED"}),
         |stage| {
-            stage.sent("/browser-login/import", 1)?;
+            told(stage, 1, Some("youtube-notice"))?;
             stage.picture("youtube-importing")?;
             ensure!(
                 stage.screen.bounds("profile-a")?.is_none(),
@@ -302,38 +312,38 @@ fn from_a_browser(stage: &mut Stage) -> Result<()> {
     stage.signing(
         "profile-a",
         json!({"accepted":false,"failure":null}),
-        |_| Ok(()),
+        |stage| told(stage, 2, None),
     )?;
     stage.find("login-problem")?;
     stage.picture("youtube-rejected")?;
     stage.find("login-refresh")?;
     stage.screen.click("login-refresh")?;
     stage.gone("login-problem")?;
-    stage.find("profile-a")?;
-
+    // Signed in before the notice was read: the page stays under it until it is closed.
     stage.find("profile-a")?;
     stage.signing("profile-a", json!({"accepted":true,"failure":null}), |_| {
         Ok(())
     })?;
+    stage.screen.shown("profile-a")?;
+    let at = stage.screen.update(|_, cx| nav::current(cx))?;
+    ensure!(at == Route::Login, "gone from under the notice: {at:?}");
+    told(stage, 3, None)?;
     stage.says("Login success")?;
     stage.at(Route::Home)?;
-    ensure!(stage.fixture.count("/accounts/cancel-sign-in") == 0);
 
-    // Left while the system may still be asking, the page gives the sign-in up.
+    // Pressing the profile was the decision: Escape closes the notice alone, and leaving the page stops nothing.
     stage.open(Route::Login, "login-page")?;
     stage.find("profile-a")?;
-    stage.find("profile-a")?;
-    stage.signing(
-        "profile-a",
-        json!({"accepted":true,"failure":null}),
-        |stage| {
-            stage.sent("/browser-login/import", 4)?;
-            stage.screen.click("back")?;
-            stage.at(Route::Home)?;
-            stage.sent("/accounts/cancel-sign-in", 1)
-        },
-    )?;
-    Ok(())
+    let signed_in = json!({"accepted":true,"failure":null});
+    stage.signing("profile-a", signed_in, |stage| {
+        stage.sent("/browser-login/import", 4)?;
+        stage.screen.shown("alert-dialog-surface")?;
+        stage.screen.update(|w, cx| w.press("escape", cx))?;
+        stage.gone("alert-dialog-surface")?;
+        stage.screen.click("back")?;
+        stage.at(Route::Home)
+    })?;
+    stage.says("Login success")
 }
 
 /// Another window comes to the front, and then this one again.

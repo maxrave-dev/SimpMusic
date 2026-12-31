@@ -80,5 +80,4 @@ internal fun Route.accountRoutes(accounts: Accounts) {
         val wanted = call.receiveText().decodeBody<BrowserImportDto>()
         call.respondJson(accounts.importFrom(wanted.profile.toProfile(), browserTarget(wanted.service)))
     }
-    postCommand("/accounts/cancel-sign-in") { accounts.cancelSignIn() }
 }

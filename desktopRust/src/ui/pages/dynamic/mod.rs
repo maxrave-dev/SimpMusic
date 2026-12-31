@@ -482,6 +482,7 @@ impl Collection {
                 act(api::collection::pause_downloads),
                 act(api::collection::resume_downloads),
                 act(api::collection::retry_downloads),
+                |_, window, cx| menus::failed_downloads(window, cx),
             )
             .into_any_element();
         }

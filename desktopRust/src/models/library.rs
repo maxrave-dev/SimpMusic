@@ -20,6 +20,11 @@
 use super::track::Track;
 use serde::Deserialize;
 
+/// YouTube's own playlist of the songs liked there, and the picture it has.
+pub const LIKED_MUSIC: &str = "LM";
+pub const LIKED_MUSIC_COVER: &str =
+    "https://www.gstatic.com/youtube/media/ytm/images/pbg/liked-songs-delhi-1200.png";
+
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Library {
@@ -30,6 +35,13 @@ pub struct Library {
     pub collapsed: bool,
     pub show_analytics: bool,
     pub show_mix_for_you: bool,
+}
+
+impl Library {
+    /// Mix for you is there for whoever is signed in to YouTube, and for nobody else (LibraryRoutes.kt).
+    pub fn signed_in(&self) -> bool {
+        self.show_mix_for_you
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]

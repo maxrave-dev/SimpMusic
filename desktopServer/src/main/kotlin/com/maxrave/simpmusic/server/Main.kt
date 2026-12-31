@@ -305,6 +305,7 @@ private fun Application.serverRoutes(
     val room = koin.get<ListenTogetherRepository>()
     val accountRepository = koin.get<AccountRepository>()
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
+    accounts.keepSignedIn()
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get()),

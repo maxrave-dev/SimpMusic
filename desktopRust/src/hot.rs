@@ -1176,13 +1176,16 @@ impl Render for Edge {
 }
 
 /// Told of everything that scrolls as its bar is drawn. Takes it to where it was in the window before, as far as it
-/// is laid out by now.
+/// is laid out by now. A list has no height at all until it is drawn after it was filled, and takes any place for its
+/// end then, the very top as well: it is left alone meanwhile.
 pub(crate) fn scrolled(id: &ElementId, area: &Rc<dyn ScrollbarHandle>, window: &mut Window) {
     let id = id.to_string();
     let left = TO_SCROLL.with_borrow(|places| places.get(&id).copied());
-    if let Some(y) = left {
+    if let Some(y) = left.filter(|y| *y < 0.) {
         let room = f32::from(area.content_size().height - area.viewport_bounds().size.height);
-        area.set_offset(point(area.offset().x, px(y.max(-room.max(0.)))));
+        if room > 0. {
+            area.set_offset(point(area.offset().x, px(y.max(-room))));
+        }
         if room >= -y {
             TO_SCROLL.with_borrow_mut(|places| places.remove(&id));
         }

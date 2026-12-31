@@ -201,6 +201,7 @@ mod tests {
             browser: id.split('-').next().unwrap().to_uppercase(),
             name: "Default".into(),
             status,
+            keychain: false,
         }
     }
 
