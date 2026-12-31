@@ -112,6 +112,8 @@ pub struct Lyrics {
     pub simp_music_lyrics: Option<Vote>,
     /// What their provider knows them by; the user's own have none.
     pub id: Option<String>,
+    /// Who gave them to SimpMusic Lyrics, for lyrics that come from there under a name.
+    pub contributor: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

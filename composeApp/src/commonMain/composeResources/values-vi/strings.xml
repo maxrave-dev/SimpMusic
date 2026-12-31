@@ -192,6 +192,7 @@
     <string name="streaming_data_provider_piped">Trang cung cấp dữ liệu (Piped)</string>
     <string name="itag">Itag</string>
     <string name="extract_source">Nguồn trích xuất</string>
+    <string name="lyrics_contributed_by">Người đóng góp lời</string>
     <string name="mime_type">Mime Type</string>
     <string name="bitrate">Bitrate</string>
     <string name="warning">Cảnh báo</string>

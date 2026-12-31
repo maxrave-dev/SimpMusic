@@ -168,6 +168,7 @@ fn lyrics_of(id: &str) -> Option<Value> {
             let mut lyrics = by_line(words);
             lyrics["id"] = json!("community-copy");
             lyrics["simpMusicLyrics"] = json!({ "id": "community-copy", "vote": 12 });
+            lyrics["contributor"] = json!("Linh Trần");
             answer(lyrics, Value::Null)
         }
         _ => return None,

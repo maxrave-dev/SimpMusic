@@ -32,6 +32,7 @@ use crate::{
     t,
     theme::{self, Theme},
     ui::{
+        lyrics::state::PlayerLyrics,
         nav::{self, Route},
         session,
     },
@@ -49,11 +50,15 @@ pub(crate) struct InfoSheet {
 }
 
 impl InfoSheet {
-    pub(super) fn new(now: Entity<NowPlaying>, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(
+        now: Entity<NowPlaying>,
+        lyrics: Entity<PlayerLyrics>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let sheet = cx.weak_entity();
         Self {
             open: false,
-            facts: cx.new(|cx| Facts::new(now, sheet, cx)),
+            facts: cx.new(|cx| Facts::new(now, lyrics, sheet, cx)),
         }
     }
 
@@ -93,6 +98,7 @@ impl Render for InfoSheet {
 
 struct Facts {
     now: Entity<NowPlaying>,
+    lyrics: Entity<PlayerLyrics>,
     sheet: WeakEntity<InfoSheet>,
     open: bool,
     /// The song and the stream these are of.
@@ -103,19 +109,32 @@ struct Facts {
     details_task: Option<Task<()>>,
     genres_task: Option<Task<()>>,
     saving: Option<Task<()>>,
-    _changes: Subscription,
+    _changes: [Subscription; 2],
 }
 
 impl Facts {
-    fn new(now: Entity<NowPlaying>, sheet: WeakEntity<InfoSheet>, cx: &mut Context<Self>) -> Self {
+    fn new(
+        now: Entity<NowPlaying>,
+        lyrics: Entity<PlayerLyrics>,
+        sheet: WeakEntity<InfoSheet>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         Self {
-            _changes: cx.observe(&now, |this, _, cx| {
-                if this.open {
-                    this.read(cx);
-                    cx.notify();
-                }
-            }),
+            _changes: [
+                cx.observe(&now, |this, _, cx| {
+                    if this.open {
+                        this.read(cx);
+                        cx.notify();
+                    }
+                }),
+                cx.observe(&lyrics, |this, _, cx| {
+                    if this.open {
+                        cx.notify();
+                    }
+                }),
+            ],
             now,
+            lyrics,
             sheet,
             open: false,
             asked: None,
@@ -263,6 +282,8 @@ impl Render for Facts {
         let or_unknown = |value: Option<String>| value.map_or_else(unknown, Into::into);
         let number = |value: Option<i32>| or_unknown(value.map(|value| value.to_string()));
         let format = self.details.format.clone().unwrap_or_default();
+        let lyrics = self.lyrics.read(cx).shown();
+        let contributor = lyrics.and_then(|shown| shown.lyrics.contributor.clone());
         let itag = self.details.format.as_ref().map(|format| format.itag);
         let address = format!(
             "https://music.youtube.com/watch?v={}",
@@ -303,6 +324,7 @@ impl Render for Facts {
                 t!(extract_source),
                 or_unknown(self.details.extract_source.clone()),
             ))
+            .children(contributor.map(|name| SongFact::line(t!(lyrics_contributed_by), name)))
             .child(SongFact::line(
                 t!(plays),
                 or_unknown(info.view_count.map(|count| count.to_string())),

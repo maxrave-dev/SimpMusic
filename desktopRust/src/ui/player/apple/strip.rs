@@ -253,6 +253,7 @@ mod tests {
             sync_type: Some(kind.into()),
             simp_music_lyrics: None,
             id: None,
+            contributor: None,
         })
     }
 

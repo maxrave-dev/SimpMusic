@@ -486,6 +486,33 @@ fn panel() -> Result<()> {
     stage.gone("fullscreen-lyrics-page")?;
     // The panel is as it was left under it, and a song without lyrics has no card.
     stage.screen.shown("lyrics-card")?;
+    // What stands under the row of the contributor.
+    let below =
+        || -> ElementId { (ElementId::from(simpmusic_desktop::t!(youtube_url)), "link").into() };
+    stage.screen.update(|_, cx| player::show_info(cx))?;
+    stage.settle()?;
+    let page = stage.bounds("sheet-surface")?.center();
+    stage.screen.update(|w, cx| {
+        let event = ScrollEvent {
+            position: page,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-300.))),
+            ..Default::default()
+        };
+        w.dispatch_event(PlatformInput::Scroll(event), cx);
+    })?;
+    stage.settle()?;
+    stage.capture("info-contributor")?;
+    let named = stage.bounds(below())?.top();
+    // Lyrics from anywhere else have nobody to name.
+    stage.play("words", 5_000)?;
+    stage.settle()?;
+    let nobody = stage.bounds(below())?.top();
+    ensure!(
+        (named - nobody - px(64.)).abs() < px(1.),
+        "the row of the contributor comes and goes with SimpMusic's lyrics: {named:?} and {nobody:?}"
+    );
+    stage.screen.update(|w, cx| w.press("escape", cx))?;
+    stage.settle()?;
     stage.play("none", 5_000)?;
     stage.gone("lyrics-lines")
 }

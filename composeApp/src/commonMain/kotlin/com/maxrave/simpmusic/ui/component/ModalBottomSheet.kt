@@ -94,6 +94,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import simpmusic.composeapp.generated.resources.lyrics_contributed_by
 import simpmusic.composeapp.generated.resources.share_as_image
 import com.maxrave.simpmusic.ui.icon.Photo
 import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
@@ -935,6 +936,35 @@ fun InfoPlayerBottomSheet(
                         maxLines = 1,
                         textAlign = TextAlign.Center,
                     )
+
+                    // Only lyrics that come from SimpMusic Lyrics under a name have one.
+                    screenDataState.lyricsData?.lyrics?.contributor?.let { contributor ->
+                        Text(
+                            text = stringResource(Res.string.lyrics_contributed_by),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp),
+                            textAlign = TextAlign.Center,
+                            style = typo().labelMedium,
+                            color = rememberSurfaceDarkColors().content,
+                        )
+                        Text(
+                            text = contributor,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight(align = Alignment.CenterVertically)
+                                    .titleMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        animationMode = MarqueeAnimationMode.Immediately,
+                                    ).focusable()
+                                    .padding(horizontal = 10.dp),
+                            style = typo().bodyMedium,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
 
                     Text(
                         text = stringResource(Res.string.plays),
