@@ -35,6 +35,7 @@ import com.maxrave.simpmusic.viewModel.ArtistYou
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.screen.home.analytics.formatListeningTime
 import com.maxrave.simpmusic.ui.screen.home.analytics.formatChartDay
+import com.maxrave.simpmusic.ui.component.PinToSpeedDialMenuItem
 import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import com.maxrave.domain.data.entities.SongEntity
@@ -127,6 +128,8 @@ import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
@@ -659,7 +662,7 @@ fun ArtistScreen(
                                                 )
                                             }
                                         }
-                                        // Two ways to share: the link, as before, or the artist as an image.
+                                        // Two ways to share: the link, as before, or the artist as an image. And the pin for Home.
                                         Box {
                                             IconButton(onClick = { shareMenu = true }) {
                                                 Icon(SimpIcons.IosShare, contentDescription = shareTitle, tint = Color.White)
@@ -678,6 +681,16 @@ fun ArtistScreen(
                                                         shareMenu = false
                                                         shareArtistImage = true
                                                     },
+                                                )
+                                                PinToSpeedDialMenuItem(
+                                                    pin =
+                                                        SpeedDialPin(
+                                                            kind = SpeedDialKind.ARTIST,
+                                                            id = channelId,
+                                                            title = state.data.title.orEmpty(),
+                                                            thumbnail = state.data.imageUrl?.toSquareThumbnailUrl(),
+                                                        ),
+                                                    onDismiss = { shareMenu = false },
                                                 )
                                             }
                                         }

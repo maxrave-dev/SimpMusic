@@ -121,6 +121,9 @@ impl Server {
                 ]),
                 "/menu/playlists/create" => json!({ "id": 77 }),
                 "/menu/playlist" => json!({ "liked": false, "saved": false }),
+                "/speed-dial/pin" => {
+                    json!({ "pinned": body["pinned"] == true, "full": false })
+                }
                 "/menu/blocked" => {
                     let artists = query.matches("artist=").count();
                     let state = |blocked| json!({ "blocked": blocked, "thumbnail": null });

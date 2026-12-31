@@ -115,6 +115,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -164,6 +165,8 @@ import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.download.DownloadProgress
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.manager.DataStoreManager
@@ -1419,6 +1422,11 @@ fun NowPlayingBottomSheet(
                         viewModel.resetPlaylists()
                         addToAPlaylist = true
                     }
+                    PinToSpeedDialAction(
+                        uiState.songUIState
+                            .takeIf { it.videoId.isNotEmpty() }
+                            ?.let { SpeedDialPin(SpeedDialKind.SONG, it.videoId, it.title, it.listArtists, it.thumbnails) },
+                    )
                     // A queue row is already in the queue: its own rows above move it instead.
                     if (queueRowId == null) {
                         ActionButton(
@@ -1897,6 +1905,7 @@ fun ActionButton(
     textColor: Color? = null,
     iconColor: Color = Color.Unspecified,
     enable: Boolean = true,
+    iconRotation: Float = 0f,
     onClick: () -> Unit,
 ) {
     val c = rememberSurfaceDarkColors()
@@ -1920,7 +1929,8 @@ fun ActionButton(
                 modifier =
                     Modifier
                         .wrapContentSize(Alignment.Center)
-                        .padding(12.dp),
+                        .padding(12.dp)
+                        .rotate(iconRotation),
                 colorFilter =
                     if (enable) {
                         ColorFilter.tint(resolvedIconColor)
@@ -2899,6 +2909,7 @@ fun PlaylistBottomSheet(
     shareCard: ShareCardItem? = null,
     // What "Download to watch" sends; null hides the row. A radio has no end to download to.
     watchPick: WatchPick? = saveAs?.takeIf { !it.id.isEndlessQueueId() }?.toWatchChoice()?.pick,
+    speedDialPin: SpeedDialPin? = saveAs?.toSpeedDialPin(),
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
     playlistRepository: PlaylistRepository = koinInject(),
 ) {
@@ -3049,6 +3060,7 @@ fun PlaylistBottomSheet(
                         hideModalBottomSheet()
                     }
                 }
+                PinToSpeedDialAction(speedDialPin)
                 DownloadToWatchAction(watchPick)
                 val shareTitle = stringResource(Res.string.share)
                 ActionButton(icon = SimpIcons.Share, text = Res.string.share) {
@@ -3094,6 +3106,7 @@ fun LocalPlaylistBottomSheet(
     shareCard: ShareCardItem? = null,
     // What "Download to watch" sends; null hides the row.
     watchPick: WatchPick? = null,
+    speedDialPin: SpeedDialPin? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
@@ -3229,6 +3242,7 @@ fun LocalPlaylistBottomSheet(
                     ) {
                         onAddToQueue()
                     }
+                    PinToSpeedDialAction(speedDialPin)
                     ActionButton(
                         icon =
                             if (ytPlaylistId != null) {

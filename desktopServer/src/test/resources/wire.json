@@ -2538,6 +2538,69 @@
             "accountThumbUrl": "2026-12-25T10:00:00",
             "background": "2026-12-25T10:00:00",
             "continuation": "2026-12-25T10:00:00",
+            "speedDial": {
+                "subtitle": "2026-12-25T10:00:00",
+                "more": {
+                    "browseId": "2026-12-25T10:00:00",
+                    "params": "2026-12-25T10:00:00",
+                    "pageType": "2026-12-25T10:00:00"
+                },
+                "items": [
+                    {
+                        "pin": {
+                            "kind": "SONG",
+                            "id": "2026-12-25T10:00:00",
+                            "title": "2026-12-25T10:00:00",
+                            "artists": [
+                                {
+                                    "id": "2026-12-25T10:00:00",
+                                    "name": "2026-12-25T10:00:00"
+                                }
+                            ],
+                            "thumbnail": "2026-12-25T10:00:00",
+                            "playlistId": "2026-12-25T10:00:00"
+                        },
+                        "card": {
+                            "title": "2026-12-25T10:00:00",
+                            "videoId": "2026-12-25T10:00:00",
+                            "playlistId": "2026-12-25T10:00:00",
+                            "browseId": "2026-12-25T10:00:00",
+                            "description": "2026-12-25T10:00:00",
+                            "artists": [
+                                {
+                                    "id": "2026-12-25T10:00:00",
+                                    "name": "2026-12-25T10:00:00"
+                                }
+                            ],
+                            "album": {
+                                "id": "2026-12-25T10:00:00",
+                                "name": "2026-12-25T10:00:00"
+                            },
+                            "thumbnails": [
+                                {
+                                    "url": "2026-12-25T10:00:00",
+                                    "width": 1,
+                                    "height": 1
+                                }
+                            ],
+                            "isExplicit": true,
+                            "isLive": true,
+                            "durationSeconds": 1,
+                            "videoType": "2026-12-25T10:00:00",
+                            "views": "2026-12-25T10:00:00",
+                            "radio": "2026-12-25T10:00:00",
+                            "playEndpoint": {
+                                "videoId": "2026-12-25T10:00:00",
+                                "playlistId": "2026-12-25T10:00:00",
+                                "params": "2026-12-25T10:00:00",
+                                "playlistSetVideoId": "2026-12-25T10:00:00",
+                                "index": 1
+                            }
+                        },
+                        "pinned": true
+                    }
+                ]
+            },
             "shelves": [
                 {
                     "title": "2026-12-25T10:00:00",
@@ -2600,6 +2663,24 @@
             ]
         },
         "optional": [
+            ".speedDial.items.[].card.videoId",
+            ".speedDial.items.[].card.playlistId",
+            ".speedDial.items.[].card.browseId",
+            ".speedDial.items.[].card.description",
+            ".speedDial.items.[].card.artists",
+            ".speedDial.items.[].card.album",
+            ".speedDial.items.[].card.isExplicit",
+            ".speedDial.items.[].card.isLive",
+            ".speedDial.items.[].card.durationSeconds",
+            ".speedDial.items.[].card.videoType",
+            ".speedDial.items.[].card.views",
+            ".speedDial.items.[].card.radio",
+            ".speedDial.items.[].card.playEndpoint",
+            ".speedDial.items.[].card.playEndpoint.videoId",
+            ".speedDial.items.[].card.playEndpoint.playlistId",
+            ".speedDial.items.[].card.playEndpoint.params",
+            ".speedDial.items.[].card.playEndpoint.playlistSetVideoId",
+            ".speedDial.items.[].card.playEndpoint.index",
             ".shelves.[].playAll.videoId",
             ".shelves.[].playAll.playlistId",
             ".shelves.[].playAll.params",
@@ -2629,6 +2710,32 @@
             ".accountThumbUrl",
             ".background",
             ".continuation",
+            ".speedDial",
+            ".speedDial.subtitle",
+            ".speedDial.more",
+            ".speedDial.more.params",
+            ".speedDial.more.pageType",
+            ".speedDial.items.[].pin.artists.[].id",
+            ".speedDial.items.[].pin.thumbnail",
+            ".speedDial.items.[].pin.playlistId",
+            ".speedDial.items.[].card.videoId",
+            ".speedDial.items.[].card.playlistId",
+            ".speedDial.items.[].card.browseId",
+            ".speedDial.items.[].card.description",
+            ".speedDial.items.[].card.artists",
+            ".speedDial.items.[].card.artists.[].id",
+            ".speedDial.items.[].card.album",
+            ".speedDial.items.[].card.isExplicit",
+            ".speedDial.items.[].card.durationSeconds",
+            ".speedDial.items.[].card.videoType",
+            ".speedDial.items.[].card.views",
+            ".speedDial.items.[].card.radio",
+            ".speedDial.items.[].card.playEndpoint",
+            ".speedDial.items.[].card.playEndpoint.videoId",
+            ".speedDial.items.[].card.playEndpoint.playlistId",
+            ".speedDial.items.[].card.playEndpoint.params",
+            ".speedDial.items.[].card.playEndpoint.playlistSetVideoId",
+            ".speedDial.items.[].card.playEndpoint.index",
             ".shelves.[].subtitle",
             ".shelves.[].thumbnailUrl",
             ".shelves.[].channelId",
@@ -6869,6 +6976,378 @@
     "SortDto": {
         "sample": {
             "sort": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "SpeedDialChangeDto": {
+        "sample": {
+            "pin": {
+                "kind": "SONG",
+                "id": "2026-12-25T10:00:00",
+                "title": "2026-12-25T10:00:00",
+                "artists": [
+                    {
+                        "id": "2026-12-25T10:00:00",
+                        "name": "2026-12-25T10:00:00"
+                    }
+                ],
+                "thumbnail": "2026-12-25T10:00:00",
+                "playlistId": "2026-12-25T10:00:00"
+            },
+            "pinned": true
+        },
+        "optional": [],
+        "nullable": [
+            ".pin.artists.[].id",
+            ".pin.thumbnail",
+            ".pin.playlistId"
+        ]
+    },
+    "SpeedDialChangedDto": {
+        "sample": {
+            "type": "speed-dial"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "SpeedDialDto": {
+        "sample": {
+            "subtitle": "2026-12-25T10:00:00",
+            "more": {
+                "browseId": "2026-12-25T10:00:00",
+                "params": "2026-12-25T10:00:00",
+                "pageType": "2026-12-25T10:00:00"
+            },
+            "items": [
+                {
+                    "pin": {
+                        "kind": "SONG",
+                        "id": "2026-12-25T10:00:00",
+                        "title": "2026-12-25T10:00:00",
+                        "artists": [
+                            {
+                                "id": "2026-12-25T10:00:00",
+                                "name": "2026-12-25T10:00:00"
+                            }
+                        ],
+                        "thumbnail": "2026-12-25T10:00:00",
+                        "playlistId": "2026-12-25T10:00:00"
+                    },
+                    "card": {
+                        "title": "2026-12-25T10:00:00",
+                        "videoId": "2026-12-25T10:00:00",
+                        "playlistId": "2026-12-25T10:00:00",
+                        "browseId": "2026-12-25T10:00:00",
+                        "description": "2026-12-25T10:00:00",
+                        "artists": [
+                            {
+                                "id": "2026-12-25T10:00:00",
+                                "name": "2026-12-25T10:00:00"
+                            }
+                        ],
+                        "album": {
+                            "id": "2026-12-25T10:00:00",
+                            "name": "2026-12-25T10:00:00"
+                        },
+                        "thumbnails": [
+                            {
+                                "url": "2026-12-25T10:00:00",
+                                "width": 1,
+                                "height": 1
+                            }
+                        ],
+                        "isExplicit": true,
+                        "isLive": true,
+                        "durationSeconds": 1,
+                        "videoType": "2026-12-25T10:00:00",
+                        "views": "2026-12-25T10:00:00",
+                        "radio": "2026-12-25T10:00:00",
+                        "playEndpoint": {
+                            "videoId": "2026-12-25T10:00:00",
+                            "playlistId": "2026-12-25T10:00:00",
+                            "params": "2026-12-25T10:00:00",
+                            "playlistSetVideoId": "2026-12-25T10:00:00",
+                            "index": 1
+                        }
+                    },
+                    "pinned": true
+                }
+            ]
+        },
+        "optional": [
+            ".items.[].card.videoId",
+            ".items.[].card.playlistId",
+            ".items.[].card.browseId",
+            ".items.[].card.description",
+            ".items.[].card.artists",
+            ".items.[].card.album",
+            ".items.[].card.isExplicit",
+            ".items.[].card.isLive",
+            ".items.[].card.durationSeconds",
+            ".items.[].card.videoType",
+            ".items.[].card.views",
+            ".items.[].card.radio",
+            ".items.[].card.playEndpoint",
+            ".items.[].card.playEndpoint.videoId",
+            ".items.[].card.playEndpoint.playlistId",
+            ".items.[].card.playEndpoint.params",
+            ".items.[].card.playEndpoint.playlistSetVideoId",
+            ".items.[].card.playEndpoint.index"
+        ],
+        "nullable": [
+            ".subtitle",
+            ".more",
+            ".more.params",
+            ".more.pageType",
+            ".items.[].pin.artists.[].id",
+            ".items.[].pin.thumbnail",
+            ".items.[].pin.playlistId",
+            ".items.[].card.videoId",
+            ".items.[].card.playlistId",
+            ".items.[].card.browseId",
+            ".items.[].card.description",
+            ".items.[].card.artists",
+            ".items.[].card.artists.[].id",
+            ".items.[].card.album",
+            ".items.[].card.isExplicit",
+            ".items.[].card.durationSeconds",
+            ".items.[].card.videoType",
+            ".items.[].card.views",
+            ".items.[].card.radio",
+            ".items.[].card.playEndpoint",
+            ".items.[].card.playEndpoint.videoId",
+            ".items.[].card.playEndpoint.playlistId",
+            ".items.[].card.playEndpoint.params",
+            ".items.[].card.playEndpoint.playlistSetVideoId",
+            ".items.[].card.playEndpoint.index"
+        ]
+    },
+    "SpeedDialItemDto": {
+        "sample": {
+            "pin": {
+                "kind": "SONG",
+                "id": "2026-12-25T10:00:00",
+                "title": "2026-12-25T10:00:00",
+                "artists": [
+                    {
+                        "id": "2026-12-25T10:00:00",
+                        "name": "2026-12-25T10:00:00"
+                    }
+                ],
+                "thumbnail": "2026-12-25T10:00:00",
+                "playlistId": "2026-12-25T10:00:00"
+            },
+            "card": {
+                "title": "2026-12-25T10:00:00",
+                "videoId": "2026-12-25T10:00:00",
+                "playlistId": "2026-12-25T10:00:00",
+                "browseId": "2026-12-25T10:00:00",
+                "description": "2026-12-25T10:00:00",
+                "artists": [
+                    {
+                        "id": "2026-12-25T10:00:00",
+                        "name": "2026-12-25T10:00:00"
+                    }
+                ],
+                "album": {
+                    "id": "2026-12-25T10:00:00",
+                    "name": "2026-12-25T10:00:00"
+                },
+                "thumbnails": [
+                    {
+                        "url": "2026-12-25T10:00:00",
+                        "width": 1,
+                        "height": 1
+                    }
+                ],
+                "isExplicit": true,
+                "isLive": true,
+                "durationSeconds": 1,
+                "videoType": "2026-12-25T10:00:00",
+                "views": "2026-12-25T10:00:00",
+                "radio": "2026-12-25T10:00:00",
+                "playEndpoint": {
+                    "videoId": "2026-12-25T10:00:00",
+                    "playlistId": "2026-12-25T10:00:00",
+                    "params": "2026-12-25T10:00:00",
+                    "playlistSetVideoId": "2026-12-25T10:00:00",
+                    "index": 1
+                }
+            },
+            "pinned": true
+        },
+        "optional": [
+            ".card.videoId",
+            ".card.playlistId",
+            ".card.browseId",
+            ".card.description",
+            ".card.artists",
+            ".card.album",
+            ".card.isExplicit",
+            ".card.isLive",
+            ".card.durationSeconds",
+            ".card.videoType",
+            ".card.views",
+            ".card.radio",
+            ".card.playEndpoint",
+            ".card.playEndpoint.videoId",
+            ".card.playEndpoint.playlistId",
+            ".card.playEndpoint.params",
+            ".card.playEndpoint.playlistSetVideoId",
+            ".card.playEndpoint.index"
+        ],
+        "nullable": [
+            ".pin.artists.[].id",
+            ".pin.thumbnail",
+            ".pin.playlistId",
+            ".card.videoId",
+            ".card.playlistId",
+            ".card.browseId",
+            ".card.description",
+            ".card.artists",
+            ".card.artists.[].id",
+            ".card.album",
+            ".card.isExplicit",
+            ".card.durationSeconds",
+            ".card.videoType",
+            ".card.views",
+            ".card.radio",
+            ".card.playEndpoint",
+            ".card.playEndpoint.videoId",
+            ".card.playEndpoint.playlistId",
+            ".card.playEndpoint.params",
+            ".card.playEndpoint.playlistSetVideoId",
+            ".card.playEndpoint.index"
+        ]
+    },
+    "SpeedDialItemsDto": {
+        "sample": {
+            "items": [
+                {
+                    "pin": {
+                        "kind": "SONG",
+                        "id": "2026-12-25T10:00:00",
+                        "title": "2026-12-25T10:00:00",
+                        "artists": [
+                            {
+                                "id": "2026-12-25T10:00:00",
+                                "name": "2026-12-25T10:00:00"
+                            }
+                        ],
+                        "thumbnail": "2026-12-25T10:00:00",
+                        "playlistId": "2026-12-25T10:00:00"
+                    },
+                    "card": {
+                        "title": "2026-12-25T10:00:00",
+                        "videoId": "2026-12-25T10:00:00",
+                        "playlistId": "2026-12-25T10:00:00",
+                        "browseId": "2026-12-25T10:00:00",
+                        "description": "2026-12-25T10:00:00",
+                        "artists": [
+                            {
+                                "id": "2026-12-25T10:00:00",
+                                "name": "2026-12-25T10:00:00"
+                            }
+                        ],
+                        "album": {
+                            "id": "2026-12-25T10:00:00",
+                            "name": "2026-12-25T10:00:00"
+                        },
+                        "thumbnails": [
+                            {
+                                "url": "2026-12-25T10:00:00",
+                                "width": 1,
+                                "height": 1
+                            }
+                        ],
+                        "isExplicit": true,
+                        "isLive": true,
+                        "durationSeconds": 1,
+                        "videoType": "2026-12-25T10:00:00",
+                        "views": "2026-12-25T10:00:00",
+                        "radio": "2026-12-25T10:00:00",
+                        "playEndpoint": {
+                            "videoId": "2026-12-25T10:00:00",
+                            "playlistId": "2026-12-25T10:00:00",
+                            "params": "2026-12-25T10:00:00",
+                            "playlistSetVideoId": "2026-12-25T10:00:00",
+                            "index": 1
+                        }
+                    },
+                    "pinned": true
+                }
+            ]
+        },
+        "optional": [
+            ".items.[].card.videoId",
+            ".items.[].card.playlistId",
+            ".items.[].card.browseId",
+            ".items.[].card.description",
+            ".items.[].card.artists",
+            ".items.[].card.album",
+            ".items.[].card.isExplicit",
+            ".items.[].card.isLive",
+            ".items.[].card.durationSeconds",
+            ".items.[].card.videoType",
+            ".items.[].card.views",
+            ".items.[].card.radio",
+            ".items.[].card.playEndpoint",
+            ".items.[].card.playEndpoint.videoId",
+            ".items.[].card.playEndpoint.playlistId",
+            ".items.[].card.playEndpoint.params",
+            ".items.[].card.playEndpoint.playlistSetVideoId",
+            ".items.[].card.playEndpoint.index"
+        ],
+        "nullable": [
+            ".items.[].pin.artists.[].id",
+            ".items.[].pin.thumbnail",
+            ".items.[].pin.playlistId",
+            ".items.[].card.videoId",
+            ".items.[].card.playlistId",
+            ".items.[].card.browseId",
+            ".items.[].card.description",
+            ".items.[].card.artists",
+            ".items.[].card.artists.[].id",
+            ".items.[].card.album",
+            ".items.[].card.isExplicit",
+            ".items.[].card.durationSeconds",
+            ".items.[].card.videoType",
+            ".items.[].card.views",
+            ".items.[].card.radio",
+            ".items.[].card.playEndpoint",
+            ".items.[].card.playEndpoint.videoId",
+            ".items.[].card.playEndpoint.playlistId",
+            ".items.[].card.playEndpoint.params",
+            ".items.[].card.playEndpoint.playlistSetVideoId",
+            ".items.[].card.playEndpoint.index"
+        ]
+    },
+    "SpeedDialPinDto": {
+        "sample": {
+            "kind": "SONG",
+            "id": "2026-12-25T10:00:00",
+            "title": "2026-12-25T10:00:00",
+            "artists": [
+                {
+                    "id": "2026-12-25T10:00:00",
+                    "name": "2026-12-25T10:00:00"
+                }
+            ],
+            "thumbnail": "2026-12-25T10:00:00",
+            "playlistId": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": [
+            ".artists.[].id",
+            ".thumbnail",
+            ".playlistId"
+        ]
+    },
+    "SpeedDialPinnedDto": {
+        "sample": {
+            "pinned": true,
+            "full": true
         },
         "optional": [],
         "nullable": []

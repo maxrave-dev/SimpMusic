@@ -18,7 +18,10 @@
  */
 
 use super::*;
-use crate::models::home::{Card, Shelf};
+use crate::models::{
+    home::{Card, Shelf},
+    speed_dial::Pin,
+};
 use crate::ui::menus::{self, PlaylistMenu, ShareKind, SongMenu};
 use crate::{
     artwork::Picture,
@@ -40,6 +43,10 @@ use std::cell::Cell;
 
 pub(super) struct ShelfRow {
     data: Shelf,
+    /// What it holds instead of cards where it is Speed dial.
+    tiles: Vec<Tile>,
+    /// Whose picture tints the page where this is Speed dial.
+    cover: Option<String>,
     released: bool,
     scroll: StripScroll,
     hero: HeroScroll,
@@ -62,6 +69,8 @@ impl ShelfRow {
             .collect();
         Self {
             data,
+            tiles: Vec::new(),
+            cover: None,
             released,
             scroll: StripScroll::default(),
             hero: HeroScroll::default(),
@@ -72,8 +81,55 @@ impl ShelfRow {
         }
     }
 
+    /// `cover` tints the page for as long as it stands: Home does not change its colour with every pin.
+    pub fn dial(dial: &SpeedDial, cover: Option<String>) -> Self {
+        let data = Shelf {
+            title: t!(speed_dial).into(),
+            subtitle: dial.subtitle.clone(),
+            thumbnail_url: None,
+            channel_id: None,
+            items_per_column: None,
+            play_all: None,
+            more: dial.more.clone(),
+            cards: Vec::new(),
+        };
+        Self {
+            tiles: dial.items.clone(),
+            cover,
+            ..Self::new(data, false)
+        }
+    }
+
+    /// Speed dial where it stands, with what it holds now.
+    pub fn with_tiles(&self, dial: &SpeedDial) -> Self {
+        Self {
+            scroll: self.scroll.clone(),
+            glow: self.glow.clone(),
+            ..Self::dial(dial, self.cover.clone())
+        }
+    }
+
     pub fn data(&self) -> &Shelf {
         &self.data
+    }
+
+    /// None of them where it is not Speed dial.
+    pub fn tiles(&self) -> &[Tile] {
+        &self.tiles
+    }
+
+    pub fn scroll(&self) -> StripScroll {
+        self.scroll.clone()
+    }
+
+    pub fn is_focused(&self, index: usize) -> bool {
+        self.focused.get() == Some(index)
+    }
+
+    /// Whose picture tints the page where this is the first shelf.
+    pub fn cover(&self) -> Option<&str> {
+        let card = || self.data.cards.first().and_then(Card::artwork);
+        self.cover.as_deref().or_else(card)
     }
 
     /// The same shelf with these cards.
@@ -108,7 +164,7 @@ fn reveal_shelf(list: &ListState, index: usize, window: &Window, cx: &mut App) {
 
 /// Brings a card that gets the keyboard's focus into view, as Compose's rows and columns do. It stands from `start` to
 /// `end` of its row, the shelf at `index` of the `list`.
-fn follow_focus(
+pub(super) fn follow_focus(
     row: &Rc<ShelfRow>,
     card: usize,
     (start, end): (f32, f32),
@@ -138,6 +194,8 @@ pub(super) fn shelf(
     artwork: &Entity<Artwork>,
     client: Option<Client>,
     list: &ListState,
+    // The song that plays, and the bars that move with it, where Speed dial has a tile of it.
+    playing: Option<(&SharedString, &Entity<Bars>)>,
     moving: bool,
     window: &mut Window,
     cx: &mut App,
@@ -199,7 +257,12 @@ pub(super) fn shelf(
     if !quick && let Some(id) = data.channel_id.clone() {
         title = title.on_open(move |_, _, cx| nav::open(Route::Artist(id.clone()), cx));
     }
-    let strip = if hero {
+    let strip = if !row.tiles.is_empty() {
+        let tiles = dial::strip(
+            &row, index, width, artwork, client, list, playing, moving, window, cx,
+        );
+        div().pt(px(dial::PAD.0)).child(tiles).into_any_element()
+    } else if hero {
         let cards = data
             .cards
             .iter()
@@ -313,17 +376,11 @@ pub(super) fn shelf(
         .relative()
         .w_full()
         .pb(px(8.))
-        .children(first.then(|| {
-            HomeGlow {
-                artwork: artwork.clone(),
-                cover: data
-                    .cards
-                    .first()
-                    .and_then(Card::artwork)
-                    .map(|url| url.to_owned().into()),
-                backdrop: backdrop.map(|url| url.to_owned().into()),
-                measure: row.glow.clone(),
-            }
+        .children(first.then(|| HomeGlow {
+            artwork: artwork.clone(),
+            cover: row.cover().map(|url| url.to_owned().into()),
+            backdrop: backdrop.map(|url| url.to_owned().into()),
+            measure: row.glow.clone(),
         }))
         .child(
             div()
@@ -343,7 +400,7 @@ pub(super) fn shelf(
         )
 }
 
-fn picture(art: &Entity<Artwork>, url: Option<&str>) -> Picture {
+pub(super) fn picture(art: &Entity<Artwork>, url: Option<&str>) -> Picture {
     url.filter(|s| !s.is_empty()).map_or(Picture::None, |url| {
         Picture::Remote(art.clone(), url.to_owned().into())
     })
@@ -424,21 +481,28 @@ fn media_card(
             }
         });
     }
-    // Only a playlist's card has a menu: an album or a podcast is opened by a browse id (AdapterItems.kt:366–432).
+    // An album, an artist and a podcast have the small menu (AdapterItems.kt, HomeContentCard).
     if let Some(id) = card.playlist_id.clone().filter(|_| !card.artist()) {
-        let menu = PlaylistMenu {
-            id,
-            title: card.title.clone().into(),
-            author: card.author().to_owned().into(),
-            artwork: card.artwork().map(|url| url.to_owned().into()),
-            kind: ShareKind::Playlist,
-            yours: false,
-            save_as: true,
-            add_to_queue: None,
-            save_to_local: None,
-            edit_title: None,
-        };
+        let menu = playlist_menu(card, id);
         tile = tile.on_menu(move |_, window, cx| menus::playlist(menu.clone(), window, cx));
+    } else if let Some(pin) = Pin::of(card) {
+        tile = tile.on_menu(move |_, window, cx| menus::item(pin.clone(), window, cx));
     }
     tile
+}
+
+pub(super) fn playlist_menu(card: &Card, id: String) -> PlaylistMenu {
+    PlaylistMenu {
+        id,
+        title: card.title.clone().into(),
+        author: card.author().to_owned().into(),
+        artwork: card.artwork().map(|url| url.to_owned().into()),
+        kind: ShareKind::Playlist,
+        yours: false,
+        save_as: true,
+        add_to_queue: None,
+        save_to_local: None,
+        edit_title: None,
+        album: None,
+    }
 }

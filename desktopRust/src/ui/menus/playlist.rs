@@ -21,7 +21,7 @@
 
 use super::{
     Act, Created, LocalPlaylistMenu, Me, Menu, PlaylistMenu, ShareKind, Text, ask, begin_pictures,
-    client, cover, end, picture, post, post_for, queue_row, share, share_image, show,
+    client, cover, end, picture, pin::PinRow, post, post_for, queue_row, share, share_image, show,
 };
 use crate::{
     api::{self, menu::Known},
@@ -32,6 +32,7 @@ use crate::{
         text_field::OutlinedTextField,
     },
     icons::Icon,
+    models::speed_dial::{Pin, PinKind},
     t,
     theme::Theme,
     ui::session,
@@ -43,6 +44,7 @@ struct PlaylistSheet {
     me: Me,
     menu: PlaylistMenu,
     known: Option<Known>,
+    pin: Entity<PinRow>,
     _reading: Task<()>,
 }
 
@@ -53,6 +55,7 @@ pub(super) fn open(menu: PlaylistMenu, cx: &mut App) {
     let known = api::menu::playlist(&client, &menu.id);
     show(cx, |me, cx| PlaylistSheet {
         me,
+        pin: PinRow::new(menu.pin(), cx),
         menu,
         known: None,
         _reading: cx.spawn(async move |this: WeakEntity<PlaylistSheet>, cx| {
@@ -157,6 +160,7 @@ impl Render for PlaylistSheet {
                 })
             }))
             .children(menu.yours.then(|| self.yours(cx)).into_iter().flatten())
+            .child(self.pin.clone())
             .child(
                 SheetRow::new("menu-share", Icon::Share, t!(share)).on_click(
                     cx.listener(|this, _, _, cx| share(this.menu.kind.link(&this.menu.id), cx)),
@@ -176,13 +180,21 @@ impl Render for PlaylistSheet {
 struct LocalSheet {
     me: Me,
     menu: LocalPlaylistMenu,
+    pin: Entity<PinRow>,
     _picking: Task<()>,
 }
 
 pub(super) fn open_local(menu: LocalPlaylistMenu, cx: &mut App) {
-    show(cx, |me, _| LocalSheet {
+    let pin = Pin::new(
+        PinKind::LocalPlaylist,
+        menu.id.to_string(),
+        menu.title.to_string(),
+    )
+    .thumbnail(menu.artwork.as_ref().map(|url| url.to_string()));
+    show(cx, |me, cx| LocalSheet {
         me,
         menu,
+        pin: PinRow::new(pin, cx),
         _picking: Task::ready(()),
     });
     ask(cx);
@@ -237,6 +249,7 @@ impl Render for LocalSheet {
                 .on_click(cx.listener(|this, _, window, cx| this.pick_cover(window, cx))),
             )
             .child(queue_row(cx, run(&menu.add_to_queue)))
+            .child(self.pin.clone())
             .child(
                 SheetRow::new(
                     "menu-sync",

@@ -42,6 +42,7 @@ fn main() -> anyhow::Result<()> {
         ("angled-tint", rendering_checks::angled_tint),
         ("home-handshake", rendering_checks::home_handshake),
         ("shell", rendering_checks::shell::run),
+        ("speed-dial", rendering_checks::speed_dial::run),
         ("bars", rendering_checks::bars::run),
         ("early", rendering_checks::early::run),
         ("collections", rendering_checks::collections::run),

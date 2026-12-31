@@ -34,6 +34,7 @@ use crate::{
     models::{
         artist::{ArtistPage, Followed, Logo, Yours},
         home::Endpoint,
+        speed_dial::{Pin, PinKind, Pinned},
     },
     palette::Palette,
     t,
@@ -65,10 +66,12 @@ pub struct Artist {
     yours: Yours,
     sharing: bool,
     share_anchor: Anchor,
+    pinned: Pinned,
     strips: [StripScroll; 5],
     _load: Option<Task<()>>,
     _logo: Option<Task<()>>,
     _yours: Option<Task<()>>,
+    _pinned: Option<Task<()>>,
     _songs: Subscription,
 }
 
@@ -89,10 +92,12 @@ impl Artist {
             yours: Yours::default(),
             sharing: false,
             share_anchor: Anchor::default(),
+            pinned: Pinned::default(),
             strips: Default::default(),
             _load: None,
             _logo: None,
             _yours: None,
+            _pinned: None,
             _songs: songs,
         };
         artist.load(cx);
@@ -267,6 +272,7 @@ impl Artist {
             back: Box::new(|_, _, cx| nav::back(cx)),
             share: Box::new(cx.listener(|this, _, _, cx| {
                 this.sharing = true;
+                this.pin(None, cx);
                 cx.notify();
             })),
             radio: Box::new(cx.listener(|this, _, _, cx| {
@@ -277,6 +283,29 @@ impl Artist {
             })),
             follow: Box::new(cx.listener(|this, _, _, cx| this.follow(cx))),
         })
+    }
+
+    /// Pins the artist to Speed dial, or no longer does. None only asks how it is.
+    fn pin(&mut self, pinned: Option<bool>, cx: &mut Context<Self>) {
+        let (Some(client), Some(page)) = (session::client(cx), &self.page) else {
+            return;
+        };
+        let pin = Pin::new(PinKind::Artist, &self.id, &page.name).thumbnail(page.thumbnail.clone());
+        let request = match pinned {
+            Some(pinned) => api::speed_dial::set_pinned(&client, &pin, pinned),
+            None => api::speed_dial::pinned(&client, &pin),
+        };
+        self._pinned = Some(cx.spawn(async move |artist, cx| {
+            let answer = request.await;
+            let _ = artist.update(cx, |artist, cx| match answer {
+                Ok(pinned) => {
+                    artist.pinned = pinned;
+                    cx.notify();
+                }
+                Err(error) if pinned.is_some() => session::fail(error, cx),
+                Err(_) => {}
+            });
+        }));
     }
 
     fn share_menu(&self, cx: &Context<Self>) -> Menu {
@@ -302,6 +331,13 @@ impl Artist {
                 let picture = picture.clone().map(Into::into);
                 share::item(ShareKind::Artist, name.clone(), "", picture, cx);
             }))
+            .item({
+                let (artist, Pinned { pinned, full }) = (cx.weak_entity(), self.pinned);
+                MenuItem::new(menus::pin_label(self.pinned), move |_, cx| {
+                    let _ = artist.update(cx, |artist, cx| artist.pin(Some(!pinned), cx));
+                })
+                .disabled(full && !pinned)
+            })
     }
 
     /// Only the popular songs can be picked.

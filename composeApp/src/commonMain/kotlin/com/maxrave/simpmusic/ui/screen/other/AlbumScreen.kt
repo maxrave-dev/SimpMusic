@@ -96,6 +96,8 @@ import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.WatchItemKind
 import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
@@ -1082,6 +1084,15 @@ fun AlbumScreen(
                             )
                         },
                         watchPick = WatchPick(WatchItemKind.ALBUM, browseId, uiState.title, uiState.artist.name, uiState.thumbnail),
+                        speedDialPin =
+                            SpeedDialPin(
+                                kind = SpeedDialKind.ALBUM,
+                                id = browseId,
+                                title = uiState.title,
+                                artists = listOf(uiState.artist).filter { it.name.isNotBlank() },
+                                thumbnail = uiState.thumbnail,
+                                playlistId = uiState.audioPlaylistId.ifEmpty { null },
+                            ),
                         shareCard =
                             ShareCardItem(
                                 title = uiState.title,

@@ -265,5 +265,6 @@ fn menu(list: &Playlist) -> PlaylistMenu {
         add_to_queue: None,
         save_to_local: None,
         edit_title: None,
+        album: None,
     }
 }

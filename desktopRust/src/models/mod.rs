@@ -37,6 +37,7 @@ pub mod radio_builder;
 pub mod room;
 pub mod search;
 pub mod settings;
+pub mod speed_dial;
 pub mod sync;
 pub mod taste;
 pub mod track;

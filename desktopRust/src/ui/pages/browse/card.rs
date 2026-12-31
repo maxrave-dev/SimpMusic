@@ -22,6 +22,7 @@ use crate::{
     components::media_card::MediaCard,
     models::{
         home::{Card, More},
+        speed_dial::Pin,
         track::Track,
     },
     t,
@@ -159,8 +160,11 @@ pub(super) fn card(cards: &Rc<Vec<Card>>, index: usize, width: f32, cx: &App) ->
             add_to_queue: None,
             save_to_local: None,
             edit_title: None,
+            album: None,
         };
         tile = tile.on_menu(move |_, window, cx| menus::playlist(menu.clone(), window, cx));
+    } else if let Some(pin) = Pin::of(card) {
+        tile = tile.on_menu(move |_, window, cx| menus::item(pin.clone(), window, cx));
     }
     tile
 }

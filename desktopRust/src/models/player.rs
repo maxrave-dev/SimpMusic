@@ -134,6 +134,8 @@ pub enum Event {
     Account,
     ContentCountry,
     Blocked(super::home::Blocked),
+    /// Speed dial holds something else now.
+    SpeedDial,
     /// YouTube no longer takes the sign-in, or that is over.
     SessionExpired {
         expired: bool,

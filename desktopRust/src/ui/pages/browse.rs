@@ -247,12 +247,14 @@ impl Render for Browse {
         } else {
             Shown::Nothing
         };
-        let title = self
-            .page
-            .as_ref()
-            .and_then(|page| page.title.clone())
-            .or_else(|| self.title.clone())
-            .unwrap_or_default();
+        let own = self.page.as_ref().and_then(|page| page.title.clone());
+        // Listen again goes by the name it has on Home, where it is Speed dial.
+        let title = if self.id.ends_with("listen_again") {
+            self.title.clone().or(own)
+        } else {
+            own.or_else(|| self.title.clone())
+        }
+        .unwrap_or_default();
         let cover = self
             .page
             .as_ref()

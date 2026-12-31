@@ -600,6 +600,7 @@ pub struct SheetRow {
     symbol: Icon,
     color: Option<Hsla>,
     icon_color: Option<Hsla>,
+    tilt: f32,
     subtitle: Option<SharedString>,
     click: Option<super::Click>,
     disabled: bool,
@@ -612,6 +613,7 @@ impl SheetRow {
             symbol,
             color: None,
             icon_color: None,
+            tilt: 0.,
             subtitle: None,
             click: None,
             disabled: false,
@@ -619,6 +621,11 @@ impl SheetRow {
     }
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
+        self
+    }
+    /// Turns the icon by so many degrees.
+    pub fn tilted(mut self, degrees: f32) -> Self {
+        self.tilt = degrees;
         self
     }
     pub fn color(mut self, color: Hsla) -> Self {
@@ -673,7 +680,9 @@ impl RenderOnce for SheetRow {
                     .justify_center()
                     .rounded_full()
                     .when(create, |el| el.bg(t.scheme.surface_container_highest))
-                    .child(icon(self.symbol, 24., symbol)),
+                    .child(icon(self.symbol, 24., symbol).with_transformation(
+                        Transformation::rotate(Radians(self.tilt.to_radians())),
+                    )),
             )
             .child(
                 div()

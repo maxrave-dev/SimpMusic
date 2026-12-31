@@ -136,6 +136,8 @@ import com.kmpalette.rememberPaletteState
 import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
@@ -1561,6 +1563,7 @@ fun LocalPlaylistScreen(
                     artworkUrl = uiState.thumbnail,
                 ),
             watchPick = WatchPick(WatchItemKind.LOCAL, uiState.id.toString(), uiState.title, thumbnail = uiState.thumbnail),
+            speedDialPin = SpeedDialPin(SpeedDialKind.LOCAL_PLAYLIST, uiState.id.toString(), uiState.title, thumbnail = uiState.thumbnail),
             title = uiState.title,
             ytPlaylistId = uiState.ytPlaylistId,
             onEditTitle =

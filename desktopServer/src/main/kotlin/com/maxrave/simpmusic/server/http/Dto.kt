@@ -21,6 +21,9 @@ package com.maxrave.simpmusic.server.http
 
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
+import com.maxrave.domain.data.model.home.SpeedDialItem
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.searchResult.songs.Album
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
@@ -124,6 +127,33 @@ internal fun CardDto.toContent() =
         videoType = videoType,
         isLive = isLive,
         playEndpoint = playEndpoint?.toEndpoint(),
+    )
+
+/** What Speed dial can hold: a song, an album, an artist and so on. */
+@Serializable
+internal data class SpeedDialPinDto(
+    val kind: SpeedDialKind,
+    val id: String,
+    val title: String,
+    val artists: List<ArtistDto>,
+    val thumbnail: String?,
+    val playlistId: String?,
+) {
+    fun toPin() = SpeedDialPin(kind, id, title, artists.map { Artist(it.id, it.name) }, thumbnail, playlistId)
+}
+
+/** One tile, and the card it opens and plays as. */
+@Serializable
+internal data class SpeedDialItemDto(val pin: SpeedDialPinDto, val card: CardDto, val pinned: Boolean)
+
+@Serializable
+internal data class SpeedDialItemsDto(val items: List<SpeedDialItemDto>)
+
+internal fun SpeedDialItem.toDto() =
+    SpeedDialItemDto(
+        pin = SpeedDialPinDto(pin.kind, pin.id, pin.title, pin.artists.map { ArtistDto(it.id, it.name) }, pin.thumbnail, pin.playlistId),
+        card = content.toDto(),
+        pinned = pinned,
     )
 
 @Serializable
@@ -304,6 +334,11 @@ internal data object ContentCountryDto : ServerEvent
 @Serializable
 @SerialName("blocked")
 internal data class BlockedDto(val songs: List<String>, val artists: List<ArtistDto>) : ServerEvent
+
+/** Speed dial holds something else now; Home asks for it again. */
+@Serializable
+@SerialName("speed-dial")
+internal data object SpeedDialChangedDto : ServerEvent
 
 /** Some local playlist's row has changed; a page that follows its own looks at it again. */
 @Serializable

@@ -1522,6 +1522,12 @@ if (getPlatform() == Platform.Android) {
   - **Never ask it for a schema** (`respond(to:schema:)`): the guardrails that let lyrics pass hold for answers in words alone. JSON is asked for in the prompt and cut out of the answer.
   - **`swiftc -typecheck` does not find data races**; compile the file (`-c`) with the flags of the app target. `ToolDefinition.parameters` can be read from iOS 27 on only.
   - The program is built for macOS 15 with FoundationModels linked weakly, since Conveyor refuses a binary for a newer system than the app's. What went wrong is told in the system's language on iOS (`Localizable.xcstrings`) and in English on Desktop.
+- **Speed dial on Home (2026-12-31, #2154, #2198, #3151)**: YouTube's own "Listen again" drawn as tiles, with what the user pinned in front of it. Same items in the same order and the same page behind More; only the name and the look are the app's.
+  - **Rules in `core/domain`** (`model/home/SpeedDial.kt`, `SpeedDialTest`): pins in the order they were pinned, then Listen again (told by where its More button leads, never by its title), each thing once, 27 at most. Signed out YouTube sends no such shelf, so songs, artists and albums played most on this device in 30 days take turns there (`loadSpeedDialHistory`, needs local tracking). With nothing to show there is no section, and a mood's page keeps the shelves YouTube sends for it.
+  - **Pins are the table `speed_dial_pin`** (database v39, one added table, AutoMigration; in backups, not in Library sync). A pin keeps its own title and cover, so Clear listening history cannot empty it; only a playlist of this app is read under the name and cover it has now (the DAO joins `local_playlist`) and goes with it once deleted.
+  - "Pin to Speed dial" is in the menus of songs, playlists, albums and own playlists and in the artist page's share menu. A long press (a right click on Desktop) on an artist's, album's or podcast's card, which had no menu, opens a small one with Pin and Share.
+  - **Looks**: pages of 3x3 with dots below 570dp, two rows of 112dp tiles that scroll sideways from there on and on Desktop. Both rows are read across, a windowful after another (`speedDialCells`, `components/speed_dial.rs`, the same test values).
+  - Desktop: `bridge/SpeedDials.kt` makes the list up and tells of a change with an event that carries nothing; Home asks `/speed-dial` then. **A type with a Rust `Card` in it cannot come through an event**: serde reads a tagged enum by way of a copy, in which `Card`'s raw JSON is lost.
 
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
@@ -1547,6 +1553,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-12-30
+**Last updated**: 2026-12-31
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors

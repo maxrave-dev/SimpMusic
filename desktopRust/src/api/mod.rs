@@ -46,6 +46,7 @@ pub mod search;
 pub mod services;
 pub mod settings;
 pub mod songs;
+pub mod speed_dial;
 pub mod sync;
 pub mod taste;
 pub mod video;

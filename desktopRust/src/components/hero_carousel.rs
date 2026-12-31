@@ -19,7 +19,7 @@
 
 use super::{
     Click, follow_drag,
-    media_card::{MenuAction, card_focus, card_motion, hover_play, item_button},
+    media_card::{HOVER_PLAY, MenuAction, card_focus, card_motion, hover_play, item_button},
     scrollbar::Scrollbar,
     swipe::{QUIET, Swipe, Swipes},
     take_click,
@@ -514,6 +514,7 @@ impl RenderOnce for HeroCarousel {
                     .child(button)
                     .children(hover_play(
                         (id, "play").into(),
+                        HOVER_PLAY,
                         rise,
                         ready,
                         Some(play),

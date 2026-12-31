@@ -115,6 +115,7 @@ pub mod slider;
 pub mod song_cards;
 pub mod song_info;
 pub mod soundcloud;
+pub mod speed_dial;
 pub mod states;
 pub mod stats;
 mod stretched;

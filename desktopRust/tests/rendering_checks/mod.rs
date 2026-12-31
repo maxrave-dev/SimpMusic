@@ -51,6 +51,7 @@ mod settings_fixture;
 pub mod shell;
 pub mod shell_fixture;
 pub mod sign_in;
+pub mod speed_dial;
 pub mod styles;
 pub mod transitions;
 use anyhow::{Result, ensure};

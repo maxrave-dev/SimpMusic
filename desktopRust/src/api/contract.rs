@@ -269,6 +269,8 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "FoundPlaylistDto" => models::search::Playlist,
         "SuggestionsDto" => models::search::Suggestions,
         "SettingsDto" => models::settings::Settings,
+        "SpeedDialItemsDto" => models::speed_dial::Held,
+        "SpeedDialPinnedDto" => models::speed_dial::Pinned,
         "SyncInviteDto" => models::sync::Invite,
         "SyncSettingsDto" => models::sync::OtherSettings,
         "SyncPeerDto" => models::sync::Peer,

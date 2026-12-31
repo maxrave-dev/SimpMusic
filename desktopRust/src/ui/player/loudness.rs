@@ -18,7 +18,7 @@
  */
 
 //! How loud the song playing is, for what moves with it: the bars beside it in the queue, the agent's
-//! mark and its pet.
+//! mark and its pet, and the tile of the song in Speed dial.
 
 use super::{NowPlaying, state::Tick};
 use crate::{
@@ -44,6 +44,8 @@ pub(crate) struct Loudness {
     agent: Entity<Agent>,
     /// The queue is open, with the song playing on top.
     in_queue: bool,
+    /// Home shows, with a tile of the song playing.
+    on_home: bool,
     piece: Option<Piece>,
     /// As far as the server has measured it.
     levels: Rc<[u8]>,
@@ -61,7 +63,7 @@ pub(super) fn install(now: &Entity<NowPlaying>, cx: &mut App) {
     cx.set_global(Installed(loudness));
 }
 
-pub(super) fn state(cx: &App) -> Entity<Loudness> {
+pub(crate) fn state(cx: &App) -> Entity<Loudness> {
     cx.global::<Installed>().0.clone()
 }
 
@@ -92,6 +94,7 @@ impl Loudness {
             now,
             agent,
             in_queue: false,
+            on_home: false,
             piece: None,
             levels: Rc::default(),
             listening: Task::ready(()),
@@ -101,6 +104,11 @@ impl Loudness {
 
     pub(super) fn in_queue(&mut self, open: bool, cx: &mut Context<Self>) {
         self.in_queue = open;
+        self.listen(cx);
+    }
+
+    pub(crate) fn on_home(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.on_home = shown;
         self.listen(cx);
     }
 
@@ -119,7 +127,8 @@ impl Loudness {
         let song = player
             .video_id
             .clone()
-            .filter(|_| !player.is_live && length > 0 && (self.in_queue || is_marked));
+            .filter(|_| !player.is_live && length > 0)
+            .filter(|_| self.in_queue || self.on_home || is_marked);
         let piece = song.map(|id| (id, from, length));
         if self.piece == piece {
             return;

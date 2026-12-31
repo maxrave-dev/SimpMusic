@@ -74,6 +74,7 @@ import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
+import com.maxrave.domain.data.model.home.isListenAgainPage
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.Platform
@@ -329,10 +330,12 @@ fun BrowseScreen(
                     },
                 ),
             ) {
+                val pageTitle = (uiState as? BrowseUIState.Success)?.page?.title
                 TopAppBar(
                     title = {
                         Text(
-                            text = (uiState as? BrowseUIState.Success)?.page?.title ?: title.orEmpty(),
+                            // Listen again goes by the name it has on Home, where it is Speed dial.
+                            text = (if (browseId.isListenAgainPage()) title ?: pageTitle else pageTitle ?: title).orEmpty(),
                             style = typo().titleMedium,
                             maxLines = 1,
                             modifier =

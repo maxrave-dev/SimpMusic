@@ -126,6 +126,7 @@ pub fn item(
         ShareKind::Song => by.to_string(),
         ShareKind::Album => of(t!(album)),
         ShareKind::Playlist => of(t!(playlist)),
+        ShareKind::Podcast => of(t!(podcasts)),
         ShareKind::Artist => t!(artist).to_owned(),
     };
     let card = ItemCard {

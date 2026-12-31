@@ -22,6 +22,7 @@
 mod block;
 mod cover;
 mod downloads;
+mod pin;
 mod playlist;
 mod playlists;
 mod selected;
@@ -49,6 +50,7 @@ use crate::{
     icons::Icon,
     models::{
         player::Sleep,
+        speed_dial::{Pin, PinKind},
         track::{Artist, Track},
     },
     t,
@@ -106,13 +108,15 @@ pub enum ShareKind {
     Album,
     Playlist,
     Artist,
+    Podcast,
 }
 impl ShareKind {
     fn link(self, id: &str) -> String {
         let id = id.strip_prefix("VL").unwrap_or(id);
+        let id = id.strip_prefix("MPSP").unwrap_or(id);
         let path = match self {
             Self::Song => "watch?v=",
-            Self::Album | Self::Playlist => "playlist?list=",
+            Self::Album | Self::Playlist | Self::Podcast => "playlist?list=",
             Self::Artist => "channel/",
         };
         format!("https://music.youtube.com/{path}{id}")
@@ -130,6 +134,24 @@ pub struct PlaylistMenu {
     pub add_to_queue: Option<Act>,
     pub save_to_local: Option<Act>,
     pub edit_title: Option<Text>,
+    /// An album's own id: the one it is shared and played by is that of its songs.
+    pub album: Option<String>,
+}
+impl PlaylistMenu {
+    fn pin(&self) -> Pin {
+        let (kind, id) = match &self.album {
+            Some(album) => (PinKind::Album, album),
+            None => (PinKind::Playlist, &self.id),
+        };
+        let mut pin = Pin::new(kind, id, self.title.to_string())
+            .by(&self.author)
+            .thumbnail(self.artwork.as_ref().map(|url| url.to_string()));
+        // An album without one is shared by its own id.
+        pin.playlist_id = (self.album.as_ref())
+            .filter(|album| **album != self.id)
+            .map(|_| self.id.clone());
+        pin
+    }
 }
 pub fn playlist(menu: PlaylistMenu, _: &mut Window, cx: &mut App) {
     playlist::open(menu, cx);
@@ -150,6 +172,14 @@ pub struct LocalPlaylistMenu {
 }
 pub fn local_playlist(menu: LocalPlaylistMenu, _: &mut Window, cx: &mut App) {
     playlist::open_local(menu, cx);
+}
+
+/// What a row that pins says.
+pub(crate) use pin::label as pin_label;
+
+/// What an album, an artist, a podcast or a playlist of this app has where nothing else of it is at hand.
+pub fn item(pin: Pin, _: &mut Window, cx: &mut App) {
+    pin::open(pin, cx);
 }
 
 /// Lets the user cut a square out of the picture at `path`, and hands over where the cover was saved.

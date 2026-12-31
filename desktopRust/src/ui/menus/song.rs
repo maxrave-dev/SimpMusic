@@ -21,8 +21,8 @@
 
 use super::{
     Act, Host, Me, Menu, ShareKind, SongMenu, ask, begin_pictures, block, client, end, facts, host,
-    leave, lyrics, picture, playlists, post_for, queue_row, share, share_image, simple, sleep,
-    wire::Download,
+    leave, lyrics, picture, pin::PinRow, playlists, post_for, queue_row, share, share_image,
+    simple, sleep, wire::Download,
 };
 use crate::{
     api::{
@@ -39,6 +39,7 @@ use crate::{
     icons::Icon,
     models::{
         home::Endpoint,
+        speed_dial::{Pin, PinKind},
         track::{QueueSource, Track},
     },
     t,
@@ -58,6 +59,7 @@ pub(super) struct SongSheet {
     me: Me,
     song: Song,
     menu: SongMenu,
+    pin: Entity<PinRow>,
     /// The dislike is on its way.
     disliking: bool,
     asking: Option<Asking>,
@@ -99,8 +101,13 @@ impl SongSheet {
         let stored = cx.observe(&songs::store(cx), |this, _, cx| this.read(cx));
         let now = menu.queue_row.as_ref().and_then(|(_, now)| now.upgrade());
         let queue = now.map(|now| cx.observe(&now, |_, _, cx| cx.notify()));
+        let pin = Pin {
+            artists: song.artists.clone(),
+            ..Pin::new(PinKind::Song, &song.video_id, &song.title).thumbnail(song.thumbnail.clone())
+        };
         Self {
             me,
+            pin: PinRow::new(pin, cx),
             song,
             menu,
             disliking: false,
@@ -500,6 +507,7 @@ impl Render for SongSheet {
                     playlists::open_song(this.song.video_id.clone(), cx)
                 })),
             )
+            .child(self.pin.clone())
             .children(menu.queue_row.is_none().then(|| {
                 div()
                     .child(

@@ -440,6 +440,7 @@ impl Playlist {
             edit_title: Some(Rc::new(move |title, _, cx| {
                 let _ = playlist.update(cx, |this, cx| this.rename(&title, cx));
             })),
+            album: None,
         };
         menus::playlist(menu, window, cx);
     }

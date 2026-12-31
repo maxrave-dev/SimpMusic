@@ -575,6 +575,11 @@ impl Shell {
                     page.update(cx, |home, cx| home.blocked(&blocked, cx));
                 }
             }
+            Message::Event(Event::SpeedDial) => {
+                for page in nav::homes(cx) {
+                    page.update(cx, |home, cx| home.speed_dial_changed(cx));
+                }
+            }
             Message::Event(Event::SessionExpired { expired }) => {
                 self.dialogs
                     .update(cx, |host, cx| host.session_expired(expired, cx));

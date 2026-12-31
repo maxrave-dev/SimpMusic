@@ -17,7 +17,10 @@
  * hosting service or app store.
  */
 
-use super::track::{self, Track};
+use super::{
+    speed_dial::SpeedDial,
+    track::{self, Track},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::ops::Deref;
@@ -29,6 +32,8 @@ pub struct HomePage {
     pub account_thumb_url: Option<String>,
     pub background: Option<String>,
     pub continuation: Option<String>,
+    /// None under a mood, which keeps the shelves YouTube sends for it.
+    pub speed_dial: Option<SpeedDial>,
     pub shelves: Vec<Shelf>,
 }
 

@@ -22,18 +22,26 @@ package com.maxrave.simpmusic.server.route.page
 import com.maxrave.common.AppIdentity
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.domain.data.model.home.HomeItem
+import com.maxrave.domain.data.model.home.SpeedDialItem
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.home.chart.ItemArtist
+import com.maxrave.domain.data.model.home.isListenAgain
 import com.maxrave.domain.data.model.promo.Promo
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.simpmusic.server.bridge.FOOTGUNS_STAR_KEY
+import com.maxrave.simpmusic.server.bridge.SpeedDialChangeDto
+import com.maxrave.simpmusic.server.bridge.SpeedDials
 import com.maxrave.simpmusic.server.bridge.shownAccount
 import com.maxrave.simpmusic.server.http.CardDto
 import com.maxrave.simpmusic.server.http.EndpointDto
 import com.maxrave.simpmusic.server.http.HttpFailure
+import com.maxrave.simpmusic.server.http.SpeedDialItemDto
+import com.maxrave.simpmusic.server.http.SpeedDialItemsDto
 import com.maxrave.simpmusic.server.http.decodeBody
 import com.maxrave.simpmusic.server.http.postCommand
 import com.maxrave.simpmusic.server.http.requireData
@@ -41,8 +49,10 @@ import com.maxrave.simpmusic.server.http.respondJson
 import com.maxrave.simpmusic.server.http.toDto
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
+import io.ktor.server.request.receiveText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -71,6 +81,8 @@ internal data class ShelfDto(
     val cards: List<CardDto>,
 )
 
+private fun HomeItem.MoreEndpoint.toDto() = MoreDto(browseId, params, pageType)
+
 internal fun HomeItem.toDto() =
     ShelfDto(
         title = title,
@@ -79,16 +91,26 @@ internal fun HomeItem.toDto() =
         channelId = channelId,
         itemsPerColumn = itemsPerColumn,
         playAll = playAllEndpoint?.toDto(),
-        more = moreEndpoint?.let { MoreDto(it.browseId, it.params, it.pageType) },
+        more = moreEndpoint?.toDto(),
         cards = contents.mapNotNull { it?.toDto() },
     )
 
+/** What stands first on Home, with [subtitle] and [more] of the shelf it takes the place of. */
+@Serializable
+internal data class SpeedDialDto(
+    val subtitle: String?,
+    val more: MoreDto?,
+    val items: List<SpeedDialItemDto>,
+)
+
+/** [speedDial] is null under a mood, which keeps the shelves YouTube sends for it. */
 @Serializable
 internal data class HomeDto(
     val accountName: String?,
     val accountThumbUrl: String?,
     val background: String?,
     val continuation: String?,
+    val speedDial: SpeedDialDto?,
     val shelves: List<ShelfDto>,
 )
 
@@ -199,12 +221,16 @@ internal fun Route.homeRoutes(
     dataStore: DataStoreManager,
     identity: AppIdentity,
     accountRepository: AccountRepository,
+    speedDials: SpeedDials,
 ) {
     get("/home") {
         val query = call.request.queryParameters
         val viewCount = query["viewCount"]?.takeUnless { it.isBlank() } ?: VIEW_LABEL
         val song = query["song"]?.takeUnless { it.isBlank() } ?: SONG_LABEL
-        val (continuation, shelves, background) = home.getHomeData(query["params"], viewCount, song).first().requireData()
+        val mood = query["params"]
+        val (continuation, shelves, background) = home.getHomeData(mood, viewCount, song).first().requireData()
+        val speedDial = if (mood == null) speedDials.load(shelves) else null
+        val listenAgain = shelves.firstOrNull { it.isListenAgain }
         val account = shownAccount(dataStore, accountRepository)
         call.respondJson(
             HomeDto(
@@ -212,9 +238,29 @@ internal fun Route.homeRoutes(
                 accountThumbUrl = account.picture,
                 background = background,
                 continuation = continuation,
-                shelves = shelves.map(HomeItem::toDto),
+                speedDial =
+                    speedDial?.let { items ->
+                        SpeedDialDto(
+                            subtitle = listenAgain?.subtitle,
+                            more = listenAgain?.moreEndpoint?.toDto(),
+                            items = items.map(SpeedDialItem::toDto),
+                        )
+                    },
+                shelves = shelves.filterNot { speedDial != null && it.isListenAgain }.map(HomeItem::toDto),
             ),
         )
+    }
+    get("/speed-dial") { call.respondJson(SpeedDialItemsDto(speedDials.held().map(SpeedDialItem::toDto))) }
+    get("/speed-dial/pin") {
+        val query = call.request.queryParameters
+        val kind = SpeedDialKind.entries.firstOrNull { it.name == query["kind"] }
+        val id = query["id"]
+        if (kind == null || id.isNullOrEmpty()) throw HttpFailure(HttpStatusCode.BadRequest, "A kind and an id are required")
+        call.respondJson(speedDials.stateOf(SpeedDialPin(kind, id, title = "")))
+    }
+    post("/speed-dial/pin") {
+        val change = call.receiveText().decodeBody<SpeedDialChangeDto>()
+        call.respondJson(speedDials.setPinned(change.pin.toPin(), change.pinned))
     }
     get("/home/more") {
         val query = call.request.queryParameters

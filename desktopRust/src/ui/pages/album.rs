@@ -253,6 +253,7 @@ impl Album {
             })),
             save_to_local: None,
             edit_title: None,
+            album: Some(self.id.clone()),
         };
         menus::playlist(menu, window, cx);
     }

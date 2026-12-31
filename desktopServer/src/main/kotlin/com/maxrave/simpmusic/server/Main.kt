@@ -53,6 +53,7 @@ import com.maxrave.simpmusic.server.bridge.PlayerBridge
 import com.maxrave.simpmusic.server.bridge.SettingsAudio
 import com.maxrave.simpmusic.server.bridge.SettingsJobs
 import com.maxrave.simpmusic.server.bridge.SettingsPages
+import com.maxrave.simpmusic.server.bridge.SpeedDials
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -306,6 +307,7 @@ private fun Application.serverRoutes(
     val accountRepository = koin.get<AccountRepository>()
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
     accounts.keepSignedIn()
+    val speedDials = SpeedDials(dataStore, koin.get(), koin.get(), analytics, songs, artists, albums)
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get()),
@@ -318,6 +320,7 @@ private fun Application.serverRoutes(
             lyricsEvents(dataStore),
             notificationEvents(common),
             homeEvents(dataStore, koin.get()),
+            speedDials.events,
             notifications.posted,
             aiDoor.events,
             agentEvents(koin.get(), koin.get(), koin.get(), dataStore),
@@ -332,7 +335,7 @@ private fun Application.serverRoutes(
         localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages, libraryEdits)
         collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore)
         artistRoutes(artists, songs, analytics, koin.get(), dataStore)
-        homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository)
+        homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository, speedDials)
         libraryRoutes(common, songs, albums, artists, podcasts, playlists, localPlaylists, analytics, room, dataStore, accountRepository)
         val handler = koin.get<MediaPlayerHandler>()
         val jobs = SettingsJobs(dataStore, songs, artists, common, koin.get(), koin.get(), koin.get(), aiDoor)

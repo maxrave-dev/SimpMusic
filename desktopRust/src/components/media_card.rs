@@ -177,8 +177,13 @@ pub(super) fn card_motion(id: &ElementId, active: bool, window: &mut Window, cx:
     )
 }
 
+/// How wide the play button of a card is.
+pub(super) const HOVER_PLAY: f32 = 44.;
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn hover_play(
     id: ElementId,
+    side: f32,
     progress: f32,
     active: bool,
     action: Option<Click>,
@@ -192,20 +197,20 @@ pub(super) fn hover_play(
     }
     let c = &theme.scheme;
     let face = div()
-        .size(px(44.))
+        .size(px(side))
         .flex()
         .items_center()
         .justify_center()
         .rounded_full()
         .bg(c.primary)
-        .child(icon(Icon::PlayArrow, 24., c.on_primary));
+        .child(icon(Icon::PlayArrow, side * 24. / HOVER_PLAY, c.on_primary));
     let button = if active {
         Clickable {
             id,
             label: crate::t!(playback).into(),
             face,
             ink: c.on_primary,
-            radius: 22.,
+            radius: side / 2.,
             dense: true,
             disabled: false,
             glass: false,
@@ -375,7 +380,6 @@ impl RenderOnce for MediaCard {
         let across = (width - 20.).max(1.);
         let cover = if video { across * 9. / 16. } else { across };
         let radius = if artist { across / 2. } else { 4. };
-        let floor = !self.filled || song || video || artist;
         let interaction = ControlInteraction::new(self.id.clone(), window, cx);
         let play = (!artist).then_some(self.play).flatten();
         // A card that plays nothing stays as it is under the pointer (rememberCardHover's `enabled`).
@@ -416,9 +420,8 @@ impl RenderOnce for MediaCard {
         let layer = interaction.layer(super::state_shape(8.), theme.scheme.on_surface, window, cx);
         let face = div()
             .w(px(width))
-            .when(floor, |d| {
-                d.min_h(px(if self.filled { 246. } else { cover + 86. }))
-            })
+            // One that fills its place in a row has a picture of any height, and a floor would leave a gap under it.
+            .when(!self.filled, |d| d.min_h(px(cover + 86.)))
             .relative()
             .rounded(px(8.))
             .bg(theme.scheme.on_surface.opacity(tint))
@@ -474,6 +477,7 @@ impl RenderOnce for MediaCard {
         );
         let play_button = hover_play(
             (self.id.clone(), "play").into(),
+            HOVER_PLAY,
             progress,
             active,
             play,

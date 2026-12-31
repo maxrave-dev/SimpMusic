@@ -1570,6 +1570,10 @@
     <string name="watch_phone_first_hint">Đã có SimpMusic %1$s. App trên đồng hồ phải cùng phiên bản với app trên điện thoại này</string>
     <string name="watch_update_title">Cập nhật đồng hồ</string>
     <string name="watch_update_text">Đồng hồ đang dùng SimpMusic %1$s. Điện thoại này dùng %2$s. Hai máy cần cùng một phiên bản.</string>
+    <string name="speed_dial">Speed dial</string>
+    <string name="pin_to_speed_dial">Ghim vào Speed dial</string>
+    <string name="unpin_from_speed_dial">Bỏ ghim khỏi Speed dial</string>
+    <string name="speed_dial_full">Ghim vào Speed dial (đã đầy)</string>
     <string name="size_mb">%1$d MB</string>
     <string name="size_gb">%1$s GB</string>
 </resources>

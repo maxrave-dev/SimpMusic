@@ -114,9 +114,9 @@ fn from_home(stage: &mut Stage) -> Result<()> {
     );
     // A card from Home names no album.
     ensure!(
-        stage.rows()?[6] == "[No album]",
+        stage.rows()?[7] == "[No album]",
         "a song without an album has {}",
-        stage.rows()?[6]
+        stage.rows()?[7]
     );
     stage.picture("song-from-home")?;
     stage.escape("menu-share")?;
@@ -134,7 +134,7 @@ fn from_home(stage: &mut Stage) -> Result<()> {
     stage.settled("menu-like")?;
     stage.with(|w, cx| w.pointer_up(card, MouseButton::Left, cx))?;
     stage.settled("menu-like")?;
-    stage.says("Like | Share | Share as image")?;
+    stage.says("Like | Pin to Speed dial | Share | Share as image")?;
     stage.picture("playlist-card")?;
     stage.press("menu-like")?;
     stage.screen.wait("the playlist kept", |_| {
@@ -143,7 +143,7 @@ fn from_home(stage: &mut Stage) -> Result<()> {
             .body("/menu/playlist/like")
             .is_some_and(|sent| sent["id"] == "PLmix0" && sent["liked"] == true))
     })?;
-    stage.says("Liked | Share | Share as image")?;
+    stage.says("Liked | Pin to Speed dial | Share | Share as image")?;
     stage.escape("menu-share")
 }
 
@@ -156,7 +156,7 @@ fn song(stage: &mut Stage) -> Result<()> {
     let song = normal(stage.port);
     stage.song(&song, SongMenu::default())?;
     stage.says(
-        "Like | Download | Add to a playlist | Play next | Add to queue | Artists | \
+        "Like | Download | Add to a playlist | Pin to Speed dial | Play next | Add to queue | Artists | \
         After Hours | Start radio | Block song or artist | Share | Share as image",
     )?;
     stage.picture("song")?;
@@ -234,7 +234,7 @@ fn song(stage: &mut Stage) -> Result<()> {
         stage.server.lock().unwrap().state[key] = value;
         stage.song(&song, SongMenu::default())?;
         let rows = stage.rows()?;
-        ensure!(rows[4] == label, "{} instead of {label}", rows[4]);
+        ensure!(rows[5] == label, "{} instead of {label}", rows[5]);
         ensure!(stage.found("menu-add-to-queue")?.disabled() != Some(true));
         stage.escape("menu-share")?;
     }
@@ -257,7 +257,7 @@ fn other_songs(stage: &mut Stage) -> Result<()> {
     };
     stage.song(&live, lyrics.clone())?;
     stage.says(
-        "Like | [Download (disabled for live streams)] | Add to a playlist | Play next | \
+        "Like | [Download (disabled for live streams)] | Add to a playlist | Pin to Speed dial | Play next | \
         Add to queue | Artists | [No album] | Start radio | Add lyrics | Delete lyrics | \
         Block song or artist | Share | Share as image",
     )?;
@@ -272,7 +272,7 @@ fn other_songs(stage: &mut Stage) -> Result<()> {
     };
     stage.song(&done, menu)?;
     stage.says(
-        "Delete this song from playlist | Like | Remove download | Add to a playlist | \
+        "Delete this song from playlist | Like | Remove download | Add to a playlist | Pin to Speed dial | \
         Play next | Add to queue | Artists | After Hours | Start radio | \
         Find other lyrics | Add lyrics | Delete lyrics | Block song or artist | Share | Share as image",
     )?;
@@ -320,7 +320,7 @@ fn other_songs(stage: &mut Stage) -> Result<()> {
         stage.song(&song, menu)?;
         // It is in the queue already, so nothing adds it there.
         stage.says(&format!(
-            "{moves} | Delete from queue | Like | Download | Add to a playlist | Artists | After Hours | \
+            "{moves} | Delete from queue | Like | Download | Add to a playlist | Pin to Speed dial | Artists | After Hours | \
              Start radio | Block song or artist | Share | Share as image"
         ))?;
         if id == 8 {
@@ -349,7 +349,7 @@ fn now_playing(stage: &mut Stage) -> Result<()> {
     stage.song(&song, menu.clone())?;
     stage.says(
         "Like | Dislike (YouTube Music will not recommend this song frequently) | Download | \
-        Add to a playlist | Play next | Add to queue | Artists | After Hours | \
+        Add to a playlist | Pin to Speed dial | Play next | Add to queue | Artists | After Hours | \
         Start radio | Lyrics sources | Sleep Timer | Playback speed & pitch | Block song or artist | Share | \
         Share as image",
     )?;
@@ -422,9 +422,9 @@ fn now_playing(stage: &mut Stage) -> Result<()> {
     stage.song(&song, menu)?;
     let speed = "[Playback speed & pitch (disabled when crossfade is enabled)]";
     ensure!(
-        stage.rows()?[11] == speed,
+        stage.rows()?[12] == speed,
         "during crossfade: {}",
-        stage.rows()?[11]
+        stage.rows()?[12]
     );
     stage.press("menu-sleep-timer")?;
     stage.settled("sleep-end-of-queue")?;
@@ -558,10 +558,11 @@ fn playlist_menus(stage: &mut Stage) -> Result<()> {
         add_to_queue: Some(count(&ran)),
         save_to_local: Some(count(&ran)),
         edit_title: Some(edit.clone()),
+        album: None,
     };
     stage.with(|w, cx| menus::playlist(menu, w, cx))?;
     stage.settled("menu-share")?;
-    stage.says("Add to queue | Edit title | Save to local playlist | Share | Share as image")?;
+    stage.says("Add to queue | Edit title | Save to local playlist | Pin to Speed dial | Share | Share as image")?;
     stage.picture("playlist-yours")?;
     stage.press("menu-share")?;
     let copied = stage.with(|_, cx| cx.read_from_clipboard())?;
@@ -616,7 +617,7 @@ fn playlist_menus(stage: &mut Stage) -> Result<()> {
         stage.with(|w, cx| menus::local_playlist(menu, w, cx))?;
         stage.settled("menu-share")?;
         stage.says(&format!(
-            "Edit title | Edit thumbnail | Add to queue | {rows}"
+            "Edit title | Edit thumbnail | Add to queue | Pin to Speed dial | {rows}"
         ))?;
         stage.picture(picture)?;
         ran.set(0);

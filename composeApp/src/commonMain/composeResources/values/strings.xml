@@ -1846,6 +1846,10 @@
     <string name="watch_phone_first_hint">SimpMusic %1$s is out. The watch app has to be the same version as the one on this phone</string>
     <string name="watch_update_title">Update your watch</string>
     <string name="watch_update_text">Your watch has SimpMusic %1$s. This phone has %2$s. Both need the same version.</string>
+    <string name="speed_dial">Speed dial</string>
+    <string name="pin_to_speed_dial">Pin to Speed dial</string>
+    <string name="unpin_from_speed_dial">Unpin from Speed dial</string>
+    <string name="speed_dial_full">Pin to Speed dial (it is full)</string>
     <string name="size_mb">%1$d MB</string>
     <string name="size_gb">%1$s GB</string>
 </resources>

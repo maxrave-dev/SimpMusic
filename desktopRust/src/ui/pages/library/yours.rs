@@ -417,6 +417,7 @@ fn recent_item(item: &Item, row: &Recent, cx: &App) -> MediaRow {
                 add_to_queue: None,
                 save_to_local: None,
                 edit_title: None,
+                album: None,
             };
             let kind = if row.radio { t!(radio) } else { t!(playlist) };
             return shown

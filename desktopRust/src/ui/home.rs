@@ -17,6 +17,7 @@
  * hosting service or app store.
  */
 
+mod dial;
 mod explore;
 mod launch;
 pub(crate) mod links;
@@ -25,7 +26,7 @@ mod shelves;
 
 use super::nav::{self, Route};
 use crate::{
-    api::{Client, Page, ServerExit},
+    api::{self, Client, Page, ServerExit},
     artwork::Artwork,
     components::{
         Anchor,
@@ -43,10 +44,14 @@ use crate::{
     effects,
     i18n::{self, Key, keys},
     icons::Icon,
-    models::home::{Blocked, HomePage},
+    models::{
+        home::{Blocked, Card, HomePage},
+        speed_dial::{SpeedDial, Tile},
+    },
     t,
     theme::{Theme, metrics::MINI_PLAYER_CLEARANCE, motion::Motion},
 };
+use dial::Bars;
 use explore::Explore;
 use gpui_kit::{
     base::{LayoutDirection, TestSupportExt as _},
@@ -115,6 +120,13 @@ pub struct Home {
     explore: Entity<Explore>,
     launch: Entity<Launch>,
     rows: Rc<Vec<Rc<ShelfRow>>>,
+    /// What Speed dial stands under and holds, which can be nothing yet. None under a mood.
+    dial: Option<SpeedDial>,
+    dial_task: Option<Task<()>>,
+    /// The song that plays, while Speed dial has a tile of it.
+    playing: Option<SharedString>,
+    /// Made with the first tile that needs them: the player comes to be after Home.
+    bars: Option<Entity<Bars>>,
     account: Option<String>,
     avatar: Option<String>,
     background: Option<String>,
@@ -148,6 +160,13 @@ impl Home {
         let launch = cx.new(|cx| Launch::new(artwork.clone(), window, cx));
         nav::on_shown(cx, Self::come_back);
         super::session::on_account(cx, |home, cx| home.select(home.mood, cx));
+        if let Some(change) = nav::on_change(cx, Self::find_playing) {
+            change.detach();
+        }
+        cx.observe(&super::session::playing(cx), |home, _, cx| {
+            home.find_playing(cx)
+        })
+        .detach();
         Self {
             client: None,
             // Measure the next shelf so the scroll limit never lands before an unmeasured item.
@@ -158,6 +177,10 @@ impl Home {
             explore,
             launch,
             rows: Rc::default(),
+            dial: None,
+            dial_task: None,
+            playing: None,
+            bars: None,
             account: None,
             avatar: None,
             background: None,
@@ -230,6 +253,8 @@ impl Home {
         self.request_task = None;
         self.scroll.reset(BELOW);
         self.rows = Rc::default();
+        self.dial = None;
+        self.find_playing(cx);
         self.continuation = None;
         self.background = None;
         self.releases = false;
@@ -258,6 +283,77 @@ impl Home {
             let row = (!cards.is_empty()).then(|| Rc::new(row.with(cards)));
             self.scroll.splice(at..at + 1, usize::from(row.is_some()));
             Rc::make_mut(&mut self.rows).splice(at..at + 1, row);
+            cx.notify();
+        }
+    }
+
+    pub fn speed_dial_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = &self.client else {
+            return;
+        };
+        let held = api::speed_dial::held(client);
+        self.dial_task = Some(cx.spawn(async move |home, cx| {
+            let held = held.await;
+            let _ = home.update(cx, |home, cx| match held {
+                Ok(held) => home.hold(&held.items, cx),
+                Err(error) => super::session::fail(error, cx),
+            });
+        }));
+    }
+
+    fn hold(&mut self, items: &[Tile], cx: &mut Context<Self>) {
+        // A page that has not come yet brings its own.
+        let Some(dial) = self.dial.as_mut().filter(|dial| dial.items != items) else {
+            return;
+        };
+        dial.items = items.to_vec();
+        let shown = self.rows.first().filter(|row| !row.tiles().is_empty());
+        let row = match shown {
+            Some(row) => row.with_tiles(dial),
+            None => {
+                let first = self.rows.first().and_then(|row| row.cover());
+                ShelfRow::dial(dial, first.map(str::to_owned))
+            }
+        };
+        let row = (!items.is_empty()).then(|| Rc::new(row));
+        let there = usize::from(shown.is_some());
+        // A list keeps its first item where it is, and what comes in over that would be out of sight.
+        let top = self.scroll.logical_scroll_top();
+        if there == 1 && row.is_some() {
+            // In its place, so that the page stays where it is.
+            self.scroll.remeasure_items(0..1);
+        } else {
+            self.scroll.splice(0..there, usize::from(row.is_some()));
+            if top.item_ix == 0 {
+                self.scroll.scroll_to(top);
+            }
+        }
+        Rc::make_mut(&mut self.rows).splice(0..there, row);
+        self.find_playing(cx);
+        cx.notify();
+    }
+
+    /// Looks for the tile of the song that plays.
+    fn find_playing(&mut self, cx: &mut Context<Self>) {
+        let player = super::session::playing(cx).read(cx).player.as_ref();
+        let id = player.and_then(|player| player.video_id.as_deref());
+        let tiles = self.rows.first().map_or(&[][..], |row| row.tiles());
+        let playing = id
+            .filter(|id| {
+                tiles
+                    .iter()
+                    .any(|tile| tile.card.video_id.as_deref() == Some(id))
+            })
+            .map(|id| SharedString::from(id.to_owned()));
+        let shown = playing.is_some() && nav::is_current(cx.entity_id(), cx);
+        if playing.is_some() && self.bars.is_none() {
+            self.bars = Some(cx.new(Bars::new));
+        }
+        if let Some(bars) = &self.bars {
+            bars.update(cx, |bars, cx| bars.show(shown, cx));
+        }
+        if self.playing != playing {
+            self.playing = playing;
             cx.notify();
         }
     }
@@ -360,13 +456,30 @@ impl Home {
                         && (page != Page::More || self.continuation.as_ref() != Some(token))
                 });
                 let former = self.rows.len();
+                if page == Page::First {
+                    // With neither a shelf nor Listen again, which has the More button, the page has failed.
+                    self.dial = (result.speed_dial)
+                        .filter(|dial| !result.shelves.is_empty() || dial.more.is_some());
+                }
+                let dial = (self.dial.as_ref())
+                    .filter(|dial| page == Page::First && !dial.items.is_empty())
+                    .map(|dial| {
+                        let listed = dial.items.iter().find(|tile| !tile.pinned);
+                        let card = listed.map(|tile| &tile.card);
+                        let card = card.or_else(|| result.shelves.first()?.cards.first());
+                        let cover = card.and_then(Card::artwork).map(str::to_owned);
+                        Rc::new(ShelfRow::dial(dial, cover))
+                    });
                 Rc::make_mut(&mut self.rows).extend(
-                    result
-                        .shelves
-                        .into_iter()
-                        .map(|shelf| Rc::new(ShelfRow::new(shelf, page == Page::Releases))),
+                    dial.into_iter().chain(
+                        result
+                            .shelves
+                            .into_iter()
+                            .map(|shelf| Rc::new(ShelfRow::new(shelf, page == Page::Releases))),
+                    ),
                 );
                 self.scroll.splice(former..former, self.rows.len() - former);
+                self.find_playing(cx);
                 if page == Page::First && !self.rows.is_empty() && self.continuation.is_none() {
                     self.more(cx);
                 }
@@ -583,6 +696,7 @@ impl Render for Home {
         let background = self.background.clone();
         let account = self.account.clone();
         let client = self.client.clone();
+        let playing = self.playing.clone().zip(self.bars.clone());
         let failure = self.failure;
         let loading = self.loading;
         let auto_more = loading.is_none() && failure.is_none() && !self.releases;
@@ -630,6 +744,7 @@ impl Render for Home {
                 if let Some(row) = shelves.get(index) {
                     let (row, art, client) = (row.clone(), art.clone(), client.clone());
                     let (background, account) = (background.clone(), account.clone());
+                    let playing = playing.clone().filter(|_| !row.tiles().is_empty());
                     let list_state = state.clone();
                     kept(
                         ("kept-shelf", index),
@@ -644,6 +759,7 @@ impl Render for Home {
                             account.clone(),
                             width,
                             client.is_some(),
+                            playing.clone(),
                         ),
                         window,
                         cx,
@@ -657,6 +773,7 @@ impl Render for Home {
                                 &art,
                                 client.clone(),
                                 &list_state,
+                                playing.as_ref().map(|(id, bars)| (id, bars)),
                                 moving,
                                 window,
                                 cx,

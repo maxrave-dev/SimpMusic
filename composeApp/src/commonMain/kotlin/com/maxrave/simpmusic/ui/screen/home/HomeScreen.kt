@@ -84,6 +84,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -131,6 +132,8 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
+import com.maxrave.domain.data.model.home.isListenAgain
+import com.maxrave.domain.data.model.home.speedDial
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.extension.now
@@ -166,6 +169,7 @@ import com.maxrave.simpmusic.ui.component.HomeDiscoverSection
 import com.maxrave.simpmusic.ui.component.HomeItem
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.component.HomeSectionHeader
+import com.maxrave.simpmusic.ui.component.HomeSpeedDial
 import com.maxrave.simpmusic.ui.component.ItemArtistChart
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
@@ -182,6 +186,7 @@ import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
 import com.maxrave.simpmusic.ui.component.playRadio
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.speedDialHeader
 import com.maxrave.simpmusic.ui.icon.Help
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
@@ -259,6 +264,7 @@ import simpmusic.composeapp.generated.resources.relax
 import simpmusic.composeapp.generated.resources.romance
 import simpmusic.composeapp.generated.resources.sad
 import simpmusic.composeapp.generated.resources.sleep
+import simpmusic.composeapp.generated.resources.speed_dial
 import simpmusic.composeapp.generated.resources.top_artists
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.what_is_best_choice_today
@@ -307,16 +313,32 @@ fun HomeScreen(
     val isScrollingUp by scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
+    // Speed dial takes the place of YouTube's Listen again and always stands first.
+    val speedDialPins by viewModel.speedDialPins.collectAsStateWithLifecycle()
+    val heardOften by viewModel.heardOften.collectAsStateWithLifecycle()
+    val hasSpeedDial by viewModel.hasSpeedDial.collectAsStateWithLifecycle()
+    val dial =
+        remember(homeData, speedDialPins, heardOften, hasSpeedDial) {
+            if (hasSpeedDial) speedDial(homeData, speedDialPins, heardOften) else emptyList()
+        }
+    val speedDialTitle = stringResource(Res.string.speed_dial)
+    val listenAgain = remember(homeData) { homeData.firstOrNull { it.isListenAgain } }
     // Any shelf YouTube heads with the listener's own avatar over its title (Listen again is one of
     // several). Home's header already shows the avatar, so those shelves drop it and keep their name
     // and title. Matched on the name rather than on any shelf title, the way the old Welcome back row did.
     val homeShelves =
-        remember(homeData, accountInfo) {
+        remember(homeData, accountInfo, dial.isEmpty(), speedDialTitle) {
+            val shelves =
+                if (dial.isEmpty()) {
+                    homeData
+                } else {
+                    listOf(speedDialHeader(speedDialTitle, listenAgain)) + homeData.filterNot { it.isListenAgain }
+                }
             val accountName = accountInfo?.first
             if (accountName.isNullOrBlank()) {
-                homeData
+                shelves
             } else {
-                homeData.map {
+                shelves.map {
                     if (it.subtitle.equals(accountName, ignoreCase = true)) it.copy(thumbnail = null) else it
                 }
             }
@@ -432,6 +454,14 @@ fun HomeScreen(
     // Derived, so scrolling recomposes only when the page reaches or leaves its very top.
     val atTop by remember {
         derivedStateOf { scrollState.firstVisibleItemIndex == 0 && scrollState.firstVisibleItemScrollOffset == 0 }
+    }
+    // A LazyColumn keeps its first visible item where it is, so Speed dial coming in over it, with the first pin
+    // made while Home shows, would be out of sight.
+    DisposableEffect(dial.isEmpty()) {
+        if (scrollState.firstVisibleItemIndex == 0) {
+            scrollState.requestScrollToItem(0, scrollState.firstVisibleItemScrollOffset)
+        }
+        onDispose { }
     }
     val hazeState =
         rememberHazeState()
@@ -825,8 +855,13 @@ fun HomeScreen(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        itemsIndexed(homeShelves, key = { _, item ->
-                            item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
+                        itemsIndexed(homeShelves, key = { index, item ->
+                            // One key whatever stands in it, so a new pin leaves it on the page it is on.
+                            if (index == 0 && dial.isNotEmpty()) {
+                                "speed_dial"
+                            } else {
+                                item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
+                            }
                         }) { index, item ->
                             Box {
                                 if (index == 0) {
@@ -907,7 +942,14 @@ fun HomeScreen(
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
                                     val rows = item.songRows()
-                                    if (rows != null) {
+                                    if (index == 0 && dial.isNotEmpty()) {
+                                        HomeSpeedDial(
+                                            items = dial,
+                                            header = item,
+                                            navController = navController,
+                                            viewModel = viewModel,
+                                        )
+                                    } else if (rows != null) {
                                         SongRowsShelf(
                                             homeItem = item,
                                             rows = rows,
@@ -1378,7 +1420,7 @@ private fun HomeItem.songRows(): Int? =
 
 // A card shelf of songs only that leads to no page of its own ("Your daily discover"). List shelves
 // (songRows) carry itemsPerColumn and keep their own look; a shelf with a More
-// page (Listen again can be all songs) keeps its cards; videos draw as wide cards, so never match.
+// page (Listen again under a mood can be all songs) keeps its cards; videos draw as wide cards, so never match.
 private fun HomeItem.isSongCardShelf(): Boolean =
     itemsPerColumn == null &&
         moreEndpoint == null &&
