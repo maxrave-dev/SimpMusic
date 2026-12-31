@@ -181,6 +181,50 @@ jobs:
           name: app-foss-release
           path: androidApp/build/outputs/apk/release/*.apk
 
+  # SimpMusic for Wear OS (wearApp), one APK per processor. Signed with the same key as the full build: the phone app
+  # and the watch app only see each other when package and key match.
+  build-wear-release:
+    name: Build Wear OS release version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: "microsoft"
+          cache: 'gradle'
+
+      - name: Update environment variables
+        env:
+          BASE_64_SIGNING_KEY: ${{ secrets.BASE_64_SIGNING_KEY }}
+        run:
+          echo $BASE_64_SIGNING_KEY | base64 -d > simpmusic.jks
+
+      - name: Update build product flavor
+        run: |
+          echo "" >> ./gradle.properties
+          echo "isFullBuild=false" >> ./gradle.properties
+
+      - name: Build Wear OS release APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./build_and_sign_apk.sh --release --wear
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-wear-release
+          path: wearApp/build/outputs/apk/release/*.apk
+
   # The Desktop app: desktopRust/ with desktopServer/ behind it. One Mac makes the packages of every system, with the
   # script that makes them on ours. Same names, same Conveyor key and same package identity as the Compose app's, so
   # they install over what people have.

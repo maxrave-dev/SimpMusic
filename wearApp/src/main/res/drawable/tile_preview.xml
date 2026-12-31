@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the tile looks like in the watch's tile picker: three covers over the Shuffle button. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M100,100m-100,0a100,100 0,1 1,200 0a100,100 0,1 1,-200 0" />
+    <path
+        android:fillColor="#FF354A53"
+        android:pathData="M50,90m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path
+        android:fillColor="#FF8A9297"
+        android:pathData="M100,90m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path
+        android:fillColor="#FF354A53"
+        android:pathData="M150,90m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path
+        android:fillColor="#FF8BD0EF"
+        android:pathData="M66,140L134,140A16,16 0,0 1,150 156A16,16 0,0 1,134 172L66,172A16,16 0,0 1,50 156A16,16 0,0 1,66 140Z" />
+</vector>

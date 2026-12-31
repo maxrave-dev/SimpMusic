@@ -155,6 +155,10 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.maxrave.data.io.readLocalImageBytes
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.watch.WatchPick
+import com.maxrave.domain.utils.isEndlessQueueId
+import com.maxrave.simpmusic.viewModel.toWatchChoice
 import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
@@ -1579,6 +1583,11 @@ fun NowPlayingBottomSheet(
                             block = true
                         }
                     }
+                    DownloadToWatchAction(
+                        uiState.songUIState
+                            .takeIf { it.videoId.isNotEmpty() && !it.isLive }
+                            ?.let { WatchPick(WatchItemKind.SONGS, "", it.title, thumbnail = it.thumbnails, tracks = listOf(it.videoId)) },
+                    )
                     ActionButton(
                         icon = SimpIcons.Share,
                         text = Res.string.share,
@@ -2888,6 +2897,8 @@ fun PlaylistBottomSheet(
     saveAs: PlaylistEntity? = null,
     // What "Share as image" draws; the row is shown only when the caller has it.
     shareCard: ShareCardItem? = null,
+    // What "Download to watch" sends; null hides the row. A radio has no end to download to.
+    watchPick: WatchPick? = saveAs?.takeIf { !it.id.isEndlessQueueId() }?.toWatchChoice()?.pick,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
     playlistRepository: PlaylistRepository = koinInject(),
 ) {
@@ -3038,6 +3049,7 @@ fun PlaylistBottomSheet(
                         hideModalBottomSheet()
                     }
                 }
+                DownloadToWatchAction(watchPick)
                 val shareTitle = stringResource(Res.string.share)
                 ActionButton(icon = SimpIcons.Share, text = Res.string.share) {
                     val url = "https://music.youtube.com/playlist?list=${playlistId.removePrefix("VL")}"
@@ -3080,6 +3092,8 @@ fun LocalPlaylistBottomSheet(
     onDelete: () -> Unit,
     // What "Share as image" draws. Needs no YouTube link, so it works before the playlist is synced.
     shareCard: ShareCardItem? = null,
+    // What "Download to watch" sends; null hides the row.
+    watchPick: WatchPick? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
@@ -3242,6 +3256,7 @@ fun LocalPlaylistBottomSheet(
                         onDelete()
                         hideModalBottomSheet()
                     }
+                    DownloadToWatchAction(watchPick)
                     val shareTitle = stringResource(Res.string.share_url)
                     ActionButton(
                         icon = SimpIcons.Share,

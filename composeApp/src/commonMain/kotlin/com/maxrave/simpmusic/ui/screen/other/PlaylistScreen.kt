@@ -109,6 +109,8 @@ import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.logger.Logger
@@ -1342,6 +1344,8 @@ fun PlaylistScreen(
                             viewModel.updatePlaylistTitle(newTitle, data.id)
                         },
                         onAddToQueue = if (data.isRadio) null else addToQueue,
+                        watchPick =
+                            if (data.isRadio) null else WatchPick(WatchItemKind.YOUTUBE, data.id, data.title, thumbnail = data.thumbnail),
                         shareCard =
                             ShareCardItem(
                                 title = data.title,

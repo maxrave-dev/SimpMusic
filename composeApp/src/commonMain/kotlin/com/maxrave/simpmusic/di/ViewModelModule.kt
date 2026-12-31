@@ -21,6 +21,8 @@ package com.maxrave.simpmusic.di
 
 import com.maxrave.simpmusic.ui.component.agent.AgentDraft
 import com.maxrave.simpmusic.viewModel.AndroidAutoViewModel
+import com.maxrave.simpmusic.viewModel.WatchMusicViewModel
+import com.maxrave.simpmusic.viewModel.WatchViewModel
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
 import com.maxrave.simpmusic.utils.VersionManager
@@ -298,6 +300,13 @@ val viewModelModule =
         }
         viewModel {
             AndroidAutoViewModel(get(), get(), get(), get())
+        }
+        viewModel {
+            // The installer comes with :watchLink, which only the Full Android build has.
+            WatchViewModel(get(), getOrNull(), get())
+        }
+        viewModel {
+            WatchMusicViewModel(get(), get(), get(), get(), get(), get())
         }
         viewModel {
             ListenTogetherViewModel(

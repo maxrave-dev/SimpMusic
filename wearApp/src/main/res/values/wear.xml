@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- How the phone app sees that this watch has SimpMusic (WATCH_APP in :watchLink). Read by Google Play
+         services, so the shrinker has to be told to keep it. -->
+    <string-array name="android_wear_capabilities" translatable="false" tools:ignore="UnusedResources">
+        <item>simpmusic_watch</item>
+    </string-array>
+</resources>

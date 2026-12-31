@@ -65,6 +65,7 @@ import org.koin.core.logger.Level
 import org.simpmusic.crashlytics.configCrashlytics
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
+import org.simpmusic.watchlink.watchLinkModule
 import java.io.File
 import java.lang.reflect.Field
 import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
@@ -97,6 +98,7 @@ class SimpMusicApplication :
                     isDevBuild = BuildConfig.DEBUG,
                 ),
             )
+            loadKoinModules(watchLinkModule)
             loadKoinModules(viewModelModule)
         }
         // provide custom configuration

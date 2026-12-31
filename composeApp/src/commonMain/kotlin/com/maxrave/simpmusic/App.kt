@@ -22,6 +22,13 @@ package com.maxrave.simpmusic
 import androidx.compose.runtime.rememberUpdatedState
 import com.maxrave.simpmusic.ui.navigation.toDestination
 import com.maxrave.simpmusic.ui.tips.TipLayer
+import com.maxrave.domain.repository.WatchRepository
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
+import com.maxrave.domain.utils.isVersionBehind
+import com.maxrave.simpmusic.ui.component.WatchUpdateDialog
+import com.maxrave.simpmusic.ui.navigation.destination.home.WatchDestination
+import com.maxrave.simpmusic.ui.screen.home.watch.DOWNLOAD_PAGE
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -274,10 +281,25 @@ fun App(
         mutableStateOf(false)
     }
 
+    // The watch app has to be on this phone's version. The phone goes first: this waits until the update check
+    // has found nothing newer for it, and until the watch is near enough to take a file.
+    val watchRepository = koinInject<WatchRepository>()
+    val watch by watchRepository.watch.collectAsStateWithLifecycle(null)
+    var watchUpdateAsked by rememberSaveable { mutableStateOf(false) }
+    val watchIsBehind =
+        watch?.let { isVersionBehind(it.versionName, VersionManager.getVersionName()) } == true &&
+            updateData?.let { !VersionManager.isBehind(it.tagName) } == true
+    val offerWatchUpdate = watchIsBehind && !watchUpdateAsked
+    // Asking for nearby watches costs a call every few seconds, so only while there is something to offer.
+    val watchIsNear by remember(offerWatchUpdate) {
+        if (offerWatchUpdate) watchRepository.peers.map { peers -> peers.any { it.connected && it.hasApp } } else flowOf(false)
+    }.collectAsStateWithLifecycle(false)
+    val showWatchUpdateDialog = offerWatchUpdate && watchIsNear
+
     // Every dialog this file raises on its own. Home's launch banner waits until none is up; see
     // LocalAppDialogOpen. (The banner waits for a running update check by itself.)
     val otherAppDialogOpen =
-        shouldShowUpdateDialog || showNotificationPermissionDialog ||
+        shouldShowUpdateDialog || showWatchUpdateDialog || showNotificationPermissionDialog ||
             showDesktopNotificationPermissionDialog || sleepTimerState.isDone
     val showYouTubeSessionExpiredDialog = youTubeSessionExpired && !otherAppDialogOpen
     val appDialogOpen = otherAppDialogOpen || showYouTubeSessionExpiredDialog
@@ -1096,6 +1118,18 @@ fun App(
                     )
                 }
 
+                watch?.takeIf { showWatchUpdateDialog }?.let { old ->
+                    WatchUpdateDialog(
+                        watch = old,
+                        onDismiss = { watchUpdateAsked = true },
+                        onDownload = {
+                            watchUpdateAsked = true
+                            // The Watch page is where the downloaded file goes next, so it waits behind the browser.
+                            navController.navigate(WatchDestination) { launchSingleTop = true }
+                            openUrl(DOWNLOAD_PAGE)
+                        },
+                    )
+                }
                 if (shouldShowUpdateDialog) {
                     val response = updateData ?: return@Scaffold
                     AlertDialog(

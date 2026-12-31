@@ -18,6 +18,12 @@ work = "2.12.0"
 startup-runtime = "1.2.0"
 media3 = "1.11.1"
 play-services-cast-framework = "23.0.0"
+play-services-wearable = "20.0.1"
+wear-compose = "1.7.2" # Wear OS app only; built on Compose ui 1.10, so the BOM's newer ui wins
+wear-tiles = "1.6.2"
+wear-protolayout = "1.4.2"
+kadb = "2.2.0"
+kadb-mdns = "2.1.4" # Maven Central has no newer one; it does not depend on kadb
 mediarouter = "1.9.0"
 car-app = "1.9.0-alpha03"
 androidx-media = "1.8.0"
@@ -267,6 +273,16 @@ material = { group = "com.google.android.material", name = "material", version.r
 
 #Google Cast
 play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "play-services-cast-framework" }
+play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "play-services-wearable" }
+wear-compose-material3 = { group = "androidx.wear.compose", name = "compose-material3", version.ref = "wear-compose" }
+wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wear-compose" }
+wear-compose-navigation = { group = "androidx.wear.compose", name = "compose-navigation", version.ref = "wear-compose" }
+wear-tiles = { group = "androidx.wear.tiles", name = "tiles", version.ref = "wear-tiles" }
+wear-protolayout = { group = "androidx.wear.protolayout", name = "protolayout", version.ref = "wear-protolayout" }
+wear-protolayout-material3 = { group = "androidx.wear.protolayout", name = "protolayout-material3", version.ref = "wear-protolayout" }
+wear-protolayout-expression = { group = "androidx.wear.protolayout", name = "protolayout-expression", version.ref = "wear-protolayout" }
+kadb = { module = "com.flyfishxu:kadb", version.ref = "kadb" }
+kadb-mdns = { module = "com.flyfishxu:kadb-mdns", version.ref = "kadb-mdns" }
 androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
 
 [plugins]

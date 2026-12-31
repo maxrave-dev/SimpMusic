@@ -135,6 +135,8 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kmpalette.rememberPaletteState
 import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
 import com.maxrave.domain.data.entities.SongEntity
@@ -1558,6 +1560,7 @@ fun LocalPlaylistScreen(
                     subtitle = stringResource(Res.string.playlist),
                     artworkUrl = uiState.thumbnail,
                 ),
+            watchPick = WatchPick(WatchItemKind.LOCAL, uiState.id.toString(), uiState.title, thumbnail = uiState.thumbnail),
             title = uiState.title,
             ytPlaylistId = uiState.ytPlaylistId,
             onEditTitle =

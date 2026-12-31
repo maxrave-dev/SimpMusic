@@ -23,6 +23,7 @@ import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.android_auto_summary_none
 import simpmusic.composeapp.generated.resources.android_auto
 import com.maxrave.simpmusic.ui.navigation.destination.home.AndroidAutoDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.WatchDestination
 import simpmusic.composeapp.generated.resources.tips_show_again_info
 import simpmusic.composeapp.generated.resources.tips_show_again
 import simpmusic.composeapp.generated.resources.tips_turn_off_info
@@ -49,6 +50,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -146,6 +148,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.manager.isKeylessAi
 import com.maxrave.domain.repository.ImportProgress
+import com.maxrave.domain.repository.WatchRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -661,6 +664,9 @@ import simpmusic.composeapp.generated.resources.media_quality
 import simpmusic.composeapp.generated.resources.media_quality_summary
 import simpmusic.composeapp.generated.resources.media_quality_summary_desktop
 import simpmusic.composeapp.generated.resources.media_quality_kbps
+import simpmusic.composeapp.generated.resources.watch
+import simpmusic.composeapp.generated.resources.watch_not_set_up
+import simpmusic.composeapp.generated.resources.watch_songs_downloaded
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -729,6 +735,8 @@ fun SettingScreen(
     val language by viewModel.language.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
     val librarySyncState by viewModel.librarySyncState.collectAsStateWithLifecycle()
+    val watchRepository = koinInject<WatchRepository>()
+    val watch by watchRepository.watch.collectAsStateWithLifecycle(null)
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
@@ -1048,6 +1056,15 @@ fun SettingScreen(
                                 },
                             onClick = { showLibrarySyncDialog = true },
                         )
+                        if (watchRepository.available) {
+                            SettingItem(
+                                title = stringResource(Res.string.watch),
+                                subtitle =
+                                    watch?.let { stringResource(Res.string.watch_songs_downloaded, it.name, it.songCount) }
+                                        ?: stringResource(Res.string.watch_not_set_up),
+                                onClick = { navController.navigate(WatchDestination) },
+                            )
+                        }
                     }
                     SettingGroup(title = stringResource(Res.string.user_interface)) {
                         val themeModeLabels =
@@ -4115,6 +4132,7 @@ internal fun SettingTopBar(
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     title: String = stringResource(Res.string.settings),
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         title = {
@@ -4135,6 +4153,7 @@ internal fun SettingTopBar(
                 }
             }
         },
+        actions = actions,
         windowInsets = windowInsets,
         modifier = modifier,
         colors =
