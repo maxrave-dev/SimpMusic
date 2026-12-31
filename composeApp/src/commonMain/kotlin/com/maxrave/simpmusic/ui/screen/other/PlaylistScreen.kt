@@ -1277,20 +1277,20 @@ fun PlaylistScreen(
                         count = selectedIds.size,
                         onDismiss = { showSelectionSheet = false },
                         onPlayNext = {
-                            selectionViewModel.playNext(selectedIds)
+                            selectionViewModel.playNext(selectedIds, tracks)
                             selectionState.exit()
                         },
                         onAddToQueue = {
-                            selectionViewModel.addToQueue(selectedIds)
+                            selectionViewModel.addToQueue(selectedIds, tracks)
                             selectionState.exit()
                         },
                         onAddToPlaylist = { showSelectionAddToPlaylist = true },
                         onDownload = {
-                            selectionViewModel.download(selectedIds)
+                            selectionViewModel.download(selectedIds, tracks)
                             selectionState.exit()
                         },
                         onAddToFavorite = {
-                            selectionViewModel.addToFavorite(selectedIds)
+                            selectionViewModel.addToFavorite(selectedIds, tracks)
                             selectionState.exit()
                         },
                     )
@@ -1304,7 +1304,7 @@ fun PlaylistScreen(
                         listYouTubePlaylist = emptyList(),
                         onDismiss = { showSelectionAddToPlaylist = false },
                         onClick = { playlist ->
-                            selectionViewModel.addToPlaylist(playlist.id, selectedIds)
+                            selectionViewModel.addToPlaylist(playlist.id, selectedIds, tracks)
                             selectionState.exit()
                         },
                         onYTPlaylistClick = {},

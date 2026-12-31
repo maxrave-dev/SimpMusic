@@ -79,15 +79,16 @@ impl Selected {
         &self,
         act: impl Fn(&[String], &mut App) + 'static,
     ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        let (me, picked) = (self.me, self.picked.clone());
+        let (me, picked, act) = (self.me, self.picked.clone(), Rc::new(act));
         let act: Act = Rc::new(move |_, cx| {
-            let ids: Vec<_> = picked
-                .read(cx)
-                .tracks()
-                .iter()
-                .map(|track| track.video_id.clone())
-                .collect();
-            act(&ids, cx);
+            let tracks = picked.read(cx).tracks().to_vec();
+            let ids: Vec<_> = tracks.iter().map(|track| track.video_id.clone()).collect();
+            let act = Rc::clone(&act);
+            post(
+                |client| api::menu::store(client, &tracks),
+                cx,
+                move |cx| act(&ids, cx),
+            );
             picked.update(cx, |picked, cx| picked.exit(cx));
         });
         move |_, _, cx| me.close_then(act.clone(), cx)

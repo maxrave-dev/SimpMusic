@@ -65,6 +65,7 @@ internal fun Route.menuRoutes(menus: Menus) {
         call.respondJson(menus.song(id))
     }
     post("/menu/song") { call.respondJson(menus.song(call.receiveText().decodeBody<PlayTrackDto>().track)) }
+    postCommand("/menu/songs") { body -> menus.store(body.decodeBody<TracksDto>().tracks) }
     postCommand("/menu/like") { body -> menus.like(body.decodeBody<MenuLikeSongsDto>()) }
     postCommand("/menu/download") { body -> menus.download(body.decodeBody<MenuDownloadSongsDto>()) }
     postCommand("/menu/download/remove") { body -> menus.removeDownload(body.decodeBody<MenuSongIdDto>().id) }

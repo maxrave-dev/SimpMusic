@@ -365,26 +365,31 @@ fun SearchScreen(
         }
     }
 
+    // Every song a search found, whichever chip it was picked under.
+    fun shownSongs(): List<Track> =
+        with(searchScreenState) { searchAllResult + searchSongsResult + searchVideosResult }.mapNotNull {
+            (it as? SongsResult)?.toTrack() ?: (it as? VideosResult)?.toTrack()
+        }
     if (showSelectionSheet) {
         val selectedIds = selectionState.selected.toList()
         SelectedSongsBottomSheet(
             count = selectedIds.size,
             onDismiss = { showSelectionSheet = false },
             onPlayNext = {
-                selectionViewModel.playNext(selectedIds)
+                selectionViewModel.playNext(selectedIds, shownSongs())
                 selectionState.exit()
             },
             onAddToQueue = {
-                selectionViewModel.addToQueue(selectedIds)
+                selectionViewModel.addToQueue(selectedIds, shownSongs())
                 selectionState.exit()
             },
             onAddToPlaylist = { showSelectionAddToPlaylist = true },
             onDownload = {
-                selectionViewModel.download(selectedIds)
+                selectionViewModel.download(selectedIds, shownSongs())
                 selectionState.exit()
             },
             onAddToFavorite = {
-                selectionViewModel.addToFavorite(selectedIds)
+                selectionViewModel.addToFavorite(selectedIds, shownSongs())
                 selectionState.exit()
             },
         )
@@ -398,7 +403,7 @@ fun SearchScreen(
             listYouTubePlaylist = emptyList(),
             onDismiss = { showSelectionAddToPlaylist = false },
             onClick = { playlist ->
-                selectionViewModel.addToPlaylist(playlist.id, selectedIds)
+                selectionViewModel.addToPlaylist(playlist.id, selectedIds, shownSongs())
                 selectionState.exit()
             },
             onYTPlaylistClick = {},

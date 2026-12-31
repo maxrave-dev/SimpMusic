@@ -23,10 +23,12 @@ import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.collectResource
+import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,9 +51,10 @@ import simpmusic.composeapp.generated.resources.removed_from_YouTube_playlist
  * Runs the bulk actions offered by
  * [com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet].
  *
- * Shared by every screen that offers multi-selection: the actions only ever need videoIds, so
- * they do not depend on which screen the selection was made on. The one exception is removing
- * from a local playlist, which takes the playlist id from the screen.
+ * Shared by every screen that offers multi-selection. The actions take videoIds, and a screen
+ * whose songs may have no row in the database yet (search, an artist's page, a radio) also passes
+ * the songs it shows, so a picked one can be stored first. Removing from a local playlist takes
+ * the playlist id from the screen as well.
  */
 class SongSelectionViewModel(
     private val songRepository: SongRepository,
@@ -64,9 +67,12 @@ class SongSelectionViewModel(
             .getAllLocalPlaylists()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun playNext(videoIds: List<String>) {
+    fun playNext(
+        videoIds: List<String>,
+        shown: List<Track> = emptyList(),
+    ) {
         viewModelScope.launch {
-            val songs = songsOf(videoIds)
+            val songs = songsOf(videoIds, shown)
             if (songs.isEmpty()) {
                 makeToast(getString(Res.string.error_occurred))
                 return@launch
@@ -76,9 +82,12 @@ class SongSelectionViewModel(
         }
     }
 
-    fun addToQueue(videoIds: List<String>) {
+    fun addToQueue(
+        videoIds: List<String>,
+        shown: List<Track> = emptyList(),
+    ) {
         viewModelScope.launch {
-            val songs = songsOf(videoIds)
+            val songs = songsOf(videoIds, shown)
             if (songs.isEmpty()) {
                 makeToast(getString(Res.string.error_occurred))
                 return@launch
@@ -93,10 +102,13 @@ class SongSelectionViewModel(
      * menu, this is not a toggle: a selection of 25 will usually mix downloaded and not, and
      * toggling would silently delete the ones already on disk.
      */
-    fun download(videoIds: List<String>) {
+    fun download(
+        videoIds: List<String>,
+        shown: List<Track> = emptyList(),
+    ) {
         viewModelScope.launch {
             val pending =
-                songsOf(videoIds).filter {
+                songsOf(videoIds, shown).filter {
                     it.downloadState == DownloadState.STATE_NOT_DOWNLOADED
                 }
             if (pending.isEmpty()) return@launch
@@ -115,9 +127,12 @@ class SongSelectionViewModel(
         }
     }
 
-    fun addToFavorite(videoIds: List<String>) {
+    fun addToFavorite(
+        videoIds: List<String>,
+        shown: List<Track> = emptyList(),
+    ) {
         viewModelScope.launch {
-            songsOf(videoIds)
+            songsOf(videoIds, shown)
                 .filterNot { it.liked }
                 .forEach { songRepository.updateLikeStatus(it.videoId, 1) }
         }
@@ -126,11 +141,12 @@ class SongSelectionViewModel(
     fun addToPlaylist(
         playlistId: Long,
         videoIds: List<String>,
+        shown: List<Track> = emptyList(),
     ) {
         viewModelScope.launch {
             val playlist = localPlaylistRepository.getAllLocalPlaylists().firstOrNull()?.find { it.id == playlistId }
             val already = playlist?.tracks.orEmpty()
-            val toAdd = songsOf(videoIds).filterNot { already.contains(it.videoId) }
+            val toAdd = songsOf(videoIds, shown).filterNot { already.contains(it.videoId) }
             if (toAdd.isEmpty()) return@launch
             var added = 0
             toAdd.forEach { song ->
@@ -184,13 +200,27 @@ class SongSelectionViewModel(
     }
 
     /**
-     * The database returns rows in its own order, so the result is re-sorted back into the order
-     * the user picked them in — which is what makes "play next" land in the expected sequence.
+     * The picked songs in the order the user picked them, which is what makes "play next" land in
+     * the expected sequence. One without a row yet is stored from [shown] first: only stored songs
+     * were found here before, and the others were left out without a word (#3056).
      */
-    private suspend fun songsOf(videoIds: List<String>): List<SongEntity> =
-        songRepository
-            .getSongsByListVideoId(videoIds)
-            .firstOrNull()
-            .orEmpty()
-            .sortedBy { videoIds.indexOf(it.videoId) }
+    private suspend fun songsOf(
+        videoIds: List<String>,
+        shown: List<Track> = emptyList(),
+    ): List<SongEntity> {
+        val stored =
+            songRepository
+                .getSongsByListVideoId(videoIds)
+                .firstOrNull()
+                .orEmpty()
+                .associateBy { it.videoId }
+        return videoIds.mapNotNull { videoId ->
+            stored[videoId] ?: shown.find { it.videoId == videoId }?.let { track ->
+                // toSongEntity takes the last thumbnail of the list, which an empty list does not have.
+                val song = track.copy(thumbnails = track.thumbnails?.ifEmpty { null }).toSongEntity()
+                songRepository.insertSong(song).firstOrNull()
+                song
+            }
+        }
+    }
 }

@@ -245,6 +245,9 @@ internal class Menus(
         libraryEdits.stored(track)?.toMenuDto()
             ?: throw HttpFailure(HttpStatusCode.NotFound, "Song not found")
 
+    /** Gives each song that has no row yet one, as everything done with several songs goes by their rows. */
+    suspend fun store(tracks: List<Track>) = tracks.forEach { libraryEdits.stored(it) }
+
     suspend fun like(request: MenuLikeSongsDto) {
         libraryEdits.like(request.ids, request.liked)
     }

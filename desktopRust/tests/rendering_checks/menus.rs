@@ -746,6 +746,10 @@ fn pages(stage: &mut Stage) -> Result<()> {
     // In the order they were picked, in one request, and then they are let go.
     let ids = json!(["second", "first", "third"]);
     stage.sent("/menu/queue/next", json!({ "ids": ids }))?;
+    ensure!(
+        stored(stage) == ["second", "first", "third"],
+        "songs without a row of their own would be left out"
+    );
     stage.told("Play next")?;
     stage.gone("selection-bar")?;
 
@@ -773,7 +777,20 @@ fn pages(stage: &mut Stage) -> Result<()> {
         json!({ "playlistId": 1, "ids": ["first", "third"], "added": "Added to playlist",
             "addedToYouTube": null, "error": "Error" }),
     )?;
+    ensure!(
+        stored(stage) == ["first", "third"],
+        "songs without a row of their own would be left out"
+    );
     stage.gone("selection-bar")
+}
+
+/// The songs that were last given a row.
+fn stored(stage: &Stage) -> Vec<String> {
+    let body = stage.fixture.body("/menu/songs").unwrap_or_default();
+    let tracks = body["tracks"].as_array().into_iter().flatten();
+    tracks
+        .filter_map(|track| Some(track["videoId"].as_str()?.to_owned()))
+        .collect()
 }
 
 /// The same sheets in the light theme, on glass and from right to left.

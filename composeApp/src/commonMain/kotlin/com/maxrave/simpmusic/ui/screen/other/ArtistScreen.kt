@@ -840,6 +840,11 @@ fun ArtistScreen(
                     }
                 }
 
+                val shownSongs =
+                    (artistScreenState as? ArtistScreenState.Success)
+                        ?.data
+                        ?.popularSongs
+                        .orEmpty()
                 AnimatedVisibility(
                     visible = selectionState.isActive,
                     enter = fadeIn() + slideInVertically(),
@@ -848,13 +853,7 @@ fun ArtistScreen(
                     SongSelectionTopAppBar(
                         state = selectionState,
                         onSelectAll = {
-                            selectionState.toggleSelectAll(
-                                (artistScreenState as? ArtistScreenState.Success)
-                                    ?.data
-                                    ?.popularSongs
-                                    ?.map { it.videoId }
-                                    ?: emptyList(),
-                            )
+                            selectionState.toggleSelectAll(shownSongs.map { it.videoId })
                         },
                         onOpenActions = { showSelectionSheet = true },
                         containerColor = Color.Black,
@@ -866,20 +865,20 @@ fun ArtistScreen(
                         count = selectedIds.size,
                         onDismiss = { showSelectionSheet = false },
                         onPlayNext = {
-                            selectionViewModel.playNext(selectedIds)
+                            selectionViewModel.playNext(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onAddToQueue = {
-                            selectionViewModel.addToQueue(selectedIds)
+                            selectionViewModel.addToQueue(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onAddToPlaylist = { showSelectionAddToPlaylist = true },
                         onDownload = {
-                            selectionViewModel.download(selectedIds)
+                            selectionViewModel.download(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onAddToFavorite = {
-                            selectionViewModel.addToFavorite(selectedIds)
+                            selectionViewModel.addToFavorite(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                     )
@@ -893,7 +892,7 @@ fun ArtistScreen(
                         listYouTubePlaylist = emptyList(),
                         onDismiss = { showSelectionAddToPlaylist = false },
                         onClick = { playlist ->
-                            selectionViewModel.addToPlaylist(playlist.id, selectedIds)
+                            selectionViewModel.addToPlaylist(playlist.id, selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onYTPlaylistClick = {},

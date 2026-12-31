@@ -142,18 +142,29 @@ impl Playlists {
     }
 
     fn pick(&mut self, playlist: i64, cx: &mut Context<Self>) {
-        let ids: Vec<String> = match &self.what {
-            What::Song(id) => vec![id.clone()],
-            What::Picked(picked) => ids(picked.read(cx).tracks()),
-            What::Several(tracks) => ids(tracks),
+        let (tracks, ids) = match &self.what {
+            // Its menu has given it a row already.
+            What::Song(id) => (Vec::new(), vec![id.clone()]),
+            What::Picked(picked) => {
+                let tracks = picked.read(cx).tracks();
+                (tracks.to_vec(), ids(tracks))
+            }
+            What::Several(tracks) => (tracks.clone(), ids(tracks)),
         };
         // One song says each step, here and on YouTube; several say one thing at the end.
         let on_youtube = self.what.song().map(|_| t!(added_to_youtube_playlist));
-        post(
-            |client| api::menu::add_to_playlist(client, playlist, &ids, on_youtube),
-            cx,
-            |_| {},
-        );
+        let add = move |cx: &mut App| {
+            post(
+                |client| api::menu::add_to_playlist(client, playlist, &ids, on_youtube),
+                cx,
+                |_| {},
+            );
+        };
+        if tracks.is_empty() {
+            add(cx);
+        } else {
+            post(|client| api::menu::store(client, &tracks), cx, add);
+        }
         if let What::Picked(picked) = &self.what {
             picked.update(cx, |picked, cx| picked.exit(cx));
         }
