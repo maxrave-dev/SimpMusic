@@ -55,11 +55,15 @@ internal class BrowserSignIn(
     @Volatile
     private var renewal: Pair<String, String>? = null
 
+    /** A page was answered as a guest's since the pages were last told to load, so they have to hear of cookies that work. */
+    @Volatile
+    var guestPages = false
+
     /**
-     * Whether going from [old] to [new] was only this class at work, and nothing has to be loaded again: the account is
-     * the same, and [old] still worked until then.
+     * Whether going from [old] to [new] was only this class at work, and no page has to be loaded again. Asked as the
+     * change is seen, so that a page answered while it was being written is not missed.
      */
-    fun renewed(old: String, new: String): Boolean = renewal == old to new
+    fun renewed(old: String, new: String): Boolean = renewal == old to new && !guestPages
 
     /** Never ends. The clock is looked at each minute, as one long wait would stand still while the computer sleeps. */
     suspend fun keep() {
@@ -96,14 +100,11 @@ internal class BrowserSignIn(
             Logger.w("Auth", "YouTube: the browser ${if (opened.data == null) "is signed out" else "has another account"}, its cookies are left alone")
             return true
         }
-        // What was asked with cookies that had stopped working, as after a night, is to be asked again.
-        val before = accounts.getYouTubeAccount(old, account.authUser, account.pageId).first()
-        val stillWorked = before !is Resource.Success || account.isSameAs(before.data)
         changing.withLock {
             // Another account, or another sign-in, while YouTube was asked.
             if (accounts.getUsedGoogleAccount().first() != account || dataStore.cookie.first() != old) return true
             accounts.insertGoogleAccount(account.copy(cache = read.cookie, netscapeCookie = read.netscapeCookie)).first()
-            renewal = if (stillWorked) old to read.cookie else null
+            renewal = old to read.cookie
             dataStore.setCookie(read.cookie, account.pageId, account.authUser)
         }
         Logger.i("Auth", "YouTube: newer cookies taken from the browser")

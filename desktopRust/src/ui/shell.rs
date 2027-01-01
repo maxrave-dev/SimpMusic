@@ -628,6 +628,10 @@ impl Shell {
                 });
             }
             Message::Event(Event::LocalOrder { id }) => songs::order_changed(id, cx),
+            Message::Event(Event::Artwork) => {
+                self.artwork
+                    .update(cx, |artwork, cx| artwork.store_changed(cx));
+            }
             Message::Collapsed(revision, collapsed, result) => {
                 self.sidebar.update(cx, |this, cx| {
                     this.collapse_result(revision, collapsed, result.is_ok(), cx)

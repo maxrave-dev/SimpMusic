@@ -173,6 +173,7 @@ import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
+import com.maxrave.domain.repository.ArtworkRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.utils.FilterState
@@ -184,7 +185,6 @@ import com.maxrave.simpmusic.expect.shareUrl
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
 import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
-import com.maxrave.simpmusic.expect.ui.persistPickedImage
 import com.maxrave.simpmusic.expect.ui.photoPickerResult
 import com.maxrave.simpmusic.expect.ui.rememberDisplayCornerRadius
 import com.maxrave.simpmusic.extension.displayNameRes
@@ -3098,6 +3098,7 @@ fun LocalPlaylistBottomSheet(
     // What "Download to watch" sends; null hides the row.
     watchPick: WatchPick? = null,
     speedDialPin: SpeedDialPin? = null,
+    artworkRepository: ArtworkRepository = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
@@ -3131,16 +3132,10 @@ fun LocalPlaylistBottomSheet(
                 onCropped = { cropped ->
                     imageAwaitingCrop = null
                     coroutineScope.launch {
-                        // Written into the app's own storage, NOT reused from the picker's uri: that
+                        // Written into the app's own store, NOT reused from the picker's uri: that
                         // one still points at the original uncropped file, and on Android the read
                         // permission granted for it does not outlive the process.
-                        // Named after the CONTENT, not the clock. A fixed name would be overwritten
-                        // in place and Coil, which caches by url, would keep showing the previous
-                        // cover; a timestamp would leave a new file behind every time the user
-                        // re-picked the same picture. Hashing gives a fresh name for a new image and
-                        // the same name for the same one.
-                        persistPickedImage(cropped, "cover_${cropped.contentHashCode().toUInt()}.jpg")
-                            ?.let(onEditThumbnail)
+                        artworkRepository.savePicked(cropped)?.let(onEditThumbnail)
                     }
                 },
             )

@@ -436,6 +436,20 @@ impl Artwork {
         }
     }
 
+    /// The store has something new: what could not be had before may be in it now.
+    pub fn store_changed(&mut self, cx: &mut App) {
+        let here = |key: &String| {
+            (key.split_once(' ')).is_some_and(|(_, address)| store::stored(address).is_some())
+        };
+        let come: HashSet<String> = (self.failed.iter().chain(&self.deferred))
+            .filter(|key| here(key))
+            .cloned()
+            .collect();
+        self.failed.retain(|key| !come.contains(key));
+        self.deferred.retain(|key| !come.contains(key));
+        self.ask_again(&come, cx);
+    }
+
     fn lose(&mut self, image: &RenderImage, cx: &mut App) {
         let of =
             |(key, ready): (&String, &ReadyImage)| (*ready.image == *image).then(|| key.clone());
@@ -609,13 +623,7 @@ pub fn picture(
 ) -> impl IntoElement {
     let art = art.clone();
     let painter = art.clone();
-    let url = url
-        .filter(|url| {
-            ["https://", "http://", "file:"]
-                .iter()
-                .any(|scheme| url.starts_with(scheme))
-        })
-        .map(str::to_owned);
+    let url = url.filter(|url| store::is_picture(url)).map(str::to_owned);
     canvas(
         move |bounds, window, cx| {
             // What stands just outside is there too: once in view, the tile may be moved along as it is.
@@ -691,6 +699,7 @@ pub fn picture(
 
 mod mesh;
 pub(crate) mod soft;
+pub(crate) mod store;
 mod tile;
 pub use tile::{ArtworkTile, Picture, playlist_gradient, title_tone};
 pub(crate) use tile::{Lean, tilted_holder};
@@ -968,7 +977,17 @@ fn fetch_image(
             quick,
         })
     };
-    // A playlist cover the user picked: the app stores it as a file URI.
+    // Before the cache and the network, as the player asks the downloads before its own cache.
+    let kept_by_server = store::stored(original)
+        .filter(|path| fs::metadata(path).is_ok_and(|m| m.len() <= ENCODED_LIMIT))
+        .and_then(|path| decode(&fs::read(path).ok()?));
+    if let Some(read) = kept_by_server {
+        return Some(read.finish(key, true));
+    }
+    if original.starts_with(store::PICKED) {
+        return None;
+    }
+    // A cover picked before there was a store, at a path the store could not take it over from.
     if let Some(path) = original.strip_prefix("file:") {
         let path = file_path(path)?;
         return fs::metadata(&path)

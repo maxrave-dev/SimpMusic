@@ -71,6 +71,13 @@ impl MixForYou {
                 page.load(cx);
             }
         });
+        session::on_account(cx, |page, cx| {
+            page.mixes = Rc::default();
+            page.loading = None;
+            if nav::current(cx) == Route::MixForYou {
+                page.load(cx);
+            }
+        });
         let mut page = Self {
             mixes: Rc::default(),
             loading: None,

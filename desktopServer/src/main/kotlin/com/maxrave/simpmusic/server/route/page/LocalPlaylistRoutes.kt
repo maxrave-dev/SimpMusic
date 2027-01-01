@@ -29,6 +29,7 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import com.maxrave.domain.repository.ArtworkRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.FilterState
@@ -72,6 +73,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlin.io.encoding.Base64
 
 @Serializable
 internal data class LocalPageDto(
@@ -143,6 +145,7 @@ internal data class AddTrackDto(val id: Long, val track: Track, val done: String
 @Serializable
 internal data class RenameLocalDto(val id: Long, val title: String, val done: String, val onYouTube: String, val failed: String)
 
+/** [cover] is the JPEG the window has cut out, in base64: this process alone writes the store of pictures. */
 @Serializable
 internal data class LocalCoverDto(val id: Long, val cover: String, val done: String)
 
@@ -177,6 +180,7 @@ internal fun Route.localRoutes(
     dataStore: DataStoreManager,
     later: MutableSharedFlow<ServerEvent>,
     libraryEdits: LibraryEdits,
+    artwork: ArtworkRepository,
 ) {
     // Null: there is no such playlist any more.
     get("/local") {
@@ -233,7 +237,10 @@ internal fun Route.localRoutes(
     }
     postCommand("/local/cover") { body ->
         val cover = body.decodeBody<LocalCoverDto>()
-        local.updateThumbnailLocalPlaylist(cover.id, cover.cover, cover.done).lastOrNull().requireDone()
+        val address =
+            artwork.savePicked(Base64.decode(cover.cover))
+                ?: throw HttpFailure(HttpStatusCode.InsufficientStorage, "The cover could not be stored")
+        local.updateThumbnailLocalPlaylist(cover.id, address, cover.done).lastOrNull().requireDone()
     }
     postCommand("/local/delete") { body ->
         val delete = body.decodeBody<LocalChangeDto>()

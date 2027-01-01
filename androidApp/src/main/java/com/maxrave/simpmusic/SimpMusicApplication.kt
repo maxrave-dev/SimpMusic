@@ -69,6 +69,8 @@ import org.simpmusic.watchlink.watchLinkModule
 import java.io.File
 import java.lang.reflect.Field
 import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
+import com.maxrave.simpmusic.utils.StoredArtworkInterceptor
+import com.maxrave.domain.repository.ArtworkRepository
 
 class SimpMusicApplication :
     Application(),
@@ -159,6 +161,7 @@ class SimpMusicApplication :
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(StoredArtworkInterceptor { get<ArtworkRepository>() })
                     add(MixCoverInterceptor())
                     add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })

@@ -115,6 +115,8 @@ pub enum Event {
     ListenTogether(super::room::Room),
     /// A notification has come or gone.
     Notifications,
+    /// A picture has come into the app's own store.
+    Artwork,
     Player(Player),
     Timeline(Timeline),
     /// What the database holds about some songs has changed.

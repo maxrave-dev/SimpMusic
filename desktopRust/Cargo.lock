@@ -6446,6 +6446,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2",
  "tray-icon",
  "unic-langid",
  "ureq",

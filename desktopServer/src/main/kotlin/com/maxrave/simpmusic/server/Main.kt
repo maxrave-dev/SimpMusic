@@ -33,6 +33,7 @@ import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
+import com.maxrave.domain.repository.ArtworkRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.ListenTogetherRepository
@@ -56,6 +57,7 @@ import com.maxrave.simpmusic.server.bridge.SettingsPages
 import com.maxrave.simpmusic.server.bridge.SpeedDials
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
+import com.maxrave.simpmusic.server.http.ArtworkChangedDto
 import com.maxrave.simpmusic.server.http.ServerEvent
 import com.maxrave.simpmusic.server.http.installHttp
 import com.maxrave.simpmusic.server.platform.installCrashHandler
@@ -70,6 +72,7 @@ import com.maxrave.simpmusic.server.route.aiGates
 import com.maxrave.simpmusic.server.route.agentEvents
 import com.maxrave.simpmusic.server.route.agentRoutes
 import com.maxrave.simpmusic.server.route.aiToolRoutes
+import com.maxrave.simpmusic.server.route.changes
 import com.maxrave.simpmusic.server.route.eventRoutes
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
@@ -308,6 +311,7 @@ private fun Application.serverRoutes(
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
     accounts.keepSignedIn()
     val speedDials = SpeedDials(dataStore, koin.get(), koin.get(), analytics, songs, artists, albums)
+    val artwork = koin.get<ArtworkRepository>()
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get()),
@@ -321,6 +325,7 @@ private fun Application.serverRoutes(
             notificationEvents(common),
             homeEvents(dataStore, koin.get()),
             speedDials.events,
+            artwork.arrivals().changes(ArtworkChangedDto),
             notifications.posted,
             aiDoor.events,
             agentEvents(koin.get(), koin.get(), koin.get(), dataStore),
@@ -332,7 +337,7 @@ private fun Application.serverRoutes(
         albumRoutes(this@serverRoutes, albums, songs, koin.get())
         playlistRoutes(this@serverRoutes, playlists, localPlaylists, songs, koin.get())
         podcastRoutes(this@serverRoutes, podcasts)
-        localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages, libraryEdits)
+        localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages, libraryEdits, artwork)
         collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore)
         artistRoutes(artists, songs, analytics, koin.get(), dataStore)
         homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository, speedDials)

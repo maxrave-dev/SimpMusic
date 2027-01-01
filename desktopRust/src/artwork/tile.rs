@@ -220,14 +220,8 @@ impl RenderOnce for ArtworkTile {
                                     Picture::None => (None, 0.),
                                     Picture::Image(image) => (Some(image.clone()), 1.),
                                     Picture::Remote(art, url) => {
-                                        let image = url
-                                            .starts_with("https://")
+                                        let image = super::store::is_picture(url)
                                             .then_some(())
-                                            .or_else(|| {
-                                                (url.starts_with("http://")
-                                                    || url.starts_with("file:"))
-                                                .then_some(())
-                                            })
                                             .and_then(|()| {
                                                 let scale = window.scale_factor();
                                                 let w = (f32::from(bounds.size.width) * scale)

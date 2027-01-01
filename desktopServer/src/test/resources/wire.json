@@ -1317,6 +1317,13 @@
             ".listening.topSong.views"
         ]
     },
+    "ArtworkChangedDto": {
+        "sample": {
+            "type": "artwork"
+        },
+        "optional": [],
+        "nullable": []
+    },
     "AutoEqApplyDto": {
         "sample": {
             "entry": {

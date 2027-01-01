@@ -340,6 +340,11 @@ internal data class BlockedDto(val songs: List<String>, val artists: List<Artist
 @SerialName("speed-dial")
 internal data object SpeedDialChangedDto : ServerEvent
 
+/** A picture has come into the app's own store; the window asks again for the ones it could not have. */
+@Serializable
+@SerialName("artwork")
+internal data object ArtworkChangedDto : ServerEvent
+
 /** Some local playlist's row has changed; a page that follows its own looks at it again. */
 @Serializable
 @SerialName("local")

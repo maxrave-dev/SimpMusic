@@ -129,6 +129,7 @@ pub fn rename(client: &Client, id: i64, title: &str) -> Request<Message> {
     )
 }
 
+/// `cover` is a JPEG in base64.
 pub fn set_cover(client: &Client, id: i64, cover: &str) -> Request<()> {
     client.post(
         "/local/cover",

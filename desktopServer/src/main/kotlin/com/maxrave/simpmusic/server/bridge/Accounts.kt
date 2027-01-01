@@ -33,7 +33,6 @@ import com.maxrave.domain.repository.BrowserLoginRepository
 import com.maxrave.domain.repository.BrowserLoginTarget
 import com.maxrave.domain.repository.BrowserProfile
 import com.maxrave.domain.repository.CommonRepository
-import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.server.http.AccountChangedDto
 import com.maxrave.simpmusic.server.http.HttpFailure
@@ -41,16 +40,20 @@ import com.maxrave.simpmusic.server.http.ServerEvent
 import com.maxrave.simpmusic.server.http.SessionExpiredDto
 import io.ktor.http.HttpStatusCode
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -60,8 +63,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -137,19 +142,52 @@ internal class Accounts(
     private val common: CommonRepository,
     private val browsers: BrowserLoginRepository,
     private val scope: CoroutineScope,
+    private val askAgainAfter: Duration = 1.minutes,
 ) {
     private val browserSignIn = BrowserSignIn(dataStore, accounts, browsers)
     private val sessionExpired = MutableStateFlow(false)
     private val sessionChecked = AtomicBoolean(false)
+    private val checking = Mutex()
+
+    /** The sign-in the user was told about, so that it is told once. */
+    private var toldAbout: Triple<String, Int, String>? = null
+
+    /** Null signed out. */
+    private val signIn =
+        combine(dataStore.loggedIn, dataStore.cookie, dataStore.authUser, dataStore.pageId) { loggedIn, cookie, authUser, pageId ->
+            Triple(cookie, authUser, pageId).takeIf { loggedIn == TRUE && cookie.isNotBlank() }
+        }
 
     /** The name and the picture of a new sign-in are saved well after its cookie, whose change alone comes too early. */
     private val accountSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     fun events(): Flow<ServerEvent> =
-        merge(accountChanges(dataStore, accountSaved, browserSignIn::renewed), sessionExpired.map { SessionExpiredDto(it) })
+        merge(
+            // Here and nowhere else: what was asked with the old cookies and is answered late is loaded again by this anyway.
+            accountChanges(dataStore, accountSaved, browserSignIn::renewed).onEach { browserSignIn.guestPages = false },
+            sessionExpired.map { SessionExpiredDto(it) },
+        )
 
     fun keepSignedIn() {
         scope.launch { browserSignIn.keep() }
+        scope.launch {
+            // Once for one cookie, or a page that YouTube always answers as a guest's would load over and over.
+            var loadedAgainFor = ""
+            accounts
+                .signInRefused()
+                .onEach { page -> if (page) browserSignIn.guestPages = true }
+                .conflate()
+                .collect {
+                    val cookie = dataStore.cookie.first()
+                    val works = checkSignIn()
+                    if (works == true && browserSignIn.guestPages && loadedAgainFor != cookie) {
+                        loadedAgainFor = cookie
+                        accountSaved.tryEmit(Unit)
+                    }
+                    // While the sign-in stays dead every request says so. Once it works a page answered late must not wait.
+                    if (works != true && dataStore.cookie.first() == cookie) delay(askAgainAfter)
+                }
+        }
     }
 
     /** SettingsViewModel.getAllGoogleAccount: a sign-in that no saved account belongs to is saved now. */
@@ -343,31 +381,30 @@ internal class Accounts(
     /** SharedViewModel.checkYouTubeSession: asked each time the app comes on screen, until YouTube has answered once. */
     fun checkSession() {
         if (!sessionChecked.compareAndSet(false, true)) return
-        scope.launch {
-            val signIn =
-                combine(dataStore.loggedIn, dataStore.cookie, dataStore.authUser, dataStore.pageId) { loggedIn, cookie, authUser, pageId ->
-                    Triple(cookie, authUser, pageId).takeIf { loggedIn == TRUE && cookie.isNotBlank() }
-                }
-            val checked = signIn.first()
-            val answer =
-                checked?.let { (cookie, authUser, pageId) ->
-                    accounts.isYouTubeSessionValid(cookie, authUser, pageId.ifEmpty { null }).first()
-                }
-            // Before the user is told: the browser it was imported from may have a newer one.
-            if (answer is Resource.Success && answer.data == false) browserSignIn.readAgain()
-            // Signed out, no answer, or one about an account no longer in use: ask again the next time on screen.
-            if (answer !is Resource.Success || signIn.first() != checked) {
-                sessionChecked.set(false)
-                return@launch
-            }
-            if (answer.data == false) {
-                sessionExpired.value = true
-                // The notice is about this sign-in only.
-                signIn.firstOrNull { it != checked }
-                sessionExpired.value = false
-            }
-        }
+        scope.launch { if (checkSignIn() == null) sessionChecked.set(false) }
     }
+
+    /** Whether YouTube takes the sign-in in use. Null: signed out, no answer, or one about a sign-in no longer in use. */
+    private suspend fun checkSignIn(): Boolean? =
+        checking.withLock {
+            val checked = signIn.first() ?: return@withLock null
+            val (cookie, authUser, pageId) = checked
+            val works = accounts.isYouTubeSessionValid(cookie, authUser, pageId.ifEmpty { null }).first().data
+            // Before the user is told: the browser it was imported from may have a newer one.
+            if (works != true) browserSignIn.readAgain()
+            // Under the lock, as a sign-in being tried is the one in use for a moment.
+            if (works == null || browserSignIn.changing.withLock { signIn.first() } != checked) return@withLock null
+            if (!works && toldAbout != checked) {
+                toldAbout = checked
+                sessionExpired.value = true
+                scope.launch {
+                    // The notice is about this sign-in only.
+                    signIn.firstOrNull { it != checked }
+                    sessionExpired.value = false
+                }
+            }
+            works
+        }
 
     fun dismissSessionExpired() {
         sessionExpired.value = false

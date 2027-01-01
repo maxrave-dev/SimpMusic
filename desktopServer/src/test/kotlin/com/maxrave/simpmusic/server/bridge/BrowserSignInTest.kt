@@ -40,12 +40,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** A [T] that answers each call by the name of what was called. */
+internal inline fun <reified T> fake(crossinline answer: (String, Array<Any?>) -> Any?): T =
+    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, arguments ->
+        answer(method.name, arguments ?: emptyArray())
+    } as T
+
 class BrowserSignInTest {
     private val cookie = MutableStateFlow("old")
     private var account = GoogleAccountEntity(email = "@me", cache = "old", isUsed = true, browserProfile = "Firefox:1")
     private var reads = 0
     private var opened: Resource<AccountInfo?> = opens("@me")
-    private var openedBefore: Resource<AccountInfo?> = opens("@me")
     private var inBrowser: () -> BrowserCookies = { BrowserCookies("new", "netscape") }
 
     private val dataStore =
@@ -61,7 +66,7 @@ class BrowserSignInTest {
         fake<AccountRepository> { name, arguments ->
             when (name) {
                 "getUsedGoogleAccount" -> flow { emit(account) }
-                "getYouTubeAccount" -> flowOf(if (arguments[0] == "old") openedBefore else opened)
+                "getYouTubeAccount" -> flowOf(opened)
                 "insertGoogleAccount" -> flow { emit(1L.also { account = arguments[0] as GoogleAccountEntity }) }
                 else -> error(name)
             }
@@ -83,11 +88,6 @@ class BrowserSignInTest {
     private fun opens(handle: String, name: String = ""): Resource<AccountInfo?> =
         Resource.Success(AccountInfo(name = name, email = handle, thumbnails = emptyList()))
 
-    private inline fun <reified T> fake(crossinline answer: (String, Array<Any?>) -> Any?): T =
-        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, arguments ->
-            answer(method.name, arguments ?: emptyArray())
-        } as T
-
     @Test
     fun `newer cookies of the same account are taken`() =
         runBlocking {
@@ -98,13 +98,13 @@ class BrowserSignInTest {
             assertFalse(signIn.renewed("other", "new"))
         }
 
-    /** Home has asked with cookies that no longer worked, so it has to hear of the new ones. */
+    /** Home has been answered as a guest's, if only while the new cookies were being saved, so it has to hear of them. */
     @Test
-    fun `cookies that had stopped working are not replaced in silence`() =
+    fun `cookies are not replaced in silence once a page was a guest's`() =
         runBlocking {
-            openedBefore = Resource.Success(null)
             assertTrue(signIn.readAgain())
             assertEquals("new", cookie.value)
+            signIn.guestPages = true
             assertFalse(signIn.renewed("old", "new"))
         }
 

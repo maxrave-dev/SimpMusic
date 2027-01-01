@@ -53,6 +53,7 @@
 - Dịch lời bằng Gemini bị lỗi khi chưa chọn mô hình. ([#3237](https://github.com/maxrave-dev/SimpMusic/issues/3237))
 - Ảnh bìa các mix của YouTube bị mờ ở những chỗ hiện lớn. ([#3245](https://github.com/maxrave-dev/SimpMusic/issues/3245))
 - Khi chọn một tâm trạng, Trang chủ có thể chào bạn bằng tên của một nghệ sĩ. ([#3247](https://github.com/maxrave-dev/SimpMusic/issues/3247))
+- Ảnh bìa bạn tự chọn cho playlist bị mất sau khi đồng bộ thư viện với Desktop, và ảnh bìa của nhạc đã tải không được giữ lại để xem khi nghe ngoại tuyến. Ảnh giờ được gửi kèm khi đồng bộ và được lưu cùng nhạc đã tải. ([#3018](https://github.com/maxrave-dev/SimpMusic/issues/3018))
 - Android: bàn phím che mất ô tên và nút Lưu khi bạn đổi tên playlist. Đổi tên và tạo playlist giờ mở một hộp thoại. ([#3193](https://github.com/maxrave-dev/SimpMusic/issues/3193))
 - Android: tính năng sao lưu của hệ thống làm app tắt vài ngày một lần, ngay giữa bài. ([#3037](https://github.com/maxrave-dev/SimpMusic/issues/3037), [#3038](https://github.com/maxrave-dev/SimpMusic/pull/3038))
 - Android: app văng trên một số ROM tuỳ biến khi gửi ảnh bìa cho trình điều khiển nhạc của hệ thống. ([#2560](https://github.com/maxrave-dev/SimpMusic/issues/2560), [core#90](https://github.com/maxrave-dev/core/pull/90))

@@ -84,6 +84,8 @@ import simpmusic.composeapp.generated.resources.time_out_check_internet_connecti
 import org.koin.core.context.loadKoinModules
 import platform.UIKit.UIDevice
 import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
+import com.maxrave.simpmusic.utils.StoredArtworkInterceptor
+import com.maxrave.domain.repository.ArtworkRepository
 
 private var initialized = false
 
@@ -205,6 +207,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(StoredArtworkInterceptor { getKoin().get<ArtworkRepository>() })
                     add(MixCoverInterceptor())
                     add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })

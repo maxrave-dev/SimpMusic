@@ -36,6 +36,7 @@ regex = "1"
 unic-langid = "=0.9.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
 # Its GTK backend stays off: Linux talks to the tray over D-Bus and needs no library for it.
 tray-icon = { version = "=0.28.0", default-features = false, features = ["ksni"] }
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }

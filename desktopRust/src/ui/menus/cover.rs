@@ -17,20 +17,21 @@
  * hosting service or app store.
  */
 
-//! A playlist's own cover: a square cut out of a picture, saved with the app's data (ImageIo.jvm.kt persistPickedImage).
+//! A playlist's own cover: a square cut out of a picture. The server stores it, and gives it its name.
 
 use super::{Me, Text, show_dialog};
 use crate::{
     artwork::render_image,
     components::crop::{Crop, Cropper},
 };
-use anyhow::{Context as _, Result};
+use anyhow::Result;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use gpui_kit::*;
 use image::{
     DynamicImage, ImageDecoder as _, ImageReader, Rgb, RgbImage, codecs::jpeg::JpegEncoder,
     imageops::FilterType,
 };
-use std::{env, fs, io::Cursor, path::PathBuf, rc::Rc, sync::Arc};
+use std::{fs, io::Cursor, path::PathBuf, rc::Rc, sync::Arc};
 
 const SIDE: u32 = 1024; // ImageCropperDialog.kt:71
 /// Enough for the stage on a screen of twice the density.
@@ -42,6 +43,7 @@ struct Cover {
     preview: Arc<RenderImage>,
     /// Laid out once the window is known.
     crop: Option<Crop>,
+    /// Gets the JPEG in base64.
     saved: Text,
 }
 
@@ -96,43 +98,6 @@ fn cut(source: &DynamicImage, (x, y, side): (u32, u32, u32)) -> Result<Vec<u8>> 
     Ok(jpeg)
 }
 
-/// Named after what is in it: a new picture gets a new address, and the same one keeps its own
-/// (ModalBottomSheet.kt:3485–3490, with Java's hash of an array).
-fn file_name(bytes: &[u8]) -> String {
-    let hash = bytes.iter().fold(1_u32, |hash, &byte| {
-        hash.wrapping_mul(31).wrapping_add(byte as i8 as u32)
-    });
-    format!("cover_{hash}.jpg")
-}
-
-fn save(jpeg: &[u8]) -> Result<String> {
-    let covers = env::home_dir()
-        .context("no home folder")?
-        .join(".simpmusic/playlist_covers");
-    fs::create_dir_all(&covers)?;
-    let file = covers.join(file_name(jpeg));
-    fs::write(&file, jpeg)?;
-    Ok(file_uri(&file.to_string_lossy()))
-}
-
-/// Java's File.toURI, which is what the app has stored for every cover so far.
-fn file_uri(path: &str) -> String {
-    let path = path.replace('\\', "/");
-    let mut uri = String::from(if path.starts_with('/') {
-        "file:"
-    } else {
-        "file:/"
-    });
-    for byte in path.bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-_.~:@!$&'()*+,;=".contains(&byte) {
-            uri.push(byte.into());
-        } else {
-            uri.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    uri
-}
-
 impl Cover {
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(crop) = self.crop else {
@@ -141,7 +106,7 @@ impl Cover {
         let (source, saved) = (self.source.clone(), self.saved.clone());
         let cover = cx
             .background_executor()
-            .spawn(async move { save(&cut(&source, crop.square())?) });
+            .spawn(async move { cut(&source, crop.square()).map(|jpeg| STANDARD.encode(jpeg)) });
         window
             .spawn(cx, async move |cx| {
                 if let Ok(cover) = cover.await {
@@ -179,11 +144,11 @@ impl Render for Cover {
 
 #[cfg(test)]
 mod tests {
-    use super::{cut, decode, file_name, file_uri};
+    use super::{cut, decode};
     use image::{DynamicImage, Rgba, RgbaImage};
 
     #[test]
-    fn a_cover_is_the_square_asked_for_and_is_named_after_itself() {
+    fn a_cover_is_the_square_asked_for() {
         let picture = DynamicImage::ImageRgba8(RgbaImage::from_fn(60, 20, |x, _| {
             Rgba([
                 if x < 40 { 255 } else { 0 },
@@ -198,20 +163,5 @@ mod tests {
         assert_eq!(blue.dimensions(), (1024, 1024));
         let [r, _, b] = blue.get_pixel(500, 500).0;
         assert!(r < 8 && b > 247, "{r} {b}");
-        // java.util.Arrays.hashCode(byte[]{1, -1}) is 991.
-        assert_eq!(file_name(&[1, 255]), "cover_991.jpg");
-        assert_ne!(file_name(b"one"), file_name(b"two"));
-    }
-
-    #[test]
-    fn addresses_read_as_the_ones_java_wrote() {
-        assert_eq!(
-            file_uri("/home/a b/cover_1.jpg"),
-            "file:/home/a%20b/cover_1.jpg"
-        );
-        assert_eq!(
-            file_uri(r"C:\covers\cover_1.jpg"),
-            "file:/C:/covers/cover_1.jpg"
-        );
     }
 }

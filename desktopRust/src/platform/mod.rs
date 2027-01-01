@@ -396,7 +396,7 @@ fn refresh(cx: &mut App) {
     });
 }
 
-/// Nothing on screen: the server drops its position ticks to one a second and decodes no video. One request at
+/// Nothing on screen: the server drops its position ticks to one a second and draws no video. One request at
 /// a time, so the last word is the one that counts.
 fn tell_server(cx: &mut App) {
     let Some(client) = session::client(cx) else {

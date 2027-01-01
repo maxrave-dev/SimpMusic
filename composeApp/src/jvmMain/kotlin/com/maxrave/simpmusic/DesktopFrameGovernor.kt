@@ -58,7 +58,7 @@ import kotlin.time.Duration.Companion.nanoseconds
  *  - a SimpMusic window has focus → as fast as vsync lets them;
  *  - windows on screen, none focused → [UNFOCUSED_FPS];
  *  - every window minimized or hidden, or the app hidden (⌘H) → those animations wait, and
- *    [AppOnScreen] tells the player to drop its position ticks to one a second and stop decoding video.
+ *    [AppOnScreen] tells the player to drop its position ticks to one a second and stop drawing video.
  *
  * Animations that end by themselves (a ripple, a page transition) are left alone. A loop that
  * redraws every frame for as long as something plays must take its frames from
