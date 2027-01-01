@@ -895,7 +895,7 @@ internal fun BoxScope.AppleMusicArtworkBackdrop(
         LyricsFlowBackground(
             artwork = artwork,
             videoId = state.videoId,
-            positionMs = state.timelineState.current,
+            positionMs = { state.timelineState.current },
             playing = state.controllerState.isPlaying,
             dim = 0f,
         )

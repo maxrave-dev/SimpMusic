@@ -116,7 +116,6 @@ import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.formatDuration
-import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.BlurredPicture
@@ -169,6 +168,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.comment_placeholder
 import simpmusic.composeapp.generated.resources.crossfading
+import simpmusic.composeapp.generated.resources.live_badge
 import simpmusic.composeapp.generated.resources.soundcloud_play_count_info
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -305,17 +305,17 @@ private fun NowPlayingSoundCloudLayout(
     // No scroll and no collapsing toolbar here, as in the Apple Music style.
     LaunchedEffect(Unit) { actions.onToolbarVisibilityChange(false) }
 
-    val timeline = state.timelineState
-    val durationMs = timeline.total.coerceAtLeast(0L)
+    val durationMs = state.totalMs.coerceAtLeast(0L)
+    val loading = state.loading
     val isPlaying = state.controllerState.isPlaying
     // Paused as the listener sees it. The player also reports "not playing" while it buffers (a track
     // change, a seek), sometimes a beat before it reports loading, so only a pause that lasts shows as
     // one; a tap on the card shows its own outcome at once.
-    var paused by remember { mutableStateOf(!isPlaying && !timeline.loading) }
-    LaunchedEffect(isPlaying, timeline.loading) {
+    var paused by remember { mutableStateOf(!isPlaying && !loading) }
+    LaunchedEffect(isPlaying, loading) {
         if (isPlaying) {
             paused = false
-        } else if (!timeline.loading) {
+        } else if (!loading) {
             delay(PAUSE_SETTLE_MS)
             paused = true
         }
@@ -329,15 +329,14 @@ private fun NowPlayingSoundCloudLayout(
     // After a scrub the player takes a moment to report the new spot; holding the scrubbed value
     // until it does keeps the waveform from springing back to where the drag started.
     var pendingSeekMs by remember { mutableStateOf<Long?>(null) }
-    val latestReported by rememberUpdatedState(timeline.current)
     LaunchedEffect(pendingSeekMs) {
         val target = pendingSeekMs ?: return@LaunchedEffect
-        withTimeoutOrNull(SEEK_SETTLE_TIMEOUT_MS) { snapshotFlow { latestReported }.first { abs(it - target) < SEEK_SETTLED_WITHIN_MS } }
+        withTimeoutOrNull(SEEK_SETTLE_TIMEOUT_MS) { snapshotFlow { state.timelineState.current }.first { abs(it - target) < SEEK_SETTLED_WITHIN_MS } }
         pendingSeekMs = null
     }
     // Not running while a scrub settles either: it then follows the reports, so it starts again from
     // where the player actually landed instead of gliding there from where the drag began.
-    val playhead = rememberSteadyPlayhead(rawMs = timeline.current, running = isPlaying && !scrubbing && pendingSeekMs == null)
+    val playhead = rememberSteadyPlayhead(rawMs = { state.timelineState.current }, running = isPlaying && !scrubbing && pendingSeekMs == null)
     // Read where it is used (the waveform draws it every frame) rather than here, so a moving
     // playhead redraws the waveform without recomposing the whole card each frame.
     val position = remember { { if (scrubbing) scrubMs else pendingSeekMs ?: playhead.value } }
@@ -354,7 +353,7 @@ private fun NowPlayingSoundCloudLayout(
         }
     // The lower block's height, which places the lyric line for the blur and the scrim under it.
     val lowerBlockHeight = remember { mutableIntStateOf(0) }
-    // Remembered, so the shell's recompositions (one per position report) do not redraw the artwork,
+    // Remembered, so the shell's recompositions (a new line of lyrics, say) do not redraw the artwork,
     // the blur over it and the glass that samples it.
     val surface = colors.surface
     val scrim = colors.scrim
@@ -671,9 +670,9 @@ private fun NowPlayingSoundCloudLayout(
                     onClick = onOpenLyrics,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                if (timeline.isLive) {
+                if (state.live) {
                     SoundCloudLabel(
-                        text = timeline.lengthLabel(),
+                        text = stringResource(Res.string.live_badge),
                         textStyle = typo().labelMedium,
                         color = colors.onSurface,
                         maxLines = 1,
@@ -770,7 +769,7 @@ private fun NowPlayingSoundCloudLayout(
 private fun SoundCloudPlaybackStatus(state: NowPlayingContentState) =
     LeftToRight {
         val colors = MaterialTheme.colorScheme
-        val crossfading = state.timelineState.isCrossfading
+        val crossfading = state.crossfading
         val qualityAlpha by animateFloatAsState(
             targetValue = if (crossfading) 0f else 1f,
             animationSpec = lineSwapSpec(entering = !crossfading),

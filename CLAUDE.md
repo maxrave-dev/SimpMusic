@@ -1528,6 +1528,10 @@ if (getPlatform() == Platform.Android) {
   - "Pin to Speed dial" is in the menus of songs, playlists, albums and own playlists and in the artist page's share menu. A long press (a right click on Desktop) on an artist's, album's or podcast's card, which had no menu, opens a small one with Pin and Share.
   - **Looks**: pages of 3x3 with dots below 570dp, two rows of 112dp tiles that scroll sideways from there on and on Desktop. Both rows are read across, a windowful after another (`speedDialCells`, `components/speed_dial.rs`, the same test values).
   - Desktop: `bridge/SpeedDials.kt` makes the list up and tells of a change with an event that carries nothing; Home asks `/speed-dial` then. **A type with a Rust `Card` in it cannot come through an event**: serde reads a tagged enum by way of a copy, in which `Card`'s raw JSON is lost.
+- **The page stands still under the full-screen player (2027-01-01, phones)**: measured on an iPhone with the player open, the page beneath it, which nobody sees, was drawn 111 to 116 times a second and took 23 to 24% of a core, and the player itself 3 to 5%. Compose iOS draws a whole layer again for one small thing that moves, and the playing bars of a list never stop. Whether phones run cooler with this has not been measured yet.
+  - **`LocalPageCovered`** (`Theme.kt`) is true for the pages and the mini player while the player's sheet rests over all of the window. `NowPlayingScreen(onCover)` tells it from the sheet's own offset, so the first pixel of a drag ends it. Never on tablets, where the sheet is narrower than the window.
+  - **Anything new that moves without end on a page has to read it**, as `AudioPlayingIndicator`, `SoundBars`, `titleMarquee`, the mini player's progress and `AgentMark` do. What opens over the player gets `false` (`AgentOverPage`).
+  - **The play position never gets read in the body of `NowPlayingScreenContent`.** `NowPlayingContentState` holds it as a `State`: whoever reads `timelineState` or `sliderValue` runs again on every tick, and nobody else. `loading`, `crossfading`, `live` and `totalMs` are there for what does not need the position.
 
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
@@ -1553,6 +1557,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-12-31
+**Last updated**: 2027-01-01
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors

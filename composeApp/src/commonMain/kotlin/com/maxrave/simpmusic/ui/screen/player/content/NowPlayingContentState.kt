@@ -25,6 +25,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -125,12 +127,16 @@ private fun Int.toKhzLabel(): String {
  * Everything a Now Playing content layer reads. The shell ([com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent])
  * owns the ViewModel collection, palette animation, sheets/dialogs and gesture state machines;
  * a content composable only renders from this snapshot.
+ *
+ * The position moves twenty times a second, so it comes in as a [State] the shell never reads itself: a new
+ * object of this class makes everything that takes it run again. Read [timelineState] and [sliderValue] as
+ * deep as they are shown, and [loading], [crossfading], [live] and [totalMs] where the position does not matter.
  */
 @Stable
 class NowPlayingContentState(
     val screenData: NowPlayingScreenData,
     val controllerState: ControlState,
-    val timelineState: TimeLine,
+    private val timeline: State<TimeLine>,
     val timelineFlow: StateFlow<TimeLine>,
     val likeStatus: Boolean,
     // The add-to-YouTube-Liked request is still waiting for YouTube.
@@ -150,7 +156,7 @@ class NowPlayingContentState(
     /** The covers of the crossfade that is running, or of the last one. */
     val outgoingCover: String?,
     val incomingCover: String?,
-    val sliderValue: Float,
+    private val slider: State<Float>,
     /** Draws the bar from the outgoing song's length to this one's: a slider shows `sliderHandover.shown(sliderValue / 100f)`. */
     val sliderHandover: SliderHandover,
     val currentLyricLineIndex: Int,
@@ -182,7 +188,15 @@ class NowPlayingContentState(
     val videoId: String? = null,
     /** Whether Settings has the agent on, and so its button stands beside Comments. */
     val hasAgent: Boolean = false,
-)
+) {
+    val timelineState: TimeLine get() = timeline.value
+    val sliderValue: Float get() = slider.value
+
+    val loading: Boolean by derivedStateOf { timeline.value.loading }
+    val crossfading: Boolean by derivedStateOf { timeline.value.isCrossfading }
+    val live: Boolean by derivedStateOf { timeline.value.isLive }
+    val totalMs: Long by derivedStateOf { timeline.value.total }
+}
 
 /**
  * Everything a Now Playing content layer can do. All callbacks land in the shell, which owns

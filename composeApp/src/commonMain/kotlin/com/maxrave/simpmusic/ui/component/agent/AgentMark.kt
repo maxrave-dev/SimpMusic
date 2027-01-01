@@ -54,6 +54,7 @@ import com.maxrave.domain.data.model.agent.AgentRun
 import com.maxrave.domain.data.model.agent.mood
 import com.maxrave.simpmusic.ui.component.rememberSongSound
 import com.maxrave.simpmusic.ui.screen.other.nowEpochMillis
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.viewModel.AgentViewModel
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -197,6 +198,10 @@ fun AgentMark(
     val mood = chat.mood(preview)
     val description = stringResource(Res.string.agent)
     val sized = modifier.size(size).semantics { contentDescription = description }
+    if (LocalPageCovered.current) {
+        Canvas(sized) { drawMark(agentDots(mood), tint) }
+        return
+    }
     if (mood == AgentMood.IDLE) {
         Eyes(tint, sized, viewModel)
         return

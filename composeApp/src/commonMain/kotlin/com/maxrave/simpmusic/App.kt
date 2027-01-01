@@ -148,6 +148,7 @@ import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowDark
@@ -267,6 +268,10 @@ fun App(
     var isShowNowPlaylistScreen by rememberSaveable {
         mutableStateOf(false)
     }
+
+    // Told by the full-screen player itself, for LocalPageCovered. Not on a tablet: its sheet is narrower than
+    // the window there, and the page shows on both sides of it.
+    var playerCovers by remember { mutableStateOf(false) }
 
     // Fullscreen
     var isInFullscreen by rememberSaveable {
@@ -720,17 +725,19 @@ fun App(
                                 )
                             }
                             if (useFoldingBar) {
-                                LiquidGlassAppBottomNavigationBar(
-                                    navController = navController,
-                                    backdrop = backdrop,
-                                    viewModel = viewModel,
-                                    onOpenNowPlaying = { isShowNowPlaylistScreen = true },
-                                    isScrolledToTop = isScrolledToTop,
-                                    showAnalyticsTab = showAnalyticsTab,
-                                    showMixForYouTab = showMixForYouTab,
-                                    liquidGlass = isLiquidGlassEnabled == TRUE,
-                                ) { klass ->
-                                    viewModel.reloadDestination(klass)
+                                CompositionLocalProvider(LocalPageCovered provides (playerCovers && !isTablet)) {
+                                    LiquidGlassAppBottomNavigationBar(
+                                        navController = navController,
+                                        backdrop = backdrop,
+                                        viewModel = viewModel,
+                                        onOpenNowPlaying = { isShowNowPlaylistScreen = true },
+                                        isScrolledToTop = isScrolledToTop,
+                                        showAnalyticsTab = showAnalyticsTab,
+                                        showMixForYouTab = showMixForYouTab,
+                                        liquidGlass = isLiquidGlassEnabled == TRUE,
+                                    ) { klass ->
+                                        viewModel.reloadDestination(klass)
+                                    }
                                 }
                             } else {
                                 AppBottomNavigationBar(
@@ -918,6 +925,7 @@ fun App(
                                         CompositionLocalProvider(
                                             LocalAppDialogOpen provides appDialogOpen,
                                             LocalNowPlayingOpen provides isShowNowPlaylistScreen,
+                                            LocalPageCovered provides (playerCovers && !isTablet),
                                             LocalUserStarted provides userStarted,
                                             // Glass action sheets opened from these screens refract it.
                                             LocalAppBackdrop provides backdrop,
@@ -939,10 +947,13 @@ fun App(
                                                     isScrolledToTop = it
                                                 },
                                             )
-                                            AgentOverPage(
-                                                navController = navController,
-                                                onLeave = { if (playerCoversPages) isShowNowPlaylistScreen = false },
-                                            )
+                                            // Its sheet can open over the player, so it is not what the player covers.
+                                            CompositionLocalProvider(LocalPageCovered provides false) {
+                                                AgentOverPage(
+                                                    navController = navController,
+                                                    onLeave = { if (playerCoversPages) isShowNowPlaylistScreen = false },
+                                                )
+                                            }
                                         }
                                     }
                                     if (!isDesktopShell) {
@@ -1038,6 +1049,7 @@ fun App(
                     ForceDarkContent {
                         NowPlayingScreen(
                             navController = navController,
+                            onCover = { playerCovers = it },
                         ) {
                             isShowNowPlaylistScreen = false
                         }

@@ -105,7 +105,7 @@ internal fun AppleMusicLyricStrip(
 
     val playhead =
         rememberSweepPlayhead(
-            rawMs = state.timelineState.current - state.lyricsOffsetMs,
+            rawMs = { state.timelineState.current - state.lyricsOffsetMs },
             running = line != null && richSynced && state.controllerState.isPlaying,
         )
 
@@ -285,24 +285,25 @@ private fun sweepX(
  */
 @Composable
 internal fun rememberSweepPlayhead(
-    rawMs: Long,
+    rawMs: () -> Long,
     running: Boolean,
 ): State<Long> {
-    val playhead = remember { mutableLongStateOf(rawMs) }
+    val playhead = remember { mutableLongStateOf(rawMs()) }
     val latestRaw by rememberUpdatedState(rawMs)
     LaunchedEffect(running) {
         if (!running) {
-            snapshotFlow { latestRaw }.collect { playhead.longValue = it }
+            snapshotFlow { latestRaw() }.collect { playhead.longValue = it }
             return@LaunchedEffect
         }
-        var reported = latestRaw
+        var reported = latestRaw()
         var reportedAt = -1L
         var lastFrame = -1L
         var position = playhead.longValue.toDouble()
         while (true) {
             withInfiniteAnimationFrameNanos { now ->
-                if (reportedAt < 0L || latestRaw != reported) {
-                    reported = latestRaw
+                val raw = latestRaw()
+                if (reportedAt < 0L || raw != reported) {
+                    reported = raw
                     reportedAt = now
                 }
                 // Where the last report puts the song by now. Capped, so a player that has stalled

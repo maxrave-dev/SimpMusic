@@ -99,6 +99,7 @@ import com.maxrave.domain.data.model.ui.ScreenSizeInfo
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -146,8 +147,8 @@ fun Modifier.greyScale() = this.then(GreyScaleModifier())
  * built, composable scope or not.
  *
  * However many [iterations] are asked for, the text rests at its start after three: one long title
- * that never stops keeps the whole screen drawing for as long as it shows. Another text, or the
- * screen opened again, starts it over.
+ * that never stops keeps the whole screen drawing for as long as it shows. Another text, the screen
+ * opened again, or the full-screen player gone from over it ([LocalPageCovered]) starts it over.
  */
 fun Modifier.titleMarquee(
     iterations: Int = MarqueeDefaults.Iterations,
@@ -158,7 +159,7 @@ fun Modifier.titleMarquee(
     velocity: Dp = MarqueeDefaults.Velocity,
 ): Modifier =
     composed {
-        if (LocalTitleMarquee.current) {
+        if (LocalTitleMarquee.current && !LocalPageCovered.current) {
             Modifier.basicMarquee(minOf(iterations, MarqueeDefaults.Iterations), animationMode, repeatDelayMillis, initialDelayMillis, spacing, velocity)
         } else {
             Modifier
