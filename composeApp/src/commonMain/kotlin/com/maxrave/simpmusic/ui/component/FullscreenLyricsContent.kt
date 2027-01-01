@@ -77,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -199,9 +200,6 @@ fun FullscreenLyricsContent(
         fullscreenLyricsStyle == DataStoreManager.LYRICS_STYLE_APPLE_MUSIC && isLyricsBlurSupported()
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
-    // Same correction LyricsView applies to the sheet itself, so the line the share picker opens on
-    // is the line the listener is actually hearing.
-    val fullscreenLyricsOffsetMs by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val animatedBackground = rememberAnimatedLyricsBackground()
 
@@ -232,13 +230,16 @@ fun FullscreenLyricsContent(
         }
     }
 
-    LaunchedEffect(key1 = timelineState) {
-        sliderValue =
-            if (timelineState.total > 0L) {
-                timelineState.current.toFloat() * 100 / timelineState.total.toFloat()
-            } else {
-                0f
-            }
+    LaunchedEffect(Unit) {
+        // Not a key of the effect: that would run this whole page again on every tick.
+        snapshotFlow { timelineState }.collect { now ->
+            sliderValue =
+                if (now.total > 0L) {
+                    now.current.toFloat() * 100 / now.total.toFloat()
+                } else {
+                    0f
+                }
+        }
     }
 
     if (screenDataState.lyricsData != null) {
@@ -256,20 +257,6 @@ fun FullscreenLyricsContent(
     var showShareLyricsSheet by rememberSaveable {
         mutableStateOf(false)
     }
-
-    // This sheet renders lyrics through LyricsView, which computes the sung line internally and
-    // keeps it to itself. The share sheet needs the same number to open on that line, so it is
-    // recomputed here from the same two inputs, using the same helper.
-    val shareTimedLineIndexes =
-        remember(screenDataState.lyricsData?.lyrics?.lines) {
-            screenDataState.lyricsData
-                ?.lyrics
-                ?.lines
-                .orEmpty()
-                .mapIndexedNotNull { index, line ->
-                    line.startTimeMs.toLongOrNull()?.let { TimedLineIndex(index, it) }
-                }.sortedBy { it.startTimeMs }
-        }
 
     val screenInfo = getScreenSizeInfo()
     val isDesktop = getPlatform() == Platform.Desktop
@@ -321,7 +308,7 @@ fun FullscreenLyricsContent(
                     LyricsFlowBackground(
                         artwork = screenDataState.bitmap,
                         videoId = state.videoId,
-                        positionMs = timelineState.current,
+                        positionMs = { timelineState.current },
                         playing = controllerState.isPlaying,
                         modifier = backgroundModifier,
                     )
@@ -830,7 +817,7 @@ fun FullscreenLyricsContent(
                 artistName = screenDataState.artistName,
                 artwork = screenDataState.bitmap,
                 seedColor = color,
-                initialLineIndex = shareTimedLineIndexes.activeIndexAt(timelineState.current - fullscreenLyricsOffsetMs),
+                initialLineIndex = state.currentLyricLineIndex,
                 onDismiss = { showShareLyricsSheet = false },
             )
         }
@@ -870,7 +857,7 @@ private fun FullscreenLyricsLandscape(
                 LyricsFlowBackground(
                     artwork = state.screenData.bitmap,
                     videoId = state.videoId,
-                    positionMs = state.timelineState.current,
+                    positionMs = { state.timelineState.current },
                     playing = state.controllerState.isPlaying,
                 )
             } else {

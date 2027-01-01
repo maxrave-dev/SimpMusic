@@ -301,24 +301,25 @@ private const val RISE_STAGGER = 0.6f
  */
 @Composable
 internal fun rememberSteadyPlayhead(
-    rawMs: Long,
+    rawMs: () -> Long,
     running: Boolean,
 ): State<Long> {
-    val playhead = remember { mutableLongStateOf(rawMs) }
+    val playhead = remember { mutableLongStateOf(rawMs()) }
     val latestRaw by rememberUpdatedState(rawMs)
     LaunchedEffect(running) {
         if (!running) {
-            snapshotFlow { latestRaw }.collect { playhead.longValue = it }
+            snapshotFlow { latestRaw() }.collect { playhead.longValue = it }
             return@LaunchedEffect
         }
-        var position = latestRaw.toDouble()
-        var reported = latestRaw
+        var reported = latestRaw()
+        var position = reported.toDouble()
         var reportedAt = -1L
         var lastFrame = -1L
         while (true) {
             withInfiniteAnimationFrameNanos { now ->
-                if (reportedAt < 0L || latestRaw != reported) {
-                    reported = latestRaw
+                val raw = latestRaw()
+                if (reportedAt < 0L || raw != reported) {
+                    reported = raw
                     reportedAt = now
                 }
                 // ponytail: carries the report forward at 1x; at another playback speed the bars trail

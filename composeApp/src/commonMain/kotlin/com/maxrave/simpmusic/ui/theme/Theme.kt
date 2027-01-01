@@ -32,6 +32,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,13 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
  * outside it; true elsewhere, which is today's behaviour.
  */
 val LocalTitleMarquee = staticCompositionLocalOf { true }
+
+/**
+ * True for the pages and the mini player while the full-screen player covers them. What moves without end
+ * stands still then: nobody sees it, and on iPhone one small thing that moves has the whole page drawn
+ * again, 120 times a second.
+ */
+val LocalPageCovered = compositionLocalOf { false }
 
 /**
  * Whether text uses the device's font instead of Poppins ([fontFamily]). Provided by [AppTheme] from the

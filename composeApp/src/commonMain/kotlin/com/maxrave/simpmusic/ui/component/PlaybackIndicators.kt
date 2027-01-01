@@ -27,12 +27,14 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -52,6 +54,7 @@ import com.maxrave.domain.mediaservice.player.MUSIC_BANDS
 import com.maxrave.domain.mediaservice.player.MUSIC_LEVELS_PER_SECOND
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberSweepPlayhead
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlin.math.PI
 import kotlin.math.abs
@@ -97,17 +100,7 @@ fun AudioPlayingIndicator(
     modifier: Modifier = Modifier,
     color: Color = AudioIndicatorCyan,
 ) {
-    val transition = rememberInfiniteTransition(label = "audioPlaying")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = AUDIO_CYCLE_MS, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "phase",
-    )
+    val phase by rememberLoop(AUDIO_CYCLE_MS, label = "audioPlaying")
 
     Canvas(modifier = modifier) {
         val scale = minOf(size.width / AUDIO_COMP_WIDTH, size.height / AUDIO_COMP_HEIGHT)
@@ -133,6 +126,27 @@ fun AudioPlayingIndicator(
         }
     }
 }
+
+/** From 0 to 1 every [cycleMs], over and over. Stands at 0 on a page nobody sees, see [LocalPageCovered]. */
+@Composable
+private fun rememberLoop(
+    cycleMs: Int,
+    label: String,
+): State<Float> =
+    if (LocalPageCovered.current) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = label).animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = cycleMs, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+            label = "phase",
+        )
+    }
 
 /**
  * Height of [bar] at [phase] (0..1 through the loop), in the source's 150-tall space.
@@ -167,6 +181,10 @@ fun SoundBars(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalPageCovered.current) {
+        Spacer(modifier.size(SOUND_WIDTH, SOUND_HEIGHT))
+        return
+    }
     val sound = rememberSongSound(videoId, isPlaying)
     val up by animateFloatAsState(if (isPlaying) 1f else 0f, tween(250))
     Canvas(modifier.size(SOUND_WIDTH, SOUND_HEIGHT)) {
@@ -230,9 +248,9 @@ internal fun rememberSongSound(
     isPlaying: Boolean,
 ): SongSound {
     val player = koinInject<MediaPlayerHandler>().player
-    val timeline by koinInject<SharedViewModel>().timeline.collectAsStateWithLifecycle()
-    val playhead = rememberSweepPlayhead(timeline.current, running = isPlaying)
-    val isLive = rememberUpdatedState(timeline.isLive)
+    val timeline = koinInject<SharedViewModel>().timeline.collectAsStateWithLifecycle()
+    val playhead = rememberSweepPlayhead({ timeline.value.current }, running = isPlaying)
+    val isLive = remember { derivedStateOf { timeline.value.isLive } }
     return remember(player, videoId) { SongSound(player, videoId, playhead, isLive) }
 }
 
@@ -261,17 +279,7 @@ fun DownloadingIndicator(
     modifier: Modifier = Modifier,
     color: Color = Color.White,
 ) {
-    val transition = rememberInfiniteTransition(label = "downloading")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = DOWNLOAD_CYCLE_MS, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "phase",
-    )
+    val phase by rememberLoop(DOWNLOAD_CYCLE_MS, label = "downloading")
 
     Canvas(modifier = modifier) {
         val scale = minOf(size.width, size.height) / DL_COMP

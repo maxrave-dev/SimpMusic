@@ -157,6 +157,7 @@ import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -205,6 +206,9 @@ fun MiniPlayer(
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
     // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
+
+    // The progress moves for as long as music plays, so it is left out while nobody sees it.
+    val isCovered = LocalPageCovered.current
 
     val layer = rememberGraphicsLayer()
 
@@ -417,7 +421,7 @@ fun MiniPlayer(
                                         .align(Alignment.CenterVertically),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (isFlat) {
+                                if (isFlat && !isCovered) {
                                     // Progress rides a ring around the artwork: wavy while playing, flat when paused.
                                     // Animated here alone: the glass card's line would redraw every frame with it.
                                     val animatedProgress by animateFloatAsState(
@@ -590,7 +594,7 @@ fun MiniPlayer(
                     Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
                 }
                 // The flat card shows progress as the ring around its artwork instead.
-                if (!isFlat) {
+                if (!isFlat && !isCovered) {
                     Box(
                         modifier =
                             Modifier
