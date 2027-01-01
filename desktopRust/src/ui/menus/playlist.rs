@@ -17,24 +17,25 @@
  * hosting service or app store.
  */
 
-//! The menus of a playlist, on YouTube or here, and the sheet that names one.
+//! The menus of a playlist, on YouTube or here, and the dialog that names one.
 
 use super::{
     Act, Created, LocalPlaylistMenu, Me, Menu, PlaylistMenu, ShareKind, Text, ask, begin_pictures,
     client, cover, end, picture, pin::PinRow, post, post_for, queue_row, share, share_image, show,
+    show_dialog,
 };
 use crate::{
     api::{self, menu::Known},
     components::{
-        button::{Button, ButtonKind},
+        dialog::{AlertDialog, DialogAction, dialog_width},
         menu_parts::{LikeRow, SheetGrip},
-        sheet::{Sheet, SheetHandle, SheetHeader, SheetRow},
+        sheet::{SheetHeader, SheetRow},
         text_field::OutlinedTextField,
     },
     icons::Icon,
     models::speed_dial::{Pin, PinKind},
     t,
-    theme::Theme,
+    theme::{Theme, typography::Role},
     ui::session,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
@@ -300,18 +301,17 @@ impl Render for LocalSheet {
     }
 }
 
-/// A name to type: a new playlist's, or the one a playlist gets instead of its own.
+/// A name to type: a new playlist's, or the one a playlist gets instead of its own (TextFieldDialog.kt).
 struct Naming {
     me: Me,
     title: SharedString,
-    /// A new playlist's sheet looks like the "+" one it comes from.
     new: bool,
     named: Text,
 }
 
 /// Asks for another name. The menu it was asked from goes with it.
 fn name(title: SharedString, edit: Text, menu: Me, cx: &mut App) {
-    show(cx, |me, _| Naming {
+    show_dialog(cx, |me, _| Naming {
         me,
         title,
         new: false,
@@ -336,7 +336,7 @@ pub(super) fn create(title: SharedString, created: Option<Created>, cx: &mut App
             },
         );
     });
-    show(cx, |me, _| Naming {
+    show_dialog(cx, |me, _| Naming {
         me,
         title,
         new: true,
@@ -344,36 +344,23 @@ pub(super) fn create(title: SharedString, created: Option<Created>, cx: &mut App
     });
 }
 
-impl Menu for Naming {
-    fn dress(&self, sheet: Sheet, cx: &App) -> Sheet {
-        if self.new {
-            sheet.color(Theme::current(cx).scheme.surface_container_high)
-        } else {
-            sheet
-        }
-    }
-}
-
 impl Render for Naming {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let typed = cx.weak_entity();
-        let (label, action) = if self.new {
-            (t!(playlist_name), t!(create))
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (heading, label, action) = if self.new {
+            (t!(local_playlist), t!(playlist_name), t!(create))
         } else {
-            (t!(title), t!(save))
+            (t!(edit_title), t!(title), t!(save))
         };
-        div()
-            .id("name-playlist")
-            .map(|el| {
-                if self.new {
-                    el.child(SheetHandle)
-                } else {
-                    el.child(SheetGrip::new(60., 5., 5.))
-                }
-            })
-            .child(
-                div().px(px(8.)).child(
-                    OutlinedTextField::new("playlist-name", self.title.clone(), label)
+        let (typed, width) = (cx.weak_entity(), dialog_width(window));
+        let (me, title, named) = (self.me, self.title.clone(), self.named.clone());
+        let primary = Theme::current(cx).scheme.primary;
+        let name = title.trim().to_owned();
+        AlertDialog::new("name-playlist", heading)
+            .child(move || {
+                let typed = typed.clone();
+                div().w(px(width)).child(
+                    OutlinedTextField::new("playlist-name", title.clone(), label)
+                        .role(Role::BodyMedium)
                         .fill_width()
                         .on_change(move |title, _, cx| {
                             let _ = typed.update(cx, |this, cx| {
@@ -381,24 +368,20 @@ impl Render for Naming {
                                 cx.notify();
                             });
                         }),
-                ),
+                )
+            })
+            .action(DialogAction::new(t!(cancel), move |_, cx| me.close(cx)).color(primary))
+            .action(
+                DialogAction::new(action, {
+                    let name = name.clone();
+                    move |window, cx| {
+                        named(name.clone(), window, cx);
+                        me.close(cx);
+                    }
+                })
+                .color(primary)
+                .disabled(name.is_empty()),
             )
-            .child(
-                div().pt(px(5.)).child(
-                    Button::new("playlist-name-save", action)
-                        .kind(ButtonKind::Text)
-                        .color(Theme::current(cx).content)
-                        .fill_width()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            if this.title.trim().is_empty() {
-                                return session::toast(t!(playlist_name_cannot_be_empty), cx);
-                            }
-                            let named = this.named.clone();
-                            named(this.title.to_string(), window, cx);
-                            this.me.close(cx);
-                        })),
-                ),
-            )
-            .child(end())
+            .content()
     }
 }

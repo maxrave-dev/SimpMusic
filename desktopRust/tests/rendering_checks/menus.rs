@@ -504,21 +504,26 @@ fn playlists(stage: &mut Stage) -> Result<()> {
     stage.escape("menu-share")
 }
 
+/// What saves a name in the dialog that asks for one; before it stands Cancel.
+const NAME_IT: (&str, usize) = ("dialog-action", 1);
+
 /// The "+" of Home, the playlist made from it, and the pages it opens.
 fn creating(stage: &mut Stage) -> Result<()> {
     stage.press("home-create")?;
     stage.settled("create-room")?;
     stage.picture("create")?;
     stage.press("create-playlist")?;
-    stage.settled("playlist-name-save")?;
+    stage.settled("playlist-name")?;
     stage.gone("create-room")?;
-    stage.press("playlist-name-save")?;
-    stage.told("Playlist name cannot be empty")?;
+    ensure!(
+        stage.found(NAME_IT)?.disabled() == Some(true),
+        "a playlist can be made without a name"
+    );
     stage.press("playlist-name")?;
     stage.with(|w, cx| w.input("Mưa đêm", cx))?;
-    stage.settled("playlist-name-save")?;
+    stage.settled(NAME_IT)?;
     stage.picture("create-playlist")?;
-    stage.press("playlist-name-save")?;
+    stage.press(NAME_IT)?;
     stage.sent(
         "/menu/playlists/create",
         json!({ "title": "Mưa đêm", "message": "Added Local Playlist" }),
@@ -535,7 +540,7 @@ fn creating(stage: &mut Stage) -> Result<()> {
     stage.settled("playlist-name")?;
     stage.press("playlist-name")?;
     stage.with(|w, cx| w.input("Another", cx))?;
-    stage.press("playlist-name-save")?;
+    stage.press(NAME_IT)?;
     stage
         .screen
         .wait("the new playlist's id", |_| Ok(made.get() == 77))?;
@@ -571,7 +576,12 @@ fn playlist_menus(stage: &mut Stage) -> Result<()> {
             == Some("https://music.youtube.com/playlist?list=PLmine"),
         "share did not copy the playlist's address"
     );
-    // A name typed over the old one, and both sheets go.
+    // Cancel leaves the menu where it is; a name typed over the old one takes both away.
+    stage.press("menu-edit-title")?;
+    stage.settled("playlist-name")?;
+    stage.press(("dialog-action", 0_usize))?;
+    stage.gone("playlist-name")?;
+    stage.found("menu-share")?;
     stage.press("menu-edit-title")?;
     stage.settled("playlist-name")?;
     stage.picture("edit-title")?;
@@ -580,7 +590,7 @@ fn playlist_menus(stage: &mut Stage) -> Result<()> {
         w.press("cmd-a", cx);
         w.input("Renamed", cx);
     })?;
-    stage.press("playlist-name-save")?;
+    stage.press(NAME_IT)?;
     stage.gone("menu-share")?;
     ensure!(
         *named.borrow() == "Renamed",

@@ -2,7 +2,7 @@
 
 The Desktop UI in Rust (GPUI), talking to the headless Kotlin server in `desktopServer/`.
 
-- Run: `desktopRust/run.sh` (options are listed at the top of the script). With `--hot` it works on your own data in `~/.simpmusic`, and keeps the database as it was in `~/.simpmusic/db-version-<n>` before it upgrades it. Without, it works on a copy in `~/Library/SimpMusicRustTest` (`~/.local/share/SimpMusicRustTest` on Linux). It starts the binary in `prebuilt/` only while that is newer than the code; otherwise, and on a machine without one, it builds the app, which needs Rust from rustup.rs; on Linux the script names the packages that are missing.
+- Run: `desktopRust/run.sh` (options are listed at the top of the script). It works on your own data in `~/.simpmusic`, and keeps the database as it was in `~/.simpmusic/db-version-<n>` before it upgrades it. It starts the binary in `prebuilt/` only while that is newer than the code; otherwise, and on a machine without one, it builds the app, which needs Rust from rustup.rs; on Linux the script names the packages that are missing.
 - Hot reload, on macOS and Linux: `desktopRust/run.sh --hot` (below).
 - Quit the installed SimpMusic first: only one of the two can run at a time.
 - Closing the window hides it and music goes on; the tray (or menu bar) icon, the Dock and a second start bring it back. Quit from the tray icon, or with ⌘Q.
@@ -45,7 +45,7 @@ Both sides are held to one file, `desktopServer/src/test/resources/wire.json`. A
 
 `mcp/` is a program of its own, `simpmusic-mcp`, which lies beside the app in every package. An AI app starts it and speaks MCP with it over stdin and stdout; for AI apps on other devices the server starts it with `--listen`, on port 2608. It decides nothing: it reads `~/.simpmusic/ai-tools.json`, which the server writes while AI apps are let in under Settings › AI, and passes calls on. What a tool does and may do is in `core/data`, `aitools/`. The agent inside the app uses the same tools from `core/data`, `agent/`; here it is `ui/agent.rs` and `ui/agent/`, and `cargo test --features capture --test rendering -- --ignored agent` draws all of its states.
 
-- `run.sh` builds it too and names it to the server in `SIMPMUSIC_MCP`. A dev run has a folder of its own, so what the dialog there gives to copy ends in `--data <folder>`.
+- `run.sh` builds it too and names it to the server in `SIMPMUSIC_MCP`. In a dev run what the dialog there gives to copy ends in `--data <folder>`.
 - Its tests start the real program and speak MCP to it, with a stand-in for the server: `cargo test` in `mcp/`.
 
 `apple-model/` is the other one, `simpmusic-apple-model`, in the package for Macs with Apple Silicon alone: Swift, 0.25 MB, for only Swift reaches the model of Apple Intelligence. The model's side is `iosApp/SimpMusic/AppleModel.swift`, which the iPhone app is built with too. The server (`bridge/AppleModelProgram.kt`) starts it when the settings ask whether this Mac can have the model and when that is the AI provider, speaks to it a line of JSON at a time, and lets it go after five minutes without a question.

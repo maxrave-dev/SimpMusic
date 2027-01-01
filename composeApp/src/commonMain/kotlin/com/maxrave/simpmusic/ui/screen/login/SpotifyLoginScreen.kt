@@ -64,7 +64,7 @@ import com.maxrave.simpmusic.expect.ui.rememberWebViewState
 import com.maxrave.simpmusic.extension.getStringBlocking
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.ui.component.DevCookieLogInBottomSheet
-import com.maxrave.simpmusic.ui.component.DevLogInBottomSheet
+import com.maxrave.simpmusic.ui.component.DevLogInDialog
 import com.maxrave.simpmusic.ui.component.DevLogInType
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
@@ -154,7 +154,7 @@ fun SpotifyLoginScreen(
             Icon(SimpIcons.Cookie, "Cookies")
         }
         if (devLoginSheet) {
-            DevLogInBottomSheet(
+            DevLogInDialog(
                 onDismiss = { devLoginSheet = false },
                 onDone = { spdc ->
                     devLoginSheet = false

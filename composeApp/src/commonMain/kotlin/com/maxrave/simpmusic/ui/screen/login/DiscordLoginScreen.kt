@@ -51,7 +51,7 @@ import androidx.navigation.NavController
 import com.maxrave.simpmusic.expect.ui.DiscordWebView
 import com.maxrave.simpmusic.expect.ui.rememberWebViewState
 import com.maxrave.simpmusic.extension.getStringBlocking
-import com.maxrave.simpmusic.ui.component.DevLogInBottomSheet
+import com.maxrave.simpmusic.ui.component.DevLogInDialog
 import com.maxrave.simpmusic.ui.component.DevLogInType
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
@@ -104,7 +104,7 @@ fun DiscordLoginScreen(
                     state,
                     aboveContent = {
                         if (devLoginSheet) {
-                            DevLogInBottomSheet(
+                            DevLogInDialog(
                                 onDismiss = {
                                     devLoginSheet = false
                                 },

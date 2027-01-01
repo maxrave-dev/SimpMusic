@@ -381,7 +381,7 @@ fn sessions() -> Result<()> {
 
     stage.press("session-save")?;
     stage.picture("session-save")?;
-    stage.press("playlist-name-save")?;
+    stage.press(("dialog-action", 1_usize))?;
     stage.screen.wait("the songs to be added", |_| {
         Ok(server.count("/menu/playlists/add") > 0)
     })?;

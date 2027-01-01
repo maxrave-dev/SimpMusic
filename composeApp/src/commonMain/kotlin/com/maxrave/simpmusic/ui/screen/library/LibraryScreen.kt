@@ -91,7 +91,7 @@ import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.Chip
-import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistSheet
+import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistDialog
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.GridLibraryPlaylist
 import com.maxrave.simpmusic.ui.component.LibraryItem
@@ -472,7 +472,7 @@ fun LibraryScreen(
         ShareTasteSheet(profile = profile, onDismiss = { sharingTaste = null })
     }
     if (showAddSheet) {
-        CreateLocalPlaylistSheet(
+        CreateLocalPlaylistDialog(
             onDismiss = { showAddSheet = false },
             onCreate = viewModel::createPlaylist,
         )

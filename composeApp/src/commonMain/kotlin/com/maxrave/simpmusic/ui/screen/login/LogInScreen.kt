@@ -77,7 +77,7 @@ import com.maxrave.simpmusic.expect.ui.PlatformWebView
 import com.maxrave.simpmusic.expect.ui.createWebViewCookieManager
 import com.maxrave.simpmusic.expect.ui.rememberWebViewState
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
-import com.maxrave.simpmusic.ui.component.DevLogInBottomSheet
+import com.maxrave.simpmusic.ui.component.DevLogInDialog
 import com.maxrave.simpmusic.ui.component.DevLogInType
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.RippleIconButton
@@ -163,7 +163,7 @@ fun LoginScreen(
     // browser panel, so replacing PlatformWebView does not strand the existing developer button.
     val manualLogin: @Composable () -> Unit = {
         if (devLoginSheet) {
-            DevLogInBottomSheet(
+            DevLogInDialog(
                 onDismiss = { devLoginSheet = false },
                 onDone = { cookie ->
                     coroutineScope.launch {

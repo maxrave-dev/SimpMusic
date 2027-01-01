@@ -264,7 +264,6 @@ import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.bitrate
 import simpmusic.composeapp.generated.resources.block_song_or_artist
 import simpmusic.composeapp.generated.resources.bpm
-import simpmusic.composeapp.generated.resources.can_not_be_empty
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.cancel_download
 import simpmusic.composeapp.generated.resources.crop_cover
@@ -317,7 +316,6 @@ import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.playback_speed
 import simpmusic.composeapp.generated.resources.playback_speed_pitch
 import simpmusic.composeapp.generated.resources.playback_speed_pitch_disabled
-import simpmusic.composeapp.generated.resources.playlist_name_cannot_be_empty
 import simpmusic.composeapp.generated.resources.plays
 import simpmusic.composeapp.generated.resources.processing
 import simpmusic.composeapp.generated.resources.queue
@@ -2355,7 +2353,12 @@ fun SleepTimerBottomSheet(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                // The sheet is handed no insets, so nothing else lifts the minutes field above the keyboard.
+                modifier =
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -2957,60 +2960,18 @@ fun PlaylistBottomSheet(
         }
     var showEditTitle by remember { mutableStateOf(false) }
     if (showEditTitle) {
-        var newTitle by remember { mutableStateOf(playlistName) }
-        val showEditTitleSheetState =
-            rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val hideEditTitleBottomSheet: () -> Unit =
-            {
-                coroutineScope.launch {
-                    showEditTitleSheetState.hide()
-                    onDismiss()
-                }
-            }
-        ModalBottomSheet(
-            onDismissRequest = { showEditTitle = false },
-            sheetState = showEditTitleSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            SheetSurface {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = RoundedCornerShape(50),
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { s -> newTitle = s },
-                        label = { Text(text = stringResource(Res.string.title)) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
-                    TextButton(
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                showToast(playlistNameError, ToastGravity.Bottom)
-                            } else {
-                                onEditTitle(newTitle)
-                                hideEditTitleBottomSheet()
-                                hideModalBottomSheet()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(text = stringResource(Res.string.save))
-                    }
-                    EndOfModalBottomSheet()
-                }
-            }
-        }
+        TextFieldDialog(
+            title = stringResource(Res.string.edit_title),
+            label = stringResource(Res.string.title),
+            initialValue = playlistName,
+            confirmText = stringResource(Res.string.save),
+            onConfirm = { newTitle ->
+                onEditTitle(newTitle)
+                showEditTitle = false
+                hideModalBottomSheet()
+            },
+            onDismiss = { showEditTitle = false },
+        )
     }
 
     LaunchedEffect(true) {
@@ -3186,60 +3147,18 @@ fun LocalPlaylistBottomSheet(
         }
     }
     if (showEditTitle) {
-        var newTitle by remember { mutableStateOf(title) }
-        val showEditTitleSheetState =
-            rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val hideEditTitleBottomSheet: () -> Unit =
-            {
-                coroutineScope.launch {
-                    showEditTitleSheetState.hide()
-                    onDismiss()
-                }
-            }
-        ModalBottomSheet(
-            onDismissRequest = { showEditTitle = false },
-            sheetState = showEditTitleSheetState,
-            containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
-            dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            SheetSurface {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = RoundedCornerShape(50),
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { s -> newTitle = s },
-                        label = { Text(text = stringResource(Res.string.title)) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
-                    TextButton(
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                showToast(playlistNameError, ToastGravity.Bottom)
-                            } else {
-                                onEditTitle(newTitle)
-                                hideEditTitleBottomSheet()
-                                hideModalBottomSheet()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(text = stringResource(Res.string.save))
-                    }
-                    EndOfModalBottomSheet()
-                }
-            }
-        }
+        TextFieldDialog(
+            title = stringResource(Res.string.edit_title),
+            label = stringResource(Res.string.title),
+            initialValue = title,
+            confirmText = stringResource(Res.string.save),
+            onConfirm = { newTitle ->
+                onEditTitle(newTitle)
+                showEditTitle = false
+                hideModalBottomSheet()
+            },
+            onDismiss = { showEditTitle = false },
+        )
     }
     if (isBottomSheetVisible) {
         ModalBottomSheet(
@@ -3416,65 +3335,22 @@ fun SortPlaylistBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DevLogInBottomSheet(
+fun DevLogInDialog(
     onDismiss: () -> Unit,
     type: DevLogInType,
     onDone: (String) -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    var value by rememberSaveable { mutableStateOf("") }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        SheetSurface {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = RoundedCornerShape(50),
-                ) {}
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(text = runBlocking { type.getTitle() }, style = typo().labelSmall)
-                Spacer(modifier = Modifier.height(5.dp))
-                OutlinedTextField(
-                    value = value,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    onValueChange = { value = it },
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                TextButton(
-                    onClick = {
-                        if (value.isNotEmpty() && value.isNotBlank()) {
-                            showToast(runBlocking { getString(Res.string.processing) }, ToastGravity.Bottom)
-                            onDismiss()
-                            onDone(value)
-                        } else {
-                            showToast(runBlocking { getString(Res.string.can_not_be_empty) }, ToastGravity.Bottom)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                ) {
-                    Text(text = stringResource(Res.string.set), style = typo().labelSmall)
-                }
-                Spacer(modifier = Modifier.height(5.dp))
-                EndOfModalBottomSheet()
-            }
-        }
-    }
+    TextFieldDialog(
+        title = runBlocking { type.getTitle() },
+        confirmText = stringResource(Res.string.set),
+        onConfirm = { value ->
+            showToast(runBlocking { getString(Res.string.processing) }, ToastGravity.Bottom)
+            onDismiss()
+            onDone(value)
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

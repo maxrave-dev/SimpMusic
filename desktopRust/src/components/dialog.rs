@@ -255,6 +255,10 @@ impl AlertDialog {
         self.content.extra = Some(Rc::new(move || child().into_any_element()));
         self
     }
+    /// What stands in it, for a host that draws the layer around it itself.
+    pub fn content(self) -> impl IntoElement {
+        self.content
+    }
 }
 
 impl RenderOnce for AlertDialog {

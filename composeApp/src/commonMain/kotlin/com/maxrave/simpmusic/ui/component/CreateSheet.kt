@@ -29,15 +29,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -47,16 +43,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,8 +76,6 @@ import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.AgentViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -97,7 +88,6 @@ import simpmusic.composeapp.generated.resources.create_room_live
 import simpmusic.composeapp.generated.resources.listen_together
 import simpmusic.composeapp.generated.resources.local_playlist
 import simpmusic.composeapp.generated.resources.playlist_name
-import simpmusic.composeapp.generated.resources.playlist_name_cannot_be_empty
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.settings
 
@@ -208,7 +198,7 @@ fun CreateActions(
         )
     }
     if (showPlaylistName) {
-        CreateLocalPlaylistSheet(
+        CreateLocalPlaylistDialog(
             onDismiss = { showPlaylistName = false },
             onCreate = sharedViewModel::createLocalPlaylist,
         )
@@ -322,69 +312,21 @@ internal fun SheetHandle() {
 }
 
 /** Name a new local playlist, [initialName] standing there first. Shared by everything that makes one. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreateLocalPlaylistSheet(
+fun CreateLocalPlaylistDialog(
     onDismiss: () -> Unit,
     onCreate: (String) -> Unit,
     initialName: String = "",
-    sharedViewModel: SharedViewModel = koinInject(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    var newTitle by remember { mutableStateOf(initialName) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
-        dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-    ) {
-        SheetSurface(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                // The sheet is handed no insets, so nothing else lifts the field above the keyboard.
-                // Navigation bars are left out: EndOfModalBottomSheet already pads for them.
-                modifier = Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
-            ) {
-                SheetHandle()
-                OutlinedTextField(
-                    value = newTitle,
-                    onValueChange = { s -> newTitle = s },
-                    label = {
-                        Text(text = stringResource(Res.string.playlist_name))
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                TextButton(
-                    onClick = {
-                        if (newTitle.isBlank()) {
-                            coroutineScope.launch { sharedViewModel.makeToast(getString(Res.string.playlist_name_cannot_be_empty)) }
-                        } else {
-                            onCreate(newTitle)
-                            coroutineScope.launch {
-                                sheetState.hide()
-                                onDismiss()
-                            }
-                        }
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.CenterHorizontally),
-                ) {
-                    Text(text = stringResource(Res.string.create))
-                }
-                EndOfModalBottomSheet()
-            }
-        }
-    }
+    TextFieldDialog(
+        title = stringResource(Res.string.local_playlist),
+        label = stringResource(Res.string.playlist_name),
+        initialValue = initialName,
+        confirmText = stringResource(Res.string.create),
+        onConfirm = {
+            onCreate(it)
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+    )
 }

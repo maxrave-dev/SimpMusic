@@ -1,12 +1,9 @@
 #!/bin/bash
-# Runs the Rust Desktop app. Hot reload works on your own data in ~/.simpmusic, everything else on a COPY of it:
-# the server may upgrade the database, and an older installed SimpMusic could not open it afterwards.
+# Runs the Rust Desktop app on your own data in ~/.simpmusic. Before the server upgrades the database, what it was is
+# kept beside it (keep_db.sh): an older installed SimpMusic could not open it afterwards.
 #
 #   desktopRust/run.sh            build the Kotlin server if it changed, then run
-#   desktopRust/run.sh --fresh    start over from a new copy of your data
-#   desktopRust/run.sh --empty    start over signed out, with no library
-#   desktopRust/run.sh --hot      hot reload on ~/.simpmusic: every change of the Rust code is in the window seconds later,
-#                                 music goes on. With --fresh or --empty it takes the copy.
+#   desktopRust/run.sh --hot      hot reload: every change of the Rust code is in the window seconds later, music goes on.
 #   desktopRust/run.sh --gallery [--shots DIRECTORY]   standalone design system gallery
 #   desktopRust/run.sh --compare   render Compose reference and open the comparison report
 set -euo pipefail
@@ -65,17 +62,13 @@ case "${1:-}" in
     ;;
 esac
 
-data=keep hot=no
+hot=no
 for arg in "$@"; do
   case "$arg" in
     --hot) hot=yes prebuilt=no ;;
-    --fresh) data=copy ;;
-    --empty) data=empty ;;
-    *) sed -n '2,11p' desktopRust/run.sh; exit 1 ;;
+    *) sed -n '2,8p' desktopRust/run.sh; exit 1 ;;
   esac
 done
-own=no
-if [ $hot = yes ] && [ $data = keep ]; then own=yes; fi
 
 # Closing its window only hides SimpMusic in the menu bar or tray; it still holds the data and the lock.
 if pgrep -xi simpmusic >/dev/null || pgrep -f 'com\.maxrave\.simpmusic\.MainKt' >/dev/null; then
@@ -88,7 +81,7 @@ if pgrep -f '/(simpmusic-desktop-rust|hot/simpmusic_desktop)$' >/dev/null; then
   exit 1
 fi
 
-# Before the copy and the server build: without it neither would be of use.
+# Before the server build, which would be of no use without it.
 # One made before the code last changed would open the app of back then.
 ready=desktopRust/prebuilt/simpmusic-desktop-rust
 if [ $prebuilt = no ] || [ ! -x "$ready" ] || [ -n "$(cd desktopRust && find src build.rs Cargo.toml Cargo.lock assets vendor ../composeApp/src/commonMain/composeResources -type f -newer prebuilt/simpmusic-desktop-rust -print -quit)" ]; then
@@ -136,9 +129,9 @@ if [ -z "${SIMPMUSIC_SERVER_LIB:-}" ]; then
   fi
   if [ $hot = yes ]; then
     # For the next one, while this one runs (src/hot/kotlin.rs). Gradle becomes the program itself, to be ended with it,
-    # and does without what is set for the server further down: it would look for its own files in the other home.
+    # and does without the JDK that is made for the server further down.
     export SIMPMUSIC_HOT_JAVA_HOME="${JAVA_HOME:-}"
-    export SIMPMUSIC_HOT_SERVER_BUILD='cd .. && rm -rf desktopServer/build/install/next && unset JAVA_TOOL_OPTIONS JAVA_HOME
+    export SIMPMUSIC_HOT_SERVER_BUILD='cd .. && rm -rf desktopServer/build/install/next && unset JAVA_HOME
 if [ -n "$SIMPMUSIC_HOT_JAVA_HOME" ]; then export JAVA_HOME="$SIMPMUSIC_HOT_JAVA_HOME"; fi
 exec ./gradlew --console=plain :desktopServer:installDist -PserverFolder=build/install/next 1>&2'
   fi
@@ -176,34 +169,14 @@ if [ "$(uname -sm)" = "Darwin arm64" ]; then
   fi
 fi
 
-home="$HOME/Library/SimpMusicRustTest"
-if [ "$(uname -s)" != Darwin ]; then home="${XDG_DATA_HOME:-$HOME/.local/share}/SimpMusicRustTest"; fi
-if [ "$data" != keep ]; then
-  rm -rf "$home"
-  # What the app shows until the server has read the new data (last_start.rs).
-  if [ "$(uname -s)" = Darwin ]; then rm -rf "${TMPDIR:-/tmp}/simpmusic-last-start"
-  else rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/simpmusic-last-start"
-  fi
-fi
-if [ $own = yes ]; then
-  export SIMPMUSIC_HOT_KEEP_DB="$PWD/desktopRust/keep_db.sh"
-  "$SIMPMUSIC_HOT_KEEP_DB"
-elif [ ! -d "$home" ]; then
-  # Moved into place once complete, so an interrupted copy is never mistaken for your library.
-  rm -rf "$home.partial"
-  mkdir -p "$home.partial/.simpmusic"
-  chmod 700 "$home.partial"
-  if [ "$data" != empty ] && [ -d "$HOME/.simpmusic/db" ]; then
-    echo "Copying your library and sign-in to $home"
-    cp -R "$HOME/.simpmusic/db" "$HOME/.simpmusic/settings.preferences_pb" "$home.partial/.simpmusic/"
-  fi
-  mv "$home.partial" "$home"
-fi
+export SIMPMUSIC_HOT_KEEP_DB="$PWD/desktopRust/keep_db.sh"
+"$SIMPMUSIC_HOT_KEEP_DB"
 # Task lists show a program by the name of its file, so the server gets a Java launcher called what the package's is
 # (runtime.sh). Where that does not start, the server runs as plain java.
 if [ -n "${JAVA_HOME:-}" ]; then
-  named="$home.java"
+  named="$HOME/Library/SimpMusicRustTest.java"
   if [ "$(uname -s)" != Darwin ]; then
+    named="${XDG_DATA_HOME:-$HOME/.local/share}/SimpMusicRustTest.java"
     # It finds the rest of the JDK beside it.
     rm -rf "$named"
     mkdir -p "$named/bin"
@@ -220,10 +193,6 @@ if [ -n "${JAVA_HOME:-}" ]; then
     fi
   fi
   if "$named/bin/SimpMusic Server" -version >/dev/null 2>&1; then export JAVA_HOME="$named"; fi
-fi
-if [ $own = no ]; then
-  # Quoted for the JVM, which splits this at spaces.
-  export JAVA_TOOL_OPTIONS="\"-Duser.home=$home\""
 fi
 
 if [ $prebuilt = yes ]; then

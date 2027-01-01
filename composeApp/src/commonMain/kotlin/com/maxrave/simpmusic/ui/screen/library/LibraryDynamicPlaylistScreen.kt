@@ -80,7 +80,7 @@ import com.maxrave.simpmusic.ui.component.SearchBarExit
 import com.maxrave.simpmusic.ui.component.SearchBarEnter
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
-import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistSheet
+import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistDialog
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
@@ -625,7 +625,7 @@ fun LibraryDynamicPlaylistScreen(
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding(), bottom = DesktopMiniPlayerClearance),
     )
     if (showSaveSession) {
-        CreateLocalPlaylistSheet(
+        CreateLocalPlaylistDialog(
             onDismiss = { showSaveSession = false },
             onCreate = viewModel::saveSession,
             initialName = sessionName,

@@ -86,6 +86,9 @@ impl Says {
     }
 }
 
+/// What sends the cookie or the token pasted by hand; before it stands Cancel.
+const SET: (&str, usize) = ("dialog-action", 1);
+
 struct Stage {
     screen: Screen,
     fixture: Arc<Fixture>,
@@ -190,6 +193,14 @@ impl Stage {
         self.screen.draw()
     }
 
+    /// Whether the dialog for a pasted cookie has nothing it could send.
+    fn nothing_to_set(&mut self) -> Result<bool> {
+        self.screen.update(|w, _| {
+            w.try_find(SET)
+                .is_some_and(|set| set.disabled() == Some(true))
+        })
+    }
+
     /// The answer to the next sign-in, let go only when `during` has been looked at.
     fn signing(
         &mut self,
@@ -258,7 +269,7 @@ fn from_a_browser(stage: &mut Stage) -> Result<()> {
         "a profile that cannot be read has a row that can be pressed"
     );
 
-    // While it is read nothing else can be started, the sheet for a pasted cookie included.
+    // While it is read nothing else can be started, the dialog for a pasted cookie included.
     stage.signing(
         "profile-a",
         json!({"accepted":false,"failure":"FILE_ACCESS_DENIED"}),
@@ -271,7 +282,7 @@ fn from_a_browser(stage: &mut Stage) -> Result<()> {
             );
             stage.screen.click("login-developer")?;
             stage.screen.draw()?;
-            ensure!(stage.screen.bounds("login-manual-set")?.is_none());
+            ensure!(stage.screen.bounds("login-manual-value")?.is_none());
             Ok(())
         },
     )?;
@@ -390,37 +401,25 @@ fn by_hand(stage: &mut Stage) -> Result<()> {
     *stage.says.profiles.lock().unwrap() = Some(browsers());
     stage.open(Route::Login, "login-page")?;
     stage.screen.click("login-developer")?;
-    stage.screen.shown("login-manual-set")?;
+    stage.screen.shown("login-manual-value")?;
     stage.picture("youtube-by-hand")?;
-    stage.screen.click("login-manual-set")?;
-    stage.says("Can not be empty")?;
-    ensure!(stage.fixture.count("/accounts/sign-in") == 0);
+    ensure!(stage.nothing_to_set()?, "nothing was pasted yet");
     stage.type_in(COOKIE)?;
-    stage.signing(
-        "login-manual-set",
-        json!({"accepted":false,"failure":null}),
-        |stage| {
-            stage.says("Processing")?;
-            stage.gone("login-manual-set")
-        },
-    )?;
+    stage.signing(SET, json!({"accepted":false,"failure":null}), |stage| {
+        stage.says("Processing")?;
+        stage.gone("login-manual-value")
+    })?;
     stage.says("Login failed")?;
     ensure!(
         stage.fixture.body("/accounts/sign-in")
             == Some(json!({"service":"youtube","value":COOKIE}))
     );
-    // What was pasted is not there any more when the sheet comes back.
+    // What was pasted is not there any more when the dialog comes back.
     stage.screen.click("login-developer")?;
-    stage.screen.shown("login-manual-set")?;
-    stage.screen.click("login-manual-set")?;
-    stage.says("Can not be empty")?;
-    ensure!(stage.fixture.count("/accounts/sign-in") == 1);
+    stage.screen.shown("login-manual-value")?;
+    ensure!(stage.nothing_to_set()?, "the cookie is still there");
     stage.type_in(COOKIE)?;
-    stage.signing(
-        "login-manual-set",
-        json!({"accepted":true,"failure":null}),
-        |_| Ok(()),
-    )?;
+    stage.signing(SET, json!({"accepted":true,"failure":null}), |_| Ok(()))?;
     stage.says("Login success")?;
     stage.at(Route::Home)?;
 
@@ -434,13 +433,9 @@ fn by_hand(stage: &mut Stage) -> Result<()> {
     stage.screen.app.advance_clock(Duration::from_millis(500));
     stage.screen.draw()?;
     stage.screen.click("login-developer")?;
-    stage.screen.shown("login-manual-set")?;
+    stage.screen.shown("login-manual-value")?;
     stage.type_in("example")?;
-    stage.signing(
-        "login-manual-set",
-        json!({"accepted":true,"failure":null}),
-        |_| Ok(()),
-    )?;
+    stage.signing(SET, json!({"accepted":true,"failure":null}), |_| Ok(()))?;
     stage.at(Route::Home)?;
     ensure!(
         stage.fixture.body("/accounts/sign-in")
@@ -452,9 +447,9 @@ fn by_hand(stage: &mut Stage) -> Result<()> {
     stage.screen.shown("login-guide")?;
     stage.picture("discord-token")?;
     stage.screen.click("login-developer")?;
-    stage.screen.shown("login-manual-set")?;
+    stage.screen.shown("login-manual-value")?;
     stage.type_in("example")?;
-    stage.screen.click("login-manual-set")?;
+    stage.screen.click(SET)?;
     stage.says("Login success")?;
     stage.at(Route::Home)?;
     ensure!(stage.fixture.body("/settings/discord/complete") == Some(json!({"value":"example"})));
@@ -795,10 +790,10 @@ fn other_looks() -> Result<()> {
         stage.find("profile-a")?;
         stage.picture(&format!("{look}-spotify"))?;
         stage.screen.click("login-developer")?;
-        stage.screen.shown("login-manual-set")?;
+        stage.screen.shown("login-manual-value")?;
         stage.picture(&format!("{look}-by-hand"))?;
         stage.screen.update(|w, cx| w.press("escape", cx))?;
-        stage.gone("login-manual-set")?;
+        stage.gone("login-manual-value")?;
         *stage.says.profiles.lock().unwrap() = Some(json!([]));
         stage.find("login-refresh")?;
         stage.screen.click("login-refresh")?;

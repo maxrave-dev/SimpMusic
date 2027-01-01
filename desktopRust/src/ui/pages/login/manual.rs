@@ -17,12 +17,16 @@
  * hosting service or app store.
  */
 
-//! The sheet a cookie or a token is pasted into (DevLogInBottomSheet). What is typed leaves with the button and is
-//! kept nowhere here.
+//! The dialog a cookie or a token is pasted into (DevLogInDialog). What is typed leaves with the button and is kept
+//! nowhere here.
 
 use crate::{
-    components::{sheet::Sheet, sign_in::ManualSignIn},
+    components::{
+        dialog::{AlertDialog, DialogAction, dialog_width},
+        text_field::OutlinedTextField,
+    },
     t,
+    theme::{Theme, typography::Role},
     ui::session,
 };
 use gpui_kit::*;
@@ -67,43 +71,52 @@ impl Manual {
     }
 
     fn set(&mut self, cx: &mut Context<Self>) {
-        if self.value.trim().is_empty() {
-            return session::toast(t!(can_not_be_empty), cx);
-        }
         session::toast(t!(processing), cx);
-        let value = std::mem::take(&mut self.value).to_string();
+        let value = self.value.trim().to_owned();
         self.close(cx);
-        // The page is not free to change while its sheet is.
+        // The page is not free to change while its dialog is.
         let done = self.done.clone();
         cx.defer(move |cx| done(value, cx));
     }
 }
 
 impl Render for Manual {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let sheet = cx.weak_entity();
-        let (title, value) = ((self.title)(), self.value.clone());
-        let closing = sheet.clone();
-        Sheet::new("login-manual")
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (typed, width) = (cx.weak_entity(), dialog_width(window));
+        let (dismissed, cancelled, set) = (typed.clone(), typed.clone(), typed.clone());
+        let value = self.value.clone();
+        let primary = Theme::current(cx).scheme.primary;
+        AlertDialog::new("login-manual", (self.title)())
             .open(self.open)
             .on_dismiss(move |_, cx| {
-                let _ = closing.update(cx, Self::close);
+                let _ = dismissed.update(cx, Self::close);
             })
             .child(move || {
-                let (typed, set) = (sheet.clone(), sheet.clone());
-                ManualSignIn::new(
-                    title,
-                    value.clone(),
-                    move |value, _, cx| {
-                        let _ = typed.update(cx, |sheet, cx| {
-                            sheet.value = value;
-                            cx.notify();
-                        });
-                    },
-                    move |_, cx| {
-                        let _ = set.update(cx, Self::set);
-                    },
+                let typed = typed.clone();
+                div().w(px(width)).child(
+                    OutlinedTextField::bare("login-manual-value", value.clone())
+                        .role(Role::BodyMedium)
+                        .fill_width()
+                        .on_change(move |value, _, cx| {
+                            let _ = typed.update(cx, |manual, cx| {
+                                manual.value = value;
+                                cx.notify();
+                            });
+                        }),
                 )
             })
+            .action(
+                DialogAction::new(t!(cancel), move |_, cx| {
+                    let _ = cancelled.update(cx, Self::close);
+                })
+                .color(primary),
+            )
+            .action(
+                DialogAction::new(t!(set), move |_, cx| {
+                    let _ = set.update(cx, Self::set);
+                })
+                .color(primary)
+                .disabled(self.value.trim().is_empty()),
+            )
     }
 }

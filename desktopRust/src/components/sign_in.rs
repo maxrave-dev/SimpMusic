@@ -22,14 +22,13 @@
 
 use super::{
     Act, Click,
-    button::{Button, ButtonKind, Clickable},
+    button::{Button, Clickable},
     icon_button::IconButton,
     menu_parts::SheetGrip,
     sheet::SheetRow,
     states::LoadingIndicator,
     surface::Surface,
     text::Text,
-    text_field::OutlinedTextField,
 };
 use crate::{
     artwork::Picture,
@@ -43,7 +42,6 @@ use gpui_kit::{
     prelude::*,
     *,
 };
-use std::rc::Rc;
 
 /// What the button over a sign-in page is called; the app has no string for it.
 const DEVELOPER_MODE: &str = "Developer Mode"; // LogInScreen.kt:315
@@ -145,59 +143,6 @@ impl RenderOnce for SignInGuide {
                     .color(rgb(DARK_GRAY).into())
                     .on_click(self.open),
             )
-    }
-}
-
-type Typed = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
-
-/// What stands in the sheet a cookie or a token is typed into (ModalBottomSheet.kt:3730).
-#[derive(IntoElement)]
-pub struct ManualSignIn {
-    title: SharedString,
-    value: SharedString,
-    typed: Typed,
-    set: Act,
-}
-impl ManualSignIn {
-    pub fn new(
-        title: impl Into<SharedString>,
-        value: SharedString,
-        typed: impl Fn(SharedString, &mut Window, &mut App) + 'static,
-        set: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Self {
-        Self {
-            title: title.into(),
-            value,
-            typed: Rc::new(typed),
-            set: Rc::new(set),
-        }
-    }
-}
-impl RenderOnce for ManualSignIn {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let ink = Role::LabelSmall
-            .resolve(&Theme::current(cx), None, None)
-            .color;
-        let (typed, set) = (self.typed, self.set);
-        sheet_column(self.title)
-            .child(
-                div().w_full().px(px(20.)).pt(px(5.)).child(
-                    OutlinedTextField::bare("login-manual-value", self.value)
-                        .fill_width()
-                        .on_change(move |value, window, cx| typed(value, window, cx)),
-                ),
-            )
-            .child(
-                div().w_full().px(px(20.)).pt(px(5.)).child(
-                    Button::new("login-manual-set", t!(set))
-                        .kind(ButtonKind::Text)
-                        .role(Role::LabelSmall)
-                        .color(ink)
-                        .fill_width()
-                        .on_click(move |_, window, cx| set(window, cx)),
-                ),
-            )
-            .child(div().h(px(5. + 8.)))
     }
 }
 

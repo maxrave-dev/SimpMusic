@@ -1,6 +1,6 @@
 #!/bin/bash
 # Keeps ~/.simpmusic/db as it is, beside it, before a server that is about to upgrade it. An older SimpMusic could not
-# open it afterwards. run.sh --hot calls it, and hot reload again before each new server (src/hot/kotlin.rs).
+# open it afterwards. run.sh calls it, and hot reload again before each new server (src/hot/kotlin.rs).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

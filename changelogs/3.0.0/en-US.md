@@ -53,6 +53,7 @@
 - AI translation with Gemini failed when no model was chosen. ([#3237](https://github.com/maxrave-dev/SimpMusic/issues/3237))
 - Covers of YouTube's mixes looked blurry where they are shown large. ([#3245](https://github.com/maxrave-dev/SimpMusic/issues/3245))
 - With a mood chosen, Home could greet you by the name of an artist. ([#3247](https://github.com/maxrave-dev/SimpMusic/issues/3247))
+- Android: the keyboard covered the name and the Save button when you renamed a playlist. Renaming and creating a playlist now open a dialog. ([#3193](https://github.com/maxrave-dev/SimpMusic/issues/3193))
 - Android: the system's own backup closed the app every few days, in the middle of a song. ([#3037](https://github.com/maxrave-dev/SimpMusic/issues/3037), [#3038](https://github.com/maxrave-dev/SimpMusic/pull/3038))
 - Android: the app crashed on some custom ROMs when it handed a song's cover to the system's media controls. ([#2560](https://github.com/maxrave-dev/SimpMusic/issues/2560), [core#90](https://github.com/maxrave-dev/core/pull/90))
 - Android Auto: picking a song from a playlist on the car's Home crashed the app. ([#3032](https://github.com/maxrave-dev/SimpMusic/issues/3032))
