@@ -1,0 +1,15 @@
+Mới:
+- App Desktop mới viết bằng Rust, nhẹ hơn nhiều
+- App Wear OS, Siri trên iPhone
+- Trò chuyện với SimpMusic: trợ lý AI trong app
+- Speed dial ở Trang chủ, hàng đợi như Spotify
+- Truyền tới DLNA, Sonos và FCast
+- AutoMix khớp nhịp, Libre.fm và teal.fm
+- Android Auto: ghim playlist
+Cải thiện:
+- Báo khi phiên đăng nhập YouTube hết hạn
+- Danh sách bài tải lỗi
+Sửa lỗi:
+- Bài không có tiếng trên Android
+- Cast dừng sau một bài
+- Playlist thiếu bài khi sắp xếp
