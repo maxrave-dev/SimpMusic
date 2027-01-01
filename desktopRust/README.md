@@ -2,7 +2,7 @@
 
 The Desktop UI in Rust (GPUI), talking to the headless Kotlin server in `desktopServer/`.
 
-- Run: `desktopRust/run.sh` (options are listed at the top of the script). With `--hot` it works on your own data in `~/.simpmusic`, and keeps the database as it was in `~/.simpmusic/db-version-<n>` before it upgrades it. Without, it works on a copy in `~/Library/SimpMusicRustTest` (`~/.local/share/SimpMusicRustTest` on Linux). A machine without a `prebuilt/` binary builds the app, so it needs Rust from rustup.rs; on Linux the script names the packages that are missing.
+- Run: `desktopRust/run.sh` (options are listed at the top of the script). With `--hot` it works on your own data in `~/.simpmusic`, and keeps the database as it was in `~/.simpmusic/db-version-<n>` before it upgrades it. Without, it works on a copy in `~/Library/SimpMusicRustTest` (`~/.local/share/SimpMusicRustTest` on Linux). It starts the binary in `prebuilt/` only while that is newer than the code; otherwise, and on a machine without one, it builds the app, which needs Rust from rustup.rs; on Linux the script names the packages that are missing.
 - Hot reload, on macOS and Linux: `desktopRust/run.sh --hot` (below).
 - Quit the installed SimpMusic first: only one of the two can run at a time.
 - Closing the window hides it and music goes on; the tray (or menu bar) icon, the Dock and a second start bring it back. Quit from the tray icon, or with ⌘Q.

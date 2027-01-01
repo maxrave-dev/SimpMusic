@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# prebuilt/ holds what one Apple Silicon Mac built for another.
+# prebuilt/ holds what one Apple Silicon Mac built for another. It is used only while it is newer than the code.
 prebuilt=no
 if [ "$(uname -sm)" = "Darwin arm64" ]; then prebuilt=yes; fi
 
@@ -89,7 +89,9 @@ if pgrep -f '/(simpmusic-desktop-rust|hot/simpmusic_desktop)$' >/dev/null; then
 fi
 
 # Before the copy and the server build: without it neither would be of use.
-if [ $prebuilt = no ] || [ ! -x desktopRust/prebuilt/simpmusic-desktop-rust ]; then
+# One made before the code last changed would open the app of back then.
+ready=desktopRust/prebuilt/simpmusic-desktop-rust
+if [ $prebuilt = no ] || [ ! -x "$ready" ] || [ -n "$(cd desktopRust && find src build.rs Cargo.toml Cargo.lock assets vendor ../composeApp/src/commonMain/composeResources -type f -newer prebuilt/simpmusic-desktop-rust -print -quit)" ]; then
   prebuilt=no
   cd desktopRust
   need_cargo

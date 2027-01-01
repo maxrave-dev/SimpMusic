@@ -1,7 +1,7 @@
 <div align="center"> <img src="https://raw.githubusercontent.com/maxrave-dev/SimpMusic/dev/fastlane/metadata/android/en-US/images/featureGraphic.png"> 
-<h1>SimpMusic</h1> A FOSS YouTube Music client for Android, iOS and Desktop with many features from<br>Spotify, SponsorBlock, ReturnYouTubeDislike using Compose Multiplatform to develop.  
+<h1>SimpMusic</h1> A FOSS YouTube Music client for Android, iOS, Wear OS and Desktop with many features from<br>Spotify, SponsorBlock, ReturnYouTubeDislike, built with Compose Multiplatform and Rust.  
 <br> 
-<h3>SimpMusic is now available on iOS</h3>  
+<h3>SimpMusic 3.0: an AI agent that plays your music, and a Desktop app rebuilt in Rust</h3>  
 <br>  
 <a href="https://github.com/maxrave-dev/SimpMusic/releases"><img src="https://img.shields.io/github/v/release/maxrave-dev/SimpMusic"></a> <a href="https://github.com/maxrave-dev/SimpMusic/releases"><img src="https://img.shields.io/github/downloads/maxrave-dev/SimpMusic/total"></a> <br> <br> <a href="https://trendshift.io/repositories/13482" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13482" alt="maxrave-dev%2FSimpMusic | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>  
 <br>  
@@ -23,9 +23,13 @@ In the app, open **Help & feedback** from the Home profile menu or at the top of
 
 ## Features ✨️      
 - Play music from YouTube Music or YouTube for free, without ads and in the background  
-- Available on iOS now (NEW)  
-- ListenBrainz scrobbling in every build, and scrobbles made offline are sent once you are back online (NEW)  
-- Skip AI-generated artists in radio (NEW)  
+- **AI**: Talk to SimpMusic in the app, Siri on iPhone, and Claude or ChatGPT on Desktop can play your music (NEW)  
+- **Desktop app rebuilt in Rust**: about 200 MB of memory instead of 1.5 GB, and downloads up to 40% smaller (NEW)  
+- **Wear OS app** that plays and downloads music without your phone (Full version) (NEW)  
+- Speed dial on Home with your own pins, and a queue that works like Spotify's (NEW)  
+- Available on iOS now  
+- ListenBrainz, Libre.fm and teal.fm scrobbling in every build, and scrobbles made offline are sent once you are back online  
+- Skip AI-generated artists in radio  
 - Library sync between your phone and your computer: likes, followed artists, saved albums and podcasts, playlists and listening history  
 - Radio builder: pick artists, songs and genres and tune one radio from all of them, plus a daily Replay Mix of the songs you play most  
 - 8D audio that moves the song around your head  
@@ -38,7 +42,7 @@ In the app, open **Help & feedback** from the Home profile menu or at the top of
 - Your library sidebar on Desktop with your playlists, albums, artists and podcasts  
 - Four Now Playing styles: Classic, Material 3 Expressive, a redesigned Apple Music player with Apple Music-style lyrics, and SoundCloud  
 - Ten-band equalizer with custom presets, a curve for each audio output and AutoEq headphone profiles. Effects include delay, reverb, chorus, flanger and crossfeed. On Android, you can also use the system equalizer
-- Pick the speaker, headphones or Cast device SimpMusic plays on, without moving other apps' audio  
+- Pick the speaker, headphones or Google Cast, DLNA, Sonos or FCast device SimpMusic plays on, without moving other apps' audio  
 - SimpMusic Wrapped: your year in music, plus monthly recap playlists  
 - On-device listening analytics: top genres, listening sessions, custom date ranges, a listening clock, a calendar with milestones and a shareable listening receipt
 - Word-by-word Apple Music-style lyrics, romanization for up to 20 languages, share lyrics as an image, landscape fullscreen lyrics and a timing offset
@@ -53,12 +57,12 @@ In the app, open **Help & feedback** from the Home profile menu or at the top of
 - Play 1080p video option with subtitle      
 - Play YouTube Music live stations  
 - AI song suggestions and an AI reading of your music taste  
-- Import Spotify and Apple Music playlists from a link, or playlists converted from other apps (NEW)  
+- Import Spotify and Apple Music playlists from a link, or playlists converted from other apps  
 - Customize your playlist, synced with YouTube Music  
 - Notifications from followed artists      
 - Caching and offline playback support, plus Smart downloads of the songs you play most (Android and iOS)
 - Play only downloaded music, automatically download new tracks added to downloaded playlists, and pause, resume or retry downloads
-- Crossfade with DJ-style like Apple Music  
+- Crossfade with DJ-style like Apple Music, mixed on the beat  
 - Customizing THEME (Light, Dark, AMOLED, Color, presets from popular music apps, system font, liquid glass look, etc)  
 - Reorder lyrics sources and pick a version for each song. Sources include SimpMusic Lyrics, LRCLIB, BetterLyrics, KuGou, NetEase, lrc.red, Spotify (sign-in required) and YouTube transcripts. AI lyrics translation is available in beta (\*)
 - Personalize data (\**) and multi-YouTube-account support      
@@ -66,12 +70,12 @@ In the app, open **Help & feedback** from the Home profile menu or at the top of
 - Last.fm scrobbling (Full version)  
 - Supports SponsorBlock and Return YouTube Dislike  
 - Sleep Timer      
-- Android Auto with online content and voice requests, feature rich UI/UX  
+- Android Auto with online content, pinned playlists and voice requests, feature rich UI/UX  
 - Discord Rich Presence support  
 - Listen Together: shared rooms that play in sync with friends, joined by QR code or link, compatible with Metrolist  
 - And many more!      
     
-> (\*) Use your own API key from OpenAI, Gemini, OpenRouter, Groq, DeepSeek, Mistral AI, xAI, Together AI, Fireworks AI, Cerebras, Anthropic or any OpenAI-compatible service, or no API key needed with the Kilo provider      
+> (\*) Use your own API key from OpenAI, Gemini, OpenRouter, Groq, DeepSeek, Mistral AI, xAI, Together AI, Fireworks AI, Cerebras, Anthropic or any OpenAI-compatible service, or no API key needed with Kilo, or with Apple Intelligence on iOS and Apple silicon Macs      
 > (\**) For users who chose "Send back to Google" feature      
       
 > **Warning**      
@@ -79,6 +83,34 @@ In the app, open **Help & feedback** from the Home profile menu or at the top of
 > please use [Help & feedback](#help--feedback) above.
 > Because of depending on YouTube Music, the player error will happen and it's normally, please don't ask me about the stable state of this app.  
       
+## AI
+
+Off until you turn it on in **Settings › AI**.
+
+- **Talk to SimpMusic**: an AI agent in the app. Say "until 11 pm, soft music" and it picks the songs, plays them and stops on time
+- **Siri and Shortcuts** on iPhone: "Play more like this in SimpMusic", plus likes, playlists and the sleep timer by voice
+- **Claude, ChatGPT and other AI apps** find music, play it and build playlists for you on Desktop, over MCP
+- **Free** with Kilo or Apple Intelligence, or use your own key
+
+## Desktop app  
+  
+Rebuilt in Rust: about 200 MB of memory with a song playing, where the old app took 1.5 GB.  
+  
+<img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/desktop-memory.png?raw=true" alt="Memory with a song playing: SimpMusic 3.0 next to other music apps and SimpMusic 2.9" width="800" />  
+  
+### Which file should I download?  
+- For Windows: Download `SimpMusic-Windows-installer.zip`, unzip it and run `install.bat`.  
+- For macOS (macOS 15 or newer): Download the file with extension `.dmg`.  
+- For Linux: Download the file with extension `.AppImage` (all Linux distributions)  
+  
+### Log in guide: https://www.simpmusic.org/blogs/en/how-to-log-in-on-desktop-app  
+#### Discord: log in from Settings on Discord's own page in your browser, no token needed  
+  
+### Some limitations on Desktop app:  
+- ARM64 on Windows and Linux: use the x64 build.  
+  
+Please report issues on our Discord server if you find any bugs.  
+   
 ## Screenshots      
  <p align="center">            
  <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/01.png?raw=true" width="200" />            
@@ -98,7 +130,9 @@ In the app, open **Help & feedback** from the Home profile menu or at the top of
  <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/15.png?raw=true" width="200" />            
  <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/16.png?raw=true" width="200" /> </p> <p align="center">            
  <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/17.png?raw=true" width="200" />            
- <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/18.png?raw=true" width="200" /> </p> <p align="center">    
+ <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/18.png?raw=true" width="200" />            
+ <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/20.png?raw=true" width="200" />            
+ <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/21.png?raw=true" width="200" /> </p> <p align="center">    
  <img src="https://github.com/maxrave-dev/SimpMusic/blob/dev/asset/screenshot/19.png?raw=true" width="800" /> </p>  
   
   #### More [screenshots](https://photos.app.goo.gl/AbieoXG5ctDrpwzp7) here.  
@@ -128,26 +162,11 @@ Every Android release comes in two builds, `SimpMusic-full-*.apk` and `SimpMusic
 | Crash reports | [Sentry](https://github.com/getsentry/sentry) (open source) | None |  
 | Usage statistics | Sentry, can be turned off in Settings › About us | None |  
 | Google Cast | Yes | No (no Google Play Services) |  
+| Wear OS app | Yes | No |  
 | Last.fm scrobbling | Yes | No |  
 | Discord Rich Presence | Log in on Discord's own page | Log in with your Discord account token |  
   
 Last.fm and the Discord login need the app's own API keys, which only the official Full build carries. The FOSS build has no keys, no Google Play Services and no tracking. If you want neither crash reports nor usage statistics, use the FOSS version.  
-   
-## Desktop app  
-  
-### Which file should I download?  
-- For Windows: Download `SimpMusic-Windows-installer.zip`, unzip it and run `install.bat`.  
-- For macOS (macOS 15 or newer): Download the file with extension `.dmg`.  
-- For Linux: Download the file with extension `.AppImage` (all Linux distributions)  
-  
-### Log in guide: https://www.simpmusic.org/blogs/en/how-to-log-in-on-desktop-app  
-#### Discord: log in from Settings on Discord's own page in your browser, no token needed  
-  
-### Some limitations on Desktop app:  
-- Some Linux distributions may have stability issues (upstream JetBrains issue).  
-- ARM64 on Windows and Linux: use the x64 build.  
-  
-Please report issues on our Discord server if you find any bugs.  
    
 ## iOS app  
 - Download `SimpMusic-*-unsigned.ipa` from [Releases](https://github.com/maxrave-dev/SimpMusic/releases). Requires iOS 16 or newer.  
