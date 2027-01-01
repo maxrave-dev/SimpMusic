@@ -559,7 +559,6 @@
     <string name="ai_api_key">Süni intellekt API açarın</string>
     <string name="invalid_api_key">Yanlış API açarı</string>
     <string name="custom_ai_model_id">Fərdi süni intellekt model ID-si</string>
-    <string name="default_models">Standart modellər "gemini-2.0-flash" və "gpt-4o"-dur</string>
     <string name="invalid">Yanlış</string>
     <string name="ai_model_id_required">Bu təminatçı üçün tələb olunur</string>
     <string name="default_model_kilo">Standart model "kilo-auto/free"-dir</string>

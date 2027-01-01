@@ -9,7 +9,7 @@
     <string name="view_count">%1$s visualizações</string>
     <string name="clear_search_history">Limpar histórico de pesquisa</string>
     <string name="liked">Gostei</string>
-    <string name="liked_songs">Músicas de que gosto</string>
+    <string name="liked_songs">Músicas curtidas</string>
     <string name="liked_songs_by">De %1$s</string>
     <plurals name="liked_songs_count">
         <item quantity="one">%1$d música</item>
@@ -19,8 +19,8 @@
         <item quantity="one">%1$d artista</item>
         <item quantity="other">%1$d artistas</item>
     </plurals>
-    <string name="library_favorite_empty_hint">Toque no coração de qualquer música para a guardar aqui.</string>
-    <string name="like">Gosto</string>
+    <string name="library_favorite_empty_hint">Toque no coração em qualquer música para adicionar aqui.</string>
+    <string name="like">Curtir</string>
     <string name="hello_blank_fragment">Olá, fragmento em branco</string>
     <string name="download">Baixar</string>
     <string name="downloaded">Baixados</string>
@@ -31,13 +31,13 @@
     <string name="na_na">NA:NA</string>
     <string name="live_badge">DIRETO</string>
     <string name="cache_size">%1$s MB</string>
-    <string name="favorite">Favoritos</string>
+    <string name="favorite">Curtidos</string>
     <string name="followed">Seguidos</string>
     <string name="most_played">Mais tocados</string>
     <string name="Downloaded">Baixados</string>
-    <string name="favorite_playlists">"Playlists" favoritas</string>
-    <string name="no_favorite_playlists">Nenhuma "playlist" favorita</string>
-    <string name="downloaded_playlists">"Playlists" Baixadas</string>
+    <string name="favorite_playlists">Playlists favoritas</string>
+    <string name="no_favorite_playlists">Nenhuma playlist curtida</string>
+    <string name="downloaded_playlists">Playlists Baixadas</string>
     <string name="no_playlists_downloaded">Nenhuma playlist baixada</string>
     <string name="your_playlists">Suas Playlists Locais</string>
     <string name="no_playlists_added">Nenhuma playlist adicionada</string>
@@ -278,6 +278,16 @@
     <string name="update_playlist">Atualizar playlist do YouTube Music</string>
     <string name="backup_create_success">Backup criado com sucesso</string>
     <string name="backup_create_failed">Falha ao criar backup</string>
+    <string name="lyrics_sources">Fontes de letras</string>
+    <string name="lyrics_sources_off">Todas as fontes estão desativadas</string>
+    <string name="log_in_to_spotify_first">Entre com Spotify primeiro</string>
+    <string name="prefer_word_by_word">Priorizar sincronização palavra por palavra</string>
+    <string name="prefer_word_by_word_description">Continuar a procurar por outras fontes quando uma delas oferecer apenas letras sincronizadas por linha.</string>
+    <string name="find_other_lyrics">Encontrar outras letras</string>
+    <string name="use_these_lyrics">Usar estas letras</string>
+    <string name="back_to_automatic_lyrics">Voltar às letras automáticas</string>
+    <string name="find_lyrics_nothing">Nenhuma letra encontrada. Tente alterar o título ou o nome do artista.</string>
+    <string name="find_lyrics_no_answer">Sem resposta de %1$s</string>
     <string name="use_ai_translation">Usar Tradução de Letras com IA</string>
     <string name="use_ai_translation_description">Enable lyrics translation using AI</string>
     <string name="translation_language">Translation Language</string>
@@ -511,6 +521,7 @@
     <string name="proxy_password_message">Por favor, insira sua senha do Proxy (opcional)</string>
     <string name="five_seconds">Cinco segundos</string>
     <string name="lyrics_provider_lrc">Letras fornecidas pelo YouTube</string>
+    <string name="lyrics_provided_by">Letras fornecidas por %1$s</string>
     <string name="sync_first">Sincronize esta lista de reprodução com o YouTube Music primeiro</string>
     <string name="endless_queue">Fila infinita</string>
     <string name="continue_playing_endless_subtitle">Adiciona automaticamente músicas semelhantes quando a fila termina</string>
@@ -559,7 +570,6 @@
     <string name="ai_api_key">Sua Chave de API de IA</string>
     <string name="invalid_api_key">Chave de API inválida</string>
     <string name="custom_ai_model_id">ID de modelo de IA personalizado</string>
-    <string name="default_models">Os modelos padrão são "gemini-2.0-flash" e "gpt-4o"</string>
     <string name="invalid">Inválido</string>
     <string name="ai_model_id_required">Obrigatório para este fornecedor</string>
     <string name="default_model_kilo">O modelo predefinido é "kilo-auto/free"</string>
@@ -644,6 +654,10 @@
     <string name="scroll_long_text_description">Títulos e nomes demasiado longos para a linha deslizam ao longo dela. Desative para ficarem parados</string>
     <string name="use_system_font">Usar o tipo de letra do sistema</string>
     <string name="use_system_font_description">Mostrar o texto no tipo de letra do seu dispositivo em vez de Poppins</string>
+    <string name="text_size">Tamanho do texto</string>
+    <string name="text_size_small">Pequeno</string>
+    <string name="text_size_default">Padrão</string>
+    <string name="text_size_large">Grande</string>
     <string name="your_library">Your library</string>
     <string name="play_explicit_content">Play explicit content</string>
     <string name="play_explicit_content_description">Enable to play explicit content</string>

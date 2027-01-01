@@ -278,6 +278,16 @@
     <string name="update_playlist">Aggiorna la playlist da YouTube Music</string>
     <string name="backup_create_success">Copia di sicurezza creata con successo</string>
     <string name="backup_create_failed">Duplicazione non riuscita</string>
+    <string name="lyrics_sources">Fonti del testo</string>
+    <string name="lyrics_sources_off">Tutte le fonti sono disattivate</string>
+    <string name="log_in_to_spotify_first">Accedi prima a Spotify</string>
+    <string name="prefer_word_by_word">Preferenza di parola per parola</string>
+    <string name="prefer_word_by_word_description">Continua a scorrere l'elenco se una fonte offre solo testi sincronizzati con la musica</string>
+    <string name="find_other_lyrics">Trova un altro testo</string>
+    <string name="use_these_lyrics">Usa questo testo</string>
+    <string name="back_to_automatic_lyrics">Torna al testo automatico</string>
+    <string name="find_lyrics_nothing">Nessun testo trovato. Prova a cambiare il titolo o l'artista.</string>
+    <string name="find_lyrics_no_answer">Nessuna risposta da %1$s</string>
     <string name="use_ai_translation">Usa la traduzione di testi con l'IA</string>
     <string name="use_ai_translation_description">Abilita la traduzione dei testi utilizzando l'IA</string>
     <string name="translation_language">Lingua di traduzione</string>
@@ -511,6 +521,7 @@
     <string name="proxy_password_message">Inserisci la tua password proxy (opzionale)</string>
     <string name="five_seconds">Cinque secondi</string>
     <string name="lyrics_provider_lrc">Testi forniti da LRCLIB</string>
+    <string name="lyrics_provided_by">Testo fornito da %1$s</string>
     <string name="sync_first">Sincronizza prima questa playlist con YouTube Music</string>
     <string name="endless_queue">Coda infinita</string>
     <string name="continue_playing_endless_subtitle">Aggiunge automaticamente brani simili alla fine della coda</string>
@@ -559,7 +570,6 @@
     <string name="ai_api_key">La tua chiave API IA</string>
     <string name="invalid_api_key">Chiave API non valida</string>
     <string name="custom_ai_model_id">ID modello IA personalizzato</string>
-    <string name="default_models">I modelli predefiniti sono "gemini-2.0-flash" e "gpt-4o"</string>
     <string name="invalid">Non valido</string>
     <string name="ai_model_id_required">Richiesto per questo provider</string>
     <string name="default_model_kilo">Il modello predefinito è "kilo-auto/free"</string>
@@ -644,6 +654,10 @@
     <string name="scroll_long_text_description">I titoli e i nomi troppo lunghi per stare su una sola riga scorrono in orizzontale. Disattiva questa opzione per mantenerli fissi</string>
     <string name="use_system_font">Usa carattere di sistema</string>
     <string name="use_system_font_description">Mostra testo nel carattere del dispositivo invece che Poppins</string>
+    <string name="text_size">Dimensione del testo</string>
+    <string name="text_size_small">Piccolo</string>
+    <string name="text_size_default">Predefinito</string>
+    <string name="text_size_large">Grande</string>
     <string name="your_library">La tua libreria</string>
     <string name="play_explicit_content">Riproduci contenuti espliciti</string>
     <string name="play_explicit_content_description">Abilita la riproduzione di contenuti espliciti</string>
@@ -1025,7 +1039,7 @@
     <string name="library_sync_logins_message">Il tuo telefono ha inviato i suoi accessi per %1$s. Utilizzando loro firma questo computer a questi account.</string>
     <string name="library_sync_ignore">Ignora</string>
     <string name="library_sync_use">Utilizza</string>
-    <string name="library_sync_scan_hint">Puntare la fotocamera al codice in Impostazioni → Sincronizzazione libreria sul computer.</string>
+    <string name="library_sync_scan_hint">Posiziona la fotocamera sul codice in Impostazioni → Sincronizzazione libreria sul computer.</string>
     <string name="library_sync_pair_title">Associare con questo computer?</string>
     <string name="library_sync_pair_message">Questo telefono e %1$s (%2$s) condivideranno reciprocamente i mi piace, gli artisti seguiti, album e podcast salvati, playlist e l'ultimo anno di cronologia di ascolto. Nulla è eliminato. Continua solo se questo è il computer di fronte a te.</string>
     <string name="library_sync_pair">Associa</string>
@@ -1102,7 +1116,7 @@
     <string name="weekday_saturday">Sabato</string>
     <string name="weekday_sunday">Domenica</string>
     <string name="developer_option">Opzioni dello sviluppatore</string>
-    <string name="app_log">Storico dell'applicazione</string>
+    <string name="app_log">Storico dell'app</string>
     <string name="app_log_description">Visualizza, filtra ed esporta lo storico dell'applicazione</string>
     <string name="log_errors">Errori</string>
     <string name="log_search_hint">Cerca per parola chiave o messaggio</string>

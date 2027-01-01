@@ -571,7 +571,6 @@
     <string name="ai_api_key">کلید API هوش مصنوعی شما</string>
     <string name="invalid_api_key">کلید API نامعتبر</string>
     <string name="custom_ai_model_id">شناسه مدل هوش مصنوعی سفارشی</string>
-    <string name="default_models">مدل‌های پیش‌فرض «gemini-2.0-flash» و «gpt-4o» هستند</string>
     <string name="invalid">نا معتبر</string>
     <string name="ai_model_id_required">برای این ارائه‌دهنده الزامی است</string>
     <string name="default_model_kilo">مدل پیش‌فرض "kilo-auto/free" است</string>

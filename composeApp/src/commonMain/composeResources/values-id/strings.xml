@@ -556,7 +556,6 @@
     <string name="ai_api_key">Kunci API AI Anda</string>
     <string name="invalid_api_key">Kunci API tidak valid</string>
     <string name="custom_ai_model_id">AI Model Khsusus</string>
-    <string name="default_models">Model bawaan adalah "gemini-2.0-flash" dan "gpt-4o"</string>
     <string name="invalid">Tidak valid</string>
     <string name="ai_model_id_required">Wajib untuk penyedia ini</string>
     <string name="default_model_kilo">Model default adalah "kilo-auto/free"</string>

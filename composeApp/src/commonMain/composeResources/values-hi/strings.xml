@@ -559,7 +559,6 @@
     <string name="ai_api_key">आपकी एआई एपीआई कुंजी</string>
     <string name="invalid_api_key">अमान्य एपीआई कुंजी</string>
     <string name="custom_ai_model_id">कस्टम एआई मॉडल आईडी</string>
-    <string name="default_models">डिफ़ॉल्ट मॉडल "gemini-2.0-flash" और "gpt-4o" हैं</string>
     <string name="invalid">अमान्य</string>
     <string name="ai_model_id_required">इस प्रदाता के लिए ज़रूरी</string>
     <string name="default_model_kilo">डिफ़ॉल्ट मॉडल "kilo-auto/free" है</string>
@@ -919,6 +918,7 @@
     <string name="wrapped_biggest_day_plays">प्ले — आम दिन के %1$s के मुकाबले</string>
     <string name="wrapped_biggest_day_caption">उस दिन आपने %1$s को %2$s बार चलाया।</string>
     <string name="wrapped_type_title">आप कैसे सुनते हैं, इसकी पाँच झलकियाँ</string>
+    <string name="wrapped_type_the">द</string>
     <string name="wrapped_archetype_regular">नियमित श्रोता</string>
     <string name="wrapped_archetype_explorer">खोजी</string>
     <string name="wrapped_archetype_omnivore">सर्वभक्षी</string>

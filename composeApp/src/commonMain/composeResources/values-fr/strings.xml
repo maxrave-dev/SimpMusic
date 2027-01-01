@@ -82,7 +82,7 @@
     <string name="clear_player_cache">Vider le cache du lecteur</string>
     <string name="cancel">Annuler</string>
     <string name="clear">Effacer</string>
-    <string name="content_country">Pays du Contenu</string>
+    <string name="content_country">Pays d'origine du contenu</string>
     <string name="change">Changer</string>
     <string name="quality">Qualité</string>
     <string name="prefer_320kbps_stream">Préférez un flux à 320 kbps</string>
@@ -278,6 +278,16 @@
     <string name="update_playlist">Mettre à jour la playlist depuis YouTube Music</string>
     <string name="backup_create_success">Sauvegarde réalisée avec succès</string>
     <string name="backup_create_failed">Échec de la création de la sauvegarde</string>
+    <string name="lyrics_sources">Sources des paroles</string>
+    <string name="lyrics_sources_off">Toutes les sources sont désactivées</string>
+    <string name="log_in_to_spotify_first">Connectez-vous d'abord à Spotify</string>
+    <string name="prefer_word_by_word">Préférer mot à mot</string>
+    <string name="prefer_word_by_word_description">Continuez à parcourir la liste lorsqu'une source ne propose que des paroles synchronisées avec la musique</string>
+    <string name="find_other_lyrics">Trouver d'autres paroles</string>
+    <string name="use_these_lyrics">Utilisez ces paroles</string>
+    <string name="back_to_automatic_lyrics">Retour aux paroles automatiques</string>
+    <string name="find_lyrics_nothing">Aucune parole trouvée. Essayez de modifier le titre ou le nom de l'artiste.</string>
+    <string name="find_lyrics_no_answer">Aucune réponse de la part de %1$s</string>
     <string name="use_ai_translation">Utiliser la traduction des paroles par IA</string>
     <string name="use_ai_translation_description">Activer la traduction des paroles à l'aide de l'IA</string>
     <string name="translation_language">Langue de traduction</string>
@@ -511,6 +521,7 @@
     <string name="proxy_password_message">Veuillez saisir votre mot de passe proxy (facultatif)</string>
     <string name="five_seconds">Cinq secondes</string>
     <string name="lyrics_provider_lrc">Paroles fournies par LRCLIB</string>
+    <string name="lyrics_provided_by">Paroles fournies par %1$s</string>
     <string name="sync_first">Commencez par synchroniser cette playlist sur YouTube Music</string>
     <string name="endless_queue">File d'attente sans fin</string>
     <string name="continue_playing_endless_subtitle">Ajoute automatiquement des morceaux similaires à la fin de la file d'attente</string>
@@ -559,7 +570,6 @@
     <string name="ai_api_key">Votre clé API IA</string>
     <string name="invalid_api_key">Clé API non valide</string>
     <string name="custom_ai_model_id">Identifiant du modèle d'IA personnalisé</string>
-    <string name="default_models">Les modèles par défaut sont « gemini-2.0-flash » et « gpt-4o ».</string>
     <string name="invalid">Invalide</string>
     <string name="ai_model_id_required">Conditions requises pour ce fournisseur</string>
     <string name="default_model_kilo">Le modèle par défaut est « kilo-auto/free »</string>
@@ -644,6 +654,10 @@
     <string name="scroll_long_text_description">Les titres et les noms trop longs pour tenir sur une ligne défilent horizontalement. Désactivez cette option pour les maintenir fixes.</string>
     <string name="use_system_font">Utiliser la police système</string>
     <string name="use_system_font_description">Affichez le texte avec la police de votre appareil plutôt qu'avec la police Poppins</string>
+    <string name="text_size">Taille du texte</string>
+    <string name="text_size_small">Petite</string>
+    <string name="text_size_default">Par défaut</string>
+    <string name="text_size_large">Grande</string>
     <string name="your_library">Votre Bibliothèque</string>
     <string name="play_explicit_content">Lire le contenu explicite</string>
     <string name="play_explicit_content_description">Activer la lecture de contenu explicite</string>

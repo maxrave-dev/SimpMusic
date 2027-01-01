@@ -559,7 +559,6 @@
     <string name="ai_api_key">Tekoälyn API-avaimesi</string>
     <string name="invalid_api_key">Virheellinen API-avain</string>
     <string name="custom_ai_model_id">Mukautetun tekoälymallin tunnus</string>
-    <string name="default_models">Oletusmallit ovat "gemini-2.0-flash" ja "gpt-4o"</string>
     <string name="invalid">Virheellinen</string>
     <string name="ai_model_id_required">Pakollinen tälle palvelulle</string>
     <string name="default_model_kilo">Oletusmalli on "kilo-auto/free"</string>

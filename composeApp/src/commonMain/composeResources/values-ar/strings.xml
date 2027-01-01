@@ -571,7 +571,6 @@
     <string name="ai_api_key">مفتاح API للذكاء الاصطناعي</string>
     <string name="invalid_api_key">مفتاح API غير صالح</string>
     <string name="custom_ai_model_id">معرّف نموذج ذكاء اصطناعي مخصص</string>
-    <string name="default_models">النماذج الافتراضية هي "gemini-2.0-flash" و"gpt-4o"</string>
     <string name="invalid">غير صالح</string>
     <string name="ai_model_id_required">مطلوب لهذا المزوّد</string>
     <string name="default_model_kilo">النموذج الافتراضي هو "kilo-auto/free"</string>

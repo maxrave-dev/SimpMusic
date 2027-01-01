@@ -559,7 +559,6 @@
     <string name="ai_api_key">Вашият AI (изкуствен интелект) API ключ</string>
     <string name="invalid_api_key">Невалиден API ключ</string>
     <string name="custom_ai_model_id">Персонализиран ID на ИИ модел</string>
-    <string name="default_models">Моделите по подразбиране са "gemini-2.0-flash" и "gpt-4o"</string>
     <string name="invalid">Невалидно</string>
     <string name="ai_model_id_required">Задължително за този доставчик</string>
     <string name="default_model_kilo">Моделът по подразбиране е "kilo-auto/free"</string>

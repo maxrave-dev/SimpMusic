@@ -720,7 +720,7 @@
     <string name="exa_api_key_message">What SimpMusic looks up for you on the web is sent to Exa. Get a key at exa.ai. Save it empty to remove it.</string>
     <string name="invalid_api_key">Invalid API key</string>
     <string name="custom_ai_model_id">Custom AI model ID</string>
-    <string name="default_models">Default models are "gemini-3.6-flash" and "gpt-4o"</string>
+    <string name="default_models" translatable="false">Default models are "gemini-3.6-flash" and "gpt-4o"</string>
     <string name="invalid">Invalid</string>
     <string name="ai_model_id_required">Required for this provider</string>
     <string name="default_model_kilo">Default model is "kilo-auto/free"</string>

@@ -565,7 +565,6 @@
     <string name="ai_api_key">Twój klucz API AI</string>
     <string name="invalid_api_key">Nieprawidłowy klucz</string>
     <string name="custom_ai_model_id">ID niestandardowego modelu AI</string>
-    <string name="default_models">Domyślne modele to "gemini-2.0-flash" i "gpt-4o"</string>
     <string name="invalid">Niepoprawne</string>
     <string name="ai_model_id_required">Wymagane dla tego dostawcy</string>
     <string name="default_model_kilo">Domyślny model to "kilo-auto/free"</string>

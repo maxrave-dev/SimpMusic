@@ -559,7 +559,6 @@
     <string name="ai_api_key">Je AI-API-sleutel</string>
     <string name="invalid_api_key">Ongeldige API-sleutel</string>
     <string name="custom_ai_model_id">Aangepaste AI-model-ID</string>
-    <string name="default_models">Standaardmodellen zijn "gemini-2.0-flash" en "gpt-4o"</string>
     <string name="invalid">Ongeldig</string>
     <string name="ai_model_id_required">Vereist voor deze provider</string>
     <string name="default_model_kilo">Standaardmodel is "kilo-auto/free"</string>

@@ -565,7 +565,6 @@
     <string name="ai_api_key">Ваш ключ API</string>
     <string name="invalid_api_key">Невірний ключ API</string>
     <string name="custom_ai_model_id">Користувальницький ідентифікатор AI моделі</string>
-    <string name="default_models">Стандартні моделі - це "gemini-2.0-flash-lite" та "gpt-4o"</string>
     <string name="invalid">Некоректний</string>
     <string name="ai_model_id_required">Обов'язково для цього постачальника</string>
     <string name="default_model_kilo">Модель за замовчуванням — "kilo-auto/free"</string>

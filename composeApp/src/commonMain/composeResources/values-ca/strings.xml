@@ -559,7 +559,6 @@
     <string name="ai_api_key">La seva clau de l'API de la IA</string>
     <string name="invalid_api_key">Clau de l'API de la IA invàlida</string>
     <string name="custom_ai_model_id">ID de model d'IA personalitzat</string>
-    <string name="default_models">Els models per defecte són "gemini-2.0-flash" i "gpt-4o"</string>
     <string name="invalid">Invàlid</string>
     <string name="ai_model_id_required">Obligatori per a aquest proveïdor</string>
     <string name="default_model_kilo">El model predeterminat és "kilo-auto/free"</string>
