@@ -29,6 +29,7 @@ import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.home.chart.ItemArtist
 import com.maxrave.domain.data.model.home.isListenAgain
 import com.maxrave.domain.data.model.promo.Promo
+import com.maxrave.domain.data.model.promo.WhatsNew
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.AccountRepository
@@ -177,6 +178,18 @@ internal data class HomePromosDto(
 @Serializable
 internal data class HomePromoShownDto(val shown: String)
 
+/** As long as it has not been [seen] no banner may come; [offer] is null until the remote config has brought it. */
+@Serializable
+internal data class WhatsNewDto(val seen: Boolean, val offer: WhatsNewOfferDto?)
+
+@Serializable
+internal data class WhatsNewOfferDto(val id: String, val changelog: String?, val pages: List<WhatsNewPageDto>)
+
+@Serializable
+internal data class WhatsNewPageDto(val picture: String, val title: String)
+
+private fun WhatsNew.Offer.toDto() = WhatsNewOfferDto(id, changelog, pages.map { WhatsNewPageDto(it.picture, it.title) })
+
 /** Null [name] and [email] for someone who shares their lyrics without either. */
 @Serializable
 internal data class HomeShareLyricsDto(val name: String?, val email: String?)
@@ -322,6 +335,21 @@ internal fun Route.homeRoutes(
         dataStore.setContributorLyricsDatabase(named)
         dataStore.openApp()
     }
+
+    get("/home/whats-new") {
+        // A fresh install is marked as having seen it while this start is counted.
+        opened.join()
+        val offer =
+            WhatsNew.offer(
+                block = dataStore.getString(Promo.cacheKey(identity.isDevBuild)).first(),
+                language = call.request.queryParameters["language"].orEmpty(),
+                hasWatch = false,
+            )
+        call.respondJson(
+            WhatsNewDto(seen = WhatsNew.isSeen(dataStore.getString(WhatsNew.seenKey(identity.isDevBuild)).first()), offer = offer?.toDto()),
+        )
+    }
+    postCommand("/home/whats-new/seen") { dataStore.putString(WhatsNew.seenKey(identity.isDevBuild), WhatsNew.VERSION) }
 
     get("/home/promos") {
         call.respondJson(

@@ -62,6 +62,7 @@ import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.promo.Promo
+import com.maxrave.domain.data.model.promo.WhatsNew
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.update.UpdateData
 import com.maxrave.domain.data.player.GenericCastState
@@ -191,8 +192,7 @@ import com.maxrave.simpmusic.utils.SmallerArtwork
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 
-// DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
-// so the ask comes back after an update - same policy as OPEN_APP_TIME.
+// DataStore key for the kotlin-footguns star prompt. Kept across updates: who gave a star is not asked again.
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
 
 /** How long one lyrics source may take. */
@@ -216,8 +216,8 @@ class SharedViewModel(
     private val librarySyncRepository: LibrarySyncRepository,
     private val usageStatisticsRepository: UsageStatisticsRepository,
     private val accountRepository: AccountRepository,
-    private val watchRepository: WatchRepository,
     private val aiToolsRepository: AiToolsRepository,
+    private val watchRepository: WatchRepository,
 ) : BaseViewModel() {
     /** Pages an AI has the app open. */
     val aiViews: SharedFlow<AiToolView> get() = aiToolsRepository.views
@@ -510,8 +510,8 @@ class SharedViewModel(
                         "marquee" to (d.getString(TITLE_MARQUEE_KEY).first() != FALSE).toString(),
                         "system_font" to key(SYSTEM_FONT_KEY),
                         "text_size" to d.getString(TEXT_SIZE_KEY).first().toTextSize().name.lowercase(),
-                        "tips" to (d.getString(FeatureTipKeys.ENABLED).first() != FALSE).toString(),
                         "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
+                        "tips" to (d.getString(FeatureTipKeys.ENABLED).first() != FALSE).toString(),
                         *listOfNotNull(currentAppIcon()?.let { "app_icon" to it.name.lowercase() }).toTypedArray(),
                     ),
                 "settings_content" to
@@ -623,18 +623,18 @@ class SharedViewModel(
                         "lastfm_signed_in" to d.lastfmSessionKey.isSet(),
                         "lastfm_scrobble" to d.lastfmScrobbleEnabled.on(),
                         "listenbrainz_signed_in" to d.listenBrainzToken.isSet(),
+                        "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
                         "librefm_signed_in" to d.librefmSession.first().sessionKey.isNotEmpty().toString(),
                         "teal_signed_in" to d.tealSession.first().did.isNotEmpty().toString(),
-                        "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
                         "sponsorblock" to d.sponsorBlockEnabled.on(),
                         "sponsorblock_categories" to d.getSponsorBlockCategories().sorted().joinToString(","),
                         "local_tracking" to d.localTrackingEnabled.on(),
                     ),
                 "settings_other" to
                     Telemetry.attributes(
+                        *listOfNotNull(("cache_limit" to d.maxSongCacheSize.first().toString()).takeIf { getPlatform() == Platform.Android }).toTypedArray(),
                         // A watch whose SimpMusic has reported to this phone. Only Android can have one.
                         *listOfNotNull(("watch_paired" to (watchRepository.watch.first() != null).toString()).takeIf { watchRepository.available }).toTypedArray(),
-                        *listOfNotNull(("cache_limit" to d.maxSongCacheSize.first().toString()).takeIf { getPlatform() == Platform.Android }).toTypedArray(),
                         "auto_backup" to if (d.autoBackupEnabled.first() == TRUE) d.autoBackupFrequency.first() else "off",
                         "keep_backups" to d.autoBackupMaxFiles.first().toString(),
                         "backup_downloaded" to d.backupDownloaded.on(),
@@ -691,9 +691,12 @@ class SharedViewModel(
                 val previous = dataStoreManager.appVersion.first()
                 dataStoreManager.putString(FeatureTipKeys.BASELINE, previous.ifEmpty { "0" })
             }
+            // A fresh install has nothing to catch up on. Before openApp() below, which Home waits for.
+            if (dataStoreManager.appVersion.first().isEmpty()) {
+                dataStoreManager.putString(WhatsNew.seenKey(appIdentity.isDevBuild), WhatsNew.VERSION)
+            }
             if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {
                 dataStoreManager.resetOpenAppTime()
-                dataStoreManager.putString(FOOTGUNS_STAR_KEY, "false")
                 dataStoreManager.setAppVersion(
                     VersionManager.getVersionName(),
                 )
@@ -1212,6 +1215,21 @@ class SharedViewModel(
                 key,
                 withShownPromo(dataStoreManager.getString(key).first(), VersionManager.getVersionName(), id),
             )
+        }
+    }
+
+    suspend fun isWhatsNewSeen(): Boolean = WhatsNew.isSeen(dataStoreManager.getString(WhatsNew.seenKey(appIdentity.isDevBuild)).first())
+
+    /** What's new of this release out of the same block, null as long as the block has none. */
+    fun whatsNew(language: String): Flow<WhatsNew.Offer?> =
+        dataStoreManager
+            .getString(Promo.cacheKey(appIdentity.isDevBuild))
+            .distinctUntilChanged()
+            .map { WhatsNew.offer(block = it, language = language, hasWatch = watchRepository.available) }
+
+    fun markWhatsNewSeen() {
+        viewModelScope.launch {
+            dataStoreManager.putString(WhatsNew.seenKey(appIdentity.isDevBuild), WhatsNew.VERSION)
         }
     }
 

@@ -976,6 +976,7 @@
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="next">Next</string>
+    <string name="full_changelog">Full changelog</string>
     <string name="previous">Previous</string>
     <string name="repeat">Repeat</string>
     <string name="recently_played">Recently Played</string>

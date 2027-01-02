@@ -271,6 +271,15 @@ class PromoSelectionTest {
     }
 
     @Test
+    fun `the entry of What's new is neither a banner nor a lyrics line, and takes none of them down`() {
+        val block =
+            """[{"id":"whats-new","placement":"whats_new","version":"3.0.0","link":"https://e","pages":[{"image":{"en":"https://e/p"},"title":{"en":"t"}}]},
+                {"id":"a","image":{"en":"u"},"link":"https://e"}]"""
+        assertEquals(listOf("a"), eligible(promos = decodePromos(block)).map { it.first.id })
+        assertEquals(emptyList<String?>(), decodeLyricsPromos(block).map { it.id })
+    }
+
+    @Test
     fun `an unreadable block decodes to nothing`() {
         assertEquals(emptyList<Promo>(), decodePromos("{not json"))
         assertEquals(emptyList<Promo>(), decodePromos(null))

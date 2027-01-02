@@ -23,6 +23,7 @@ import com.maxrave.common.AppIdentity
 import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.PlaylistEntity
+import com.maxrave.domain.data.model.promo.WhatsNew
 import com.maxrave.domain.data.model.update.UpdateData
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -156,9 +157,12 @@ internal class Duties(
         if (dataStore.getString(TIP_BASELINE_KEY).first() == null) {
             dataStore.putString(TIP_BASELINE_KEY, dataStore.appVersion.first().ifEmpty { "0" })
         }
+        // A fresh install has nothing to catch up on.
+        if (dataStore.appVersion.first().isEmpty()) {
+            dataStore.putString(WhatsNew.seenKey(identity.isDevBuild), WhatsNew.VERSION)
+        }
         if (dataStore.appVersion.first() != identity.releaseName()) {
             dataStore.resetOpenAppTime()
-            dataStore.putString(FOOTGUNS_STAR_KEY, "false")
             dataStore.setAppVersion(identity.releaseName())
         }
         dataStore.openApp()

@@ -36,6 +36,8 @@ pub enum Hold {
     AppDialog,
     /// Home has not decided on a banner yet, or has one, or a dialog of its own.
     HomePromo,
+    /// What's new is about to come up over Home, or stands there.
+    WhatsNew,
 }
 
 struct Mark {
@@ -229,7 +231,10 @@ impl Rules {
             && mark.visible
             && self.layers.iter().any(|(open, _)| *open == mark.layer)
             && modal.is_none_or(|modal| mark.layer == modal)
-            && !(screen == "home" && self.holds.contains(&Hold::HomePromo))
+            && !(screen == "home"
+                && [Hold::HomePromo, Hold::WhatsNew]
+                    .iter()
+                    .any(|hold| self.holds.contains(hold)))
             && self.told.get(screen).copied().unwrap_or(0) < MOST
     }
 }
@@ -379,6 +384,11 @@ mod tests {
         assert_eq!(up(&rules), None);
         rules.hold(Hold::AppDialog, false);
         assert_eq!(up(&rules), Some("home_create"));
+        rules.hold(Hold::WhatsNew, true);
+        assert_eq!(up(&rules), Some("desktop_sidebar"));
+        rules.hold(Hold::WhatsNew, false);
+        // The one that is up stays up.
+        assert_eq!(up(&rules), Some("desktop_sidebar"));
     }
 
     #[test]

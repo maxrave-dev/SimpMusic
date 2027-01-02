@@ -220,6 +220,7 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "HomeDto" => models::home::HomePage,
         "HomeLaunchDto" => models::launch::Launch,
         "HomePromosDto" => models::launch::Promos,
+        "WhatsNewDto" => models::launch::WhatsNew,
         "ArtistRowDto" => models::library::ArtistRow,
         "DownloadsDto" => models::library::Downloading,
         "LibraryItemDto" => models::library::Item,

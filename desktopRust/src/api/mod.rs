@@ -576,6 +576,7 @@ pub(crate) fn exercise(port: u16, token: &str) -> bool {
         "/lyrics/preferences",
         "/home/launch",
         "/home",
+        "/home/whats-new",
         "/home/promos",
     ] {
         get(route, None);

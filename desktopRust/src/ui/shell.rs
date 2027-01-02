@@ -32,6 +32,7 @@ use super::{
     songs::{self, LocalChanged, RowsChanged},
     tips::{self, Tips},
     title_bar, usage,
+    whats_new::{self, WhatsNew},
     window_bar::WindowBar,
 };
 use crate::{
@@ -160,6 +161,7 @@ pub struct Shell {
     toast: Entity<ToastHost>,
     menus: Entity<Host>,
     dialogs: Entity<dialogs::Host>,
+    whats_new: Entity<WhatsNew>,
     tips: Entity<Tips>,
     client: Option<Client>,
     artwork: Entity<Artwork>,
@@ -201,6 +203,7 @@ impl Shell {
         let player = cx.new(|_| PlayerBar::new(artwork.clone()));
         let now = player::install(cx);
         let pet = cx.new(|cx| PetView::new(window, cx));
+        let whats_new = whats_new::install(window, cx);
         let bar = cx.new(|cx| {
             WindowBar::new(
                 home.clone(),
@@ -282,6 +285,7 @@ impl Shell {
             toast,
             menus,
             dialogs,
+            whats_new,
             tips,
             client: None,
             artwork,
@@ -917,6 +921,7 @@ impl Render for Shell {
             .child(self.menus.clone().cached(player.clone()))
             .child(share::host(cx).cached(player.clone()))
             .child(self.dialogs.clone().cached(player.clone()))
+            .child(self.whats_new.clone().cached(player.clone()))
             .child(self.tips.clone().cached(player.clone()))
             .child(self.toast.clone().cached(player))
             .children({

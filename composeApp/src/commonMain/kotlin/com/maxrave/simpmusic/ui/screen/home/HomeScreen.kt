@@ -118,6 +118,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -129,6 +130,7 @@ import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.promo.WhatsNew
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
@@ -179,6 +181,9 @@ import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.PromoBanner
 import com.maxrave.simpmusic.ui.component.PromoBannerData
+import com.maxrave.simpmusic.ui.component.WhatsNewDialog
+import com.maxrave.simpmusic.ui.component.loadPicture
+import com.maxrave.simpmusic.ui.component.pictureRetry
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
 import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
@@ -229,6 +234,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.ktor.client.HttpClient
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -277,6 +283,9 @@ private const val BLOG_PROMO_KEY = "blog_promo_v1_seen"
 // stay free of other dialogs before the banner draws.
 private const val PROMO_SETTLE_MS = 1_000L
 private const val PROMO_CLEAR_MS = 400L
+
+// Home's tooltips give What's new this long to come up; without network it can take until there is some.
+private const val WHATS_NEW_TIPS_WAIT_MS = 10_000L
 
 // The height the first item lost with the old app bar (64dp + the 50dp chip row, now one 56dp row) and
 // the Welcome back row (81dp), which Home's top glow still has to cover.
@@ -443,6 +452,20 @@ fun HomeScreen(
     var promoClearFor by remember {
         mutableStateOf<PromoBannerData?>(null)
     }
+    var whatsNew by remember {
+        mutableStateOf<WhatsNew.Offer?>(null)
+    }
+    // Its first picture is here. Saveable with the page, so neither a rotation nor leaving Home starts it over.
+    var showWhatsNew by rememberSaveable {
+        mutableStateOf(false)
+    }
+    var whatsNewPage by rememberSaveable {
+        mutableIntStateOf(0)
+    }
+    // Until it is known to be seen, or has been gone through.
+    var whatsNewOwed by remember {
+        mutableStateOf(true)
+    }
 
     var topAppBarHeightPx by rememberSaveable {
         mutableIntStateOf(0)
@@ -517,12 +540,8 @@ fun HomeScreen(
             if (sharedViewModel.getString(BLOG_PROMO_KEY) != "true") {
                 showBlogPromoDialog = true
             }
-        } else if (openAppTime % 10 == 6 &&
-            openAppTime <= 46 &&
-            sharedViewModel.getString(FOOTGUNS_STAR_KEY) != "true"
-        ) {
-            // kotlin-footguns star prompt: 6, 16, 26, 36, 46 - one open after each review milestone,
-            // and clear of the share-lyrics (15, 45) and blog-promo (5) milestones
+        } else if (openAppTime == 6 && sharedViewModel.getString(FOOTGUNS_STAR_KEY) != "true") {
+            // kotlin-footguns star prompt: once in a version, never again after a star
             showFootgunsDialog = true
         } else {
             showReviewDialog = false
@@ -642,6 +661,11 @@ fun HomeScreen(
             // busy elsewhere), and a value written while Home is being left would not be saved.
             promoLaunchDecided = true
             snapshotFlow { openAppTime }.first { it > 0 }
+            // What's new always comes first, and this launch is its own, whether it can come up in it or not.
+            if (!sharedViewModel.isWhatsNewSeen()) {
+                Logger.i("Promo", "No banner: What's new has not been seen")
+                return@LaunchedEffect
+            }
             delay(PROMO_SETTLE_MS)
             sharedViewModel.isCheckingUpdate.first { !it }
             if (userStarted) {
@@ -680,6 +704,30 @@ fun HomeScreen(
             promoDecisionDone = true
         }
     }
+    // What's new waits for nothing but its entry and its first picture, and neither has a time limit.
+    val platformContext = LocalPlatformContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        snapshotFlow { openAppTime }.first { it > 0 }
+        if (sharedViewModel.isWhatsNewSeen()) {
+            whatsNewOwed = false
+            return@LaunchedEffect
+        }
+        val offer = sharedViewModel.whatsNew(language).filterNotNull().first()
+        whatsNew = offer
+        if (showWhatsNew) return@LaunchedEffect
+        // Nothing is asked for in the background. This runs again each time the app comes back to the front,
+        // and also after What's new has been gone through.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (showWhatsNew || !whatsNewOwed) return@repeatOnLifecycle
+            var attempt = 0
+            while (!loadPicture(platformContext, offer.pages.first().picture)) {
+                Logger.w("Promo", "First picture of ${offer.id} failed to load; trying again")
+                delay(pictureRetry(attempt++))
+            }
+            showWhatsNew = true
+        }
+    }
     // Everything that keeps the banner off screen: any other dialog (it waits its turn behind them),
     // Now Playing, and Home not being in front. On Desktop that only asks for a showing window: one
     // opened from a terminal or an IDE may start without focus, and the click that focuses it would
@@ -690,7 +738,27 @@ fun HomeScreen(
         )
     val promoBlocked = otherDialogOpen || nowPlayingOpen || !homeInFront
     val tipCoordinator = koinInject<FeatureTipCoordinator>()
-    val homeTipHold = !promoDecisionDone || promoBanner != null || otherDialogOpen
+    // What the user has opened over Home. The banner needs no such thing: a press puts it off.
+    val modalOpen by tipCoordinator.modalOpen.collectAsStateWithLifecycle()
+    val whatsNewBlocked = promoBlocked || modalOpen
+    // As for the banner: a moment with nothing in the way, so it never flashes between two dialogs.
+    var whatsNewClear by remember { mutableStateOf(false) }
+    LaunchedEffect(whatsNewBlocked, showWhatsNew) {
+        whatsNewClear = false
+        if (!whatsNewBlocked && showWhatsNew) {
+            delay(PROMO_CLEAR_MS)
+            whatsNewClear = true
+        }
+    }
+    val whatsNewUp = whatsNew?.takeIf { showWhatsNew && whatsNewClear && !whatsNewBlocked }
+    var tipsWaitForWhatsNew by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(WHATS_NEW_TIPS_WAIT_MS)
+        tipsWaitForWhatsNew = false
+    }
+    val homeTipHold =
+        !promoDecisionDone || promoBanner != null || otherDialogOpen || whatsNewUp != null ||
+            (whatsNewOwed && tipsWaitForWhatsNew)
     LaunchedEffect(homeTipHold) { tipCoordinator.setHold("home_promo", homeTipHold) }
     // It draws only once the banner has gone a moment unblocked since it was decided. The wait belongs
     // to that banner, so nothing left over from before it arrived can let it through early: it never
@@ -750,6 +818,26 @@ fun HomeScreen(
             onFailed = {
                 Logger.w("Promo", "Picture failed to load for ${banner.id}; closed without counting it")
                 promoBanner = null
+            },
+        )
+    }
+
+    whatsNewUp?.let { offer ->
+        LaunchedEffect(offer.id) {
+            Logger.i("Promo", "On screen: ${offer.id}")
+            Telemetry.event("promo", "id" to offer.id, "action" to "shown")
+        }
+        WhatsNewDialog(
+            offer = offer,
+            page = whatsNewPage,
+            onPage = { whatsNewPage = it },
+            onDone = { openChangelog ->
+                Logger.i("Promo", "Gone through: ${offer.id}")
+                Telemetry.event("promo", "id" to offer.id, "action" to if (openChangelog) "opened" else "closed")
+                showWhatsNew = false
+                whatsNewOwed = false
+                sharedViewModel.markWhatsNewSeen()
+                if (openChangelog) offer.changelog?.let { runCatching { openUrl(it) } }
             },
         )
     }

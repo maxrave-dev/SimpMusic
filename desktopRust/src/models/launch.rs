@@ -39,3 +39,25 @@ pub struct Promos {
     pub signed_in: bool,
     pub local_tracking: bool,
 }
+
+/// As long as it has not been `seen` no banner may come; there is no `offer` until the remote config has brought it.
+#[derive(Deserialize)]
+pub struct WhatsNew {
+    pub seen: bool,
+    pub offer: Option<Offer>,
+}
+
+/// What a release brought, page by page (WhatsNew.kt).
+#[derive(Deserialize)]
+pub struct Offer {
+    pub id: String,
+    pub changelog: Option<String>,
+    pub pages: Vec<NewsPage>,
+}
+
+/// What a page says is part of its picture; `title` is for screen readers.
+#[derive(Deserialize)]
+pub struct NewsPage {
+    pub picture: String,
+    pub title: String,
+}

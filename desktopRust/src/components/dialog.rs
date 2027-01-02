@@ -19,7 +19,7 @@
 
 use super::{
     button::{Button, ButtonKind},
-    overlay::{Content, Dismiss, Overlay, Timing},
+    overlay::{Content, Dismiss, Keypress, Overlay, Timing},
     progress::Progress,
     surface::Surface,
     text::Text,
@@ -50,6 +50,7 @@ pub struct Dialog {
     scrim: f32,
     label: Option<SharedString>,
     alert: bool,
+    keys: Option<Keypress>,
 }
 
 impl Dialog {
@@ -60,10 +61,19 @@ impl Dialog {
             scrim: 0.6,
             label: None,
             alert: false,
+            keys: None,
         }
     }
     pub fn open(mut self, open: bool) -> Self {
         self.layer.open = open;
+        self
+    }
+    /// Gets what is pressed on the keyboard while it is open, but for Escape.
+    pub fn on_key(
+        mut self,
+        keypress: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.keys = Some(Rc::new(keypress));
         self
     }
     pub fn on_dismiss(mut self, dismiss: impl Fn(&mut Window, &mut App) + 'static) -> Self {
@@ -111,6 +121,10 @@ impl RenderOnce for Dialog {
             .relative()
             .top(px(10. * (1. - frame.progress)))
             .children(content.as_ref().as_ref().map(|content| content()));
+        let frame = match self.keys {
+            Some(keys) => frame.keys(move |event, window, cx| keys(event, window, cx)),
+            None => frame,
+        };
         frame.modal(
             if self.alert {
                 gpui_kit::Role::AlertDialog

@@ -78,6 +78,11 @@ class FeatureTipCoordinator(
     // Child anchors can unregister before the layer is popped.
     private val visitsByLayer = mutableMapOf<Long, MutableSet<String>>()
     private var nextLayer = 1L
+
+    private val _modalOpen = MutableStateFlow(false)
+
+    /** Whether a sheet or a dialog the user opened stands over the page. */
+    val modalOpen: StateFlow<Boolean> = _modalOpen
     private val holds = mutableSetOf<String>()
 
     // Per screen ("home", "player", "menu"…): tips shown on this visit, and whether Skip ended it.
@@ -102,12 +107,14 @@ class FeatureTipCoordinator(
     fun pushLayer(modal: Boolean): Long {
         val id = nextLayer++
         layers[id] = modal
+        _modalOpen.value = layers.containsValue(true)
         pick()
         return id
     }
 
     fun popLayer(id: Long) {
         layers.remove(id)
+        _modalOpen.value = layers.containsValue(true)
         val visits = visitsByLayer.remove(id).orEmpty()
         anchors.entries.removeAll { it.value.layer == id }
         for (visit in visits) {

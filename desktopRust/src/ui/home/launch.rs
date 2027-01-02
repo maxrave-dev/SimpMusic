@@ -41,7 +41,7 @@ use crate::{
         nav::{self, Route},
         session::{self, Session},
         tips::{self, Hold},
-        usage,
+        usage, whats_new,
     },
 };
 use gpui_kit::*;
@@ -74,7 +74,7 @@ fn request(opened: i32, shares_lyrics: bool, blog_seen: bool, starred: bool) -> 
         Some(Request::ShareLyrics)
     } else if opened == 5 {
         (!blog_seen).then_some(Request::Blog)
-    } else if opened % 10 == 6 && opened <= 46 && !starred {
+    } else if opened == 6 && !starred {
         Some(Request::Footguns)
     } else {
         None
@@ -182,6 +182,9 @@ impl Launch {
         let window = self.window;
         self.deciding = cx.spawn(async move |launch, cx| {
             let timer = |cx: &AsyncApp, time| cx.background_executor().timer(time);
+            if !Self::has_seen_news(&launch, cx).await {
+                return;
+            }
             timer(cx, SETTLE).await;
             // A newer release goes first, however long looking for it takes.
             while launch
@@ -221,6 +224,49 @@ impl Launch {
                 timer(cx, LOOK).await;
             }
         });
+    }
+
+    /// What's new always comes before a banner. As long as it has not been seen, this start of the app is its own and no
+    /// banner is looked for, whether it can come up or not: this asks until it has what it shows.
+    async fn has_seen_news(launch: &WeakEntity<Self>, cx: &mut AsyncApp) -> bool {
+        let mut pause = Duration::from_secs(1);
+        loop {
+            let asked = launch.update(cx, |_, cx| {
+                Some(api::home::whats_new(
+                    &session::client(cx)?,
+                    &i18n::language(),
+                ))
+            });
+            // Without an answer nothing is known, least of all that it has been seen.
+            let answer = match asked {
+                Ok(Some(asked)) => asked.await.ok(),
+                Ok(None) => None,
+                Err(_) => return false,
+            };
+            if answer.as_ref().is_some_and(|answer| answer.seen) {
+                return true;
+            }
+            let goes_on = launch.update(cx, |launch, cx| {
+                let Some(answer) = answer else {
+                    return !session::is_over(cx);
+                };
+                let card = whats_new::card(cx);
+                if !std::mem::replace(&mut launch.decided, true) {
+                    card.update(cx, |card, cx| card.owe(cx));
+                    cx.notify();
+                }
+                let Some(offer) = answer.offer else {
+                    return !session::is_over(cx);
+                };
+                card.update(cx, |card, cx| card.offer(offer, cx));
+                false
+            });
+            if !matches!(goes_on, Ok(true)) {
+                return false;
+            }
+            cx.background_executor().timer(pause).await;
+            pause = (pause * 2).min(Duration::from_secs(60));
+        }
     }
 
     fn waits(cx: &App) -> bool {
@@ -520,11 +566,11 @@ mod tests {
             (6, Some(Request::Footguns)),
             (10, Some(Request::Review)),
             (15, Some(Request::ShareLyrics)),
-            (16, Some(Request::Footguns)),
+            (16, None),
             (30, Some(Request::Review)),
             (31, None),
             (45, Some(Request::ShareLyrics)),
-            (46, Some(Request::Footguns)),
+            (46, None),
             (50, Some(Request::Review)),
             (56, None),
             (60, Some(Request::ShareLyrics)),
@@ -540,6 +586,6 @@ mod tests {
         assert_eq!(request(15, true, false, false), None);
         assert_eq!(request(30, true, false, false), Some(Request::Review));
         assert_eq!(request(5, false, true, false), None);
-        assert_eq!(request(16, false, false, true), None);
+        assert_eq!(request(6, false, false, true), None);
     }
 }

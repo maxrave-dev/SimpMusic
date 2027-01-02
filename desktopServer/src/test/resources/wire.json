@@ -8002,6 +8002,50 @@
         "optional": [],
         "nullable": []
     },
+    "WhatsNewDto": {
+        "sample": {
+            "seen": true,
+            "offer": {
+                "id": "2026-12-25T10:00:00",
+                "changelog": "2026-12-25T10:00:00",
+                "pages": [
+                    {
+                        "picture": "2026-12-25T10:00:00",
+                        "title": "2026-12-25T10:00:00"
+                    }
+                ]
+            }
+        },
+        "optional": [],
+        "nullable": [
+            ".offer",
+            ".offer.changelog"
+        ]
+    },
+    "WhatsNewOfferDto": {
+        "sample": {
+            "id": "2026-12-25T10:00:00",
+            "changelog": "2026-12-25T10:00:00",
+            "pages": [
+                {
+                    "picture": "2026-12-25T10:00:00",
+                    "title": "2026-12-25T10:00:00"
+                }
+            ]
+        },
+        "optional": [],
+        "nullable": [
+            ".changelog"
+        ]
+    },
+    "WhatsNewPageDto": {
+        "sample": {
+            "picture": "2026-12-25T10:00:00",
+            "title": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
     "WithdrawLyricsDto": {
         "sample": {
             "id": "2026-12-25T10:00:00",

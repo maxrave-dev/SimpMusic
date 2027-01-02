@@ -23,7 +23,7 @@
 use super::{
     analytics::listener::Listener,
     screen::Screen,
-    shell_fixture::{Fixture, appearance, preferences},
+    shell_fixture::{Fixture, appearance, artwork, preferences},
 };
 use anyhow::{Context as _, Result, ensure};
 use gpui_kit::{
@@ -42,7 +42,7 @@ use simpmusic_desktop::{
 };
 use std::{
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -86,6 +86,7 @@ simpmusic --version
 
 pub fn run() -> Result<()> {
     one_after_another()?;
+    whats_new_before_any_banner()?;
     the_looks_of_the_dialogs()?;
     tips_one_by_one()?;
     tips_in_other_looks()?;
@@ -101,6 +102,12 @@ struct Told {
     banner: bool,
     /// Tips that have been seen, where there are to be any.
     tips: Option<Vec<&'static str>>,
+    /// The start after an update: What's new has not been seen, and a request of Home's own is due.
+    updated: bool,
+    /// That request was put off, which counts as another start.
+    put_off: AtomicBool,
+    /// Where pictures come from.
+    port: OnceLock<u16>,
 }
 
 /// Long enough for what opens, closes or slides to stand still.
@@ -125,17 +132,33 @@ impl Stage {
     fn new(size: (u32, u32), told: Told) -> Result<Self> {
         let (told, counted) = (Arc::new(told), Arc::new(Mutex::new(Vec::new())));
         let (server, events) = (told.clone(), counted.clone());
-        let (screen, fixture, _) = Screen::serving("raised", size, move |path, body| {
+        let (screen, fixture, port) = Screen::serving("raised", size, move |path, body| {
             let answer = match path {
+                "/launch/release" if server.updated => json!({"update":null}),
                 "/launch/release" => {
                     while !server.looked.load(Ordering::Acquire) {
                         thread::sleep(Duration::from_millis(5));
                     }
                     json!({"update":{"tagName":"v99.9.0","releaseTime":"2126-12-05T14:03:09Z","body":NOTES}})
                 }
+                "/home/launch/later" => {
+                    server.put_off.store(true, Ordering::Release);
+                    return Some(("204 No Content", Value::Null));
+                }
+                "/home/launch" if server.updated => {
+                    json!({"openAppTime":6 + i32::from(server.put_off.load(Ordering::Acquire)),"sharesLyrics":true,"blogSeen":true,"footgunsStarred":false,"logInAlert":false})
+                }
                 "/home/launch" => {
                     json!({"openAppTime":3,"sharesLyrics":true,"blogSeen":true,"footgunsStarred":true,"logInAlert":false})
                 }
+                path if path.starts_with("/home/whats-new?") && server.updated => {
+                    let port = *server.port.get()?;
+                    let pages: Vec<_> = (0..3)
+                        .map(|i| json!({"picture":artwork(port, i),"title":format!("Page {i}")}))
+                        .collect();
+                    json!({"seen":false,"offer":{"id":"whats-new","changelog":"https://example.com","pages":pages}})
+                }
+                path if path.starts_with("/home/whats-new") => json!({"seen":true,"offer":null}),
                 "/home/promos" if server.banner => {
                     let block = json!([{"id":"summer","image":{"en":"https://127.0.0.1:1/none.png"},"link":"https://example.com"}]);
                     json!({"promos":block.to_string(),"shown":null,"signedIn":false,"localTracking":true})
@@ -152,6 +175,7 @@ impl Stage {
             };
             Some(("200 OK", answer))
         })?;
+        let _ = told.port.set(port);
         let mut stage = Self {
             screen,
             fixture,
@@ -312,6 +336,63 @@ fn one_after_another() -> Result<()> {
     })?;
     ensure!(stage.events("screen").last() == Some(&json!({"screen":"library"})));
     ensure!(stage.events("library_tab")[0] == json!({"tab":"your_library"}));
+    Ok(())
+}
+
+/// What's new waits for Home's own request, and then it comes: page by page, and no banner in that start of the app.
+fn whats_new_before_any_banner() -> Result<()> {
+    let told = Told {
+        banner: true,
+        updated: true,
+        ..Told::default()
+    };
+    let mut stage = Stage::new(WIDE, told)?;
+    stage.up("footguns", true)?;
+    stage.settle()?;
+    ensure!(stage.screen.bounds("whats-new-card")?.is_none());
+    stage.answer("footguns", 0)?;
+    stage.up("footguns", false)?;
+    stage.screen.shown("whats-new-card")?;
+    stage.picture("whats-new-first")?;
+
+    // The right half goes on, the left one back, and the arrows do the same. The first page has none before it.
+    let card = stage.screen.bounds("whats-new-card")?.context("no card")?;
+    let low = card.bottom() - px(60.);
+    let (back, on) = (
+        point(card.left() + px(40.), low),
+        point(card.right() - px(40.), low),
+    );
+    stage.press(back)?;
+    stage.screen.shown("whats-new-next")?;
+    stage.press(on)?;
+    stage.screen.click("whats-new-next")?;
+    stage.screen.shown("whats-new-close")?;
+    stage.press(on)?;
+    stage.screen.shown("whats-new-close")?;
+    stage.press(back)?;
+    stage.screen.shown("whats-new-next")?;
+    stage.screen.update(|w, cx| w.press("right", cx))?;
+    stage.screen.shown("whats-new-close")?;
+    stage.picture("whats-new-last")?;
+
+    // Neither Escape nor a press beside it puts it away, only its own buttons.
+    stage.screen.update(|w, cx| w.press("escape", cx))?;
+    stage.press(point(px(20.), px(840.)))?;
+    stage.settle()?;
+    ensure!(stage.fixture.count("/home/whats-new/seen") == 0);
+    stage.screen.click("whats-new-close")?;
+    stage.screen.wait("it to be kept as seen", {
+        let fixture = stage.fixture.clone();
+        move |_| Ok(fixture.count("/home/whats-new/seen") == 1)
+    })?;
+    stage.settle()?;
+    stage.settle()?;
+    ensure!(stage.screen.bounds("whats-new-card")?.is_none());
+    ensure!(stage.fixture.count("/home/promos") == 0);
+    ensure!(
+        stage.events("promo")
+            == ["shown", "closed"].map(|action| json!({"id":"whats-new","action":action}))
+    );
     Ok(())
 }
 

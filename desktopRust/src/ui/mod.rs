@@ -42,4 +42,5 @@ pub mod tips;
 pub mod title_bar;
 mod usage;
 pub mod video;
+mod whats_new;
 pub mod window_bar;

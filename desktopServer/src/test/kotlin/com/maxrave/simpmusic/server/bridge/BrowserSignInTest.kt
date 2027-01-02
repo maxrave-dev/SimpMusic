@@ -65,9 +65,9 @@ class BrowserSignInTest {
     private val accounts =
         fake<AccountRepository> { name, arguments ->
             when (name) {
-                "getUsedGoogleAccount" -> flow { emit(account) }
+                "getUsedGoogleAccount" -> flow<GoogleAccountEntity> { emit(account) }
                 "getYouTubeAccount" -> flowOf(opened)
-                "insertGoogleAccount" -> flow { emit(1L.also { account = arguments[0] as GoogleAccountEntity }) }
+                "insertGoogleAccount" -> flow<Long> { emit(1L.also { account = arguments[0] as GoogleAccountEntity }) }
                 else -> error(name)
             }
         }

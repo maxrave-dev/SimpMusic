@@ -22,7 +22,7 @@
 use super::{Client, Request};
 use crate::models::{
     chart::{Chart, Regions},
-    launch::{Launch, Promos},
+    launch::{Launch, Promos, WhatsNew},
 };
 use serde_json::{Value, json};
 
@@ -56,6 +56,14 @@ pub fn share_lyrics(client: &Client, name: Option<&str>, email: Option<&str>) ->
         "/home/launch/share-lyrics",
         &json!({ "name": name, "email": email }),
     )
+}
+
+pub fn whats_new(client: &Client, language: &str) -> Request<WhatsNew> {
+    client.get("/home/whats-new", &[("language", language)])
+}
+
+pub fn whats_new_seen(client: &Client) -> Request<()> {
+    client.post("/home/whats-new/seen", &Value::Null)
 }
 
 pub fn promos(client: &Client) -> Request<Promos> {

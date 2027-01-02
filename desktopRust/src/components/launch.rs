@@ -16,21 +16,22 @@
  * Violations will be reported, including DMCA takedown notices to the
  * hosting service or app store.
  */
-//! What Home's dialogs at a start of the app hold (ReviewDialog.kt, FootgunsStarDialog.kt, PromoBanner.kt).
+//! What Home's dialogs at a start of the app hold (ReviewDialog.kt, FootgunsStarDialog.kt, PromoBanner.kt,
+//! WhatsNewDialog.kt).
 
 use super::{
-    button::Clickable, checkbox::Checkbox, icon_button::IconButton, take_click, text::Text,
-    text_field::OutlinedTextField,
+    Click, button::Clickable, checkbox::Checkbox, icon_button::IconButton, over_picture,
+    state_shape, states::LoadingIndicator, take_click, text::Text, text_field::OutlinedTextField,
 };
 use crate::{
     artwork::{Artwork, Picture},
     effects,
-    icons::Icon,
+    icons::{Icon, icon},
     t,
-    theme::{Theme, color::SEED, metrics::DIALOG_RADIUS, motion::Motion, typography::Role},
+    theme::{self, Theme, color::SEED, metrics::DIALOG_RADIUS, motion::Motion, typography::Role},
 };
 use gpui_kit::{
-    base::{Button as Behavior, LayoutDirection, motion::spring},
+    base::{Button as Behavior, LayoutDirection, TestSupportExt as _, motion::spring},
     prelude::*,
     *,
 };
@@ -351,9 +352,228 @@ impl RenderOnce for PromoBanner {
     }
 }
 
+/// The page a step from `page` leads to, and none past either end.
+pub fn turned(page: usize, pages: usize, onward: bool) -> Option<usize> {
+    let to = if onward {
+        page + 1
+    } else {
+        page.checked_sub(1)?
+    };
+    (to < pages).then_some(to)
+}
+
+/// What a release brought, a picture a page, in the banner's frame. The right half goes on and the left half back.
+/// There is no way past it but the two buttons of the last page.
+#[derive(IntoElement)]
+pub struct WhatsNewCard {
+    pub artwork: Entity<Artwork>,
+    pub picture: SharedString,
+    /// For screen readers: what a page says is part of its picture.
+    pub title: SharedString,
+    pub page: usize,
+    pub pages: usize,
+    pub has_changelog: bool,
+    /// Keeps the keyboard with the card when the button that had it goes.
+    pub focus: FocusHandle,
+    pub turn: Rc<dyn Fn(usize, &mut Window, &mut App)>,
+    /// Told whether the changelog was asked for.
+    pub done: Rc<dyn Fn(bool, &mut Window, &mut App)>,
+}
+
+impl RenderOnce for WhatsNewCard {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // Where the 720 by 1280 pictures leave room, and the ink and the paper they are drawn in.
+        let width = PromoBanner::width(window.viewport_size());
+        let height = width * 16. / 9.;
+        let edge = width * 56. / 720.;
+        let (ink, paper): (Hsla, Hsla) = (rgb(0x121214).into(), rgb(0xf2f1ed).into());
+        let (page, pages) = (self.page, self.pages);
+        let is_here = self.artwork.update(cx, |art, cx| {
+            art.original(&self.picture, window, cx).is_some()
+        });
+
+        let half = |onward: bool| {
+            let turn = self.turn.clone();
+            div()
+                .id(if onward {
+                    "whats-new-on"
+                } else {
+                    "whats-new-back"
+                })
+                .test_support()
+                .flex_1()
+                .h_full()
+                .when_some(turned(page, pages, onward), |half, to| {
+                    half.cursor_pointer()
+                        .on_click(move |_, window, cx| turn(to, window, cx))
+                        // The Next button says the other one already.
+                        .when(!onward, |half| {
+                            half.role(gpui_kit::Role::Button).aria_label(t!(previous))
+                        })
+                })
+        };
+        let dots: Vec<_> = (0..pages)
+            .map(|index| {
+                let is_current = index == page;
+                let across = spring(
+                    ElementId::from(("whats-new-dot", index)),
+                    if is_current { 16. } else { 6. },
+                    Motion::Default.spring(),
+                    window,
+                    cx,
+                );
+                div()
+                    .w(px(across))
+                    .h(px(6.))
+                    .rounded_full()
+                    .bg(paper.opacity(if is_current { 1. } else { 0.38 }))
+            })
+            .collect();
+
+        let mut button = |id: &'static str, label: &'static str, filled: bool, click: Click| {
+            let content = if filled { ink } else { paper };
+            let face = div()
+                .relative()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .min_h(px(32.))
+                .px(px(14.))
+                .rounded_full()
+                .bg(paper.opacity(if filled { 1. } else { 0. }))
+                .when(!filled, |face| {
+                    face.child(
+                        state_shape(16.)
+                            .border_1()
+                            .border_color(paper.opacity(0.45)),
+                    )
+                })
+                .child(
+                    Text::new(label)
+                        .role(Role::TitleSmall)
+                        .color(content)
+                        .lines(1),
+                )
+                // Close leads nowhere.
+                .children(
+                    (id != "whats-new-close").then(|| icon(Icon::ArrowForward, 16., content)),
+                );
+            // A press on it is none on the half beneath.
+            over_picture(
+                Clickable {
+                    id: id.into(),
+                    label: label.into(),
+                    face,
+                    ink: content,
+                    radius: 16.,
+                    dense: false,
+                    disabled: false,
+                    glass: false,
+                    checked: None,
+                    click: Some(click),
+                }
+                .render(window, cx),
+            )
+        };
+        let buttons = if let Some(to) = turned(page, pages, true) {
+            let turn = self.turn.clone();
+            vec![button(
+                "whats-new-next",
+                t!(next),
+                true,
+                Box::new(move |_, window, cx| turn(to, window, cx)),
+            )]
+        } else {
+            let (changelog, close) = (self.done.clone(), self.done.clone());
+            let changelog = self.has_changelog.then(|| {
+                button(
+                    "whats-new-changelog",
+                    t!(full_changelog),
+                    true,
+                    Box::new(move |_, window, cx| changelog(true, window, cx)),
+                )
+            });
+            let close = button(
+                "whats-new-close",
+                t!(customactivityoncrash_error_activity_error_details_close),
+                !self.has_changelog,
+                Box::new(move |_, window, cx| close(false, window, cx)),
+            );
+            changelog.into_iter().chain([close]).collect()
+        };
+
+        let card = div()
+            .id("whats-new-card")
+            .test_support()
+            .track_focus(&self.focus)
+            .relative()
+            .w(px(width))
+            .h(px(height))
+            .rounded(px(DIALOG_RADIUS))
+            .overflow_hidden()
+            .bg(ink)
+            .child(
+                div()
+                    .id("whats-new-page")
+                    .absolute()
+                    .inset_0()
+                    .role(gpui_kit::Role::Image)
+                    .aria_label(self.title)
+                    .child(
+                        Picture::Remote(self.artwork, self.picture)
+                            .paint(("whats-new-picture", page), DIALOG_RADIUS)
+                            .bare()
+                            .fade(0.2),
+                    ),
+            )
+            .when(!is_here, |card| {
+                card.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(LoadingIndicator::new("whats-new-loading")),
+                )
+            })
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .child(half(false))
+                    .child(half(true)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(height * 81. / 1280. - 3.))
+                    .right(px(edge))
+                    .flex()
+                    .gap(px(5.))
+                    .children(dots),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(px(edge))
+                    .right(px(edge))
+                    // A button is 48 high to the touch and 32 to the eye.
+                    .top(px(height * 507. / 1280. - 8.))
+                    .flex()
+                    .flex_wrap()
+                    .gap_x(px(6.))
+                    .children(buttons),
+            );
+        // It is dark in every theme.
+        theme::scoped(Theme::current(cx).force_dark(), card)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::PromoBanner;
+    use super::{PromoBanner, turned};
     use gpui_kit::{px, size};
 
     #[test]
@@ -362,5 +582,15 @@ mod tests {
         assert_eq!(width(1500., 860.), 360.);
         assert_eq!(width(700., 900.), 320.);
         assert_eq!(width(1000., 700.), 315.);
+    }
+
+    #[test]
+    fn a_step_leads_to_the_page_beside_and_never_out() {
+        assert_eq!(turned(0, 9, true), Some(1));
+        assert_eq!(turned(0, 9, false), None);
+        assert_eq!(turned(7, 9, true), Some(8));
+        assert_eq!(turned(8, 9, true), None);
+        assert_eq!(turned(8, 9, false), Some(7));
+        assert_eq!(turned(0, 1, true), None);
     }
 }

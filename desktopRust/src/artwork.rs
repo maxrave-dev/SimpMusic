@@ -406,6 +406,16 @@ impl Artwork {
             .unwrap_or(exact)
     }
 
+    /// Lets a picture that could not be had be asked for again, whatever it was wanted for.
+    pub(crate) fn retry(&mut self, url: &str, cx: &mut App) {
+        let again: HashSet<String> = (self.failed.iter())
+            .filter(|key| (key.split_once(' ')).is_some_and(|(_, address)| address == url))
+            .cloned()
+            .collect();
+        self.failed.retain(|key| !again.contains(key));
+        self.ask_again(&again, cx);
+    }
+
     /// Nothing more will come for this picture at this size: it is here, or it cannot be had.
     pub(crate) fn settled(&self, url: &str, width: u32, height: u32) -> bool {
         let key = format!("{width}x{height} {url}");

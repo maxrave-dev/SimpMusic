@@ -230,6 +230,7 @@ impl Told {
                 self.opened = 31;
                 Value::Null
             }
+            "/home/whats-new" => json!({"seen":true,"offer":null}),
             "/home/promos" => {
                 json!({"promos":self.promos.to_string(),"shown":self.shown,"signedIn":self.signed_in,"localTracking":self.tracking})
             }

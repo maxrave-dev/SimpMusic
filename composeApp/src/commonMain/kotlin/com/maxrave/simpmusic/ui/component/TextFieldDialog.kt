@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.maxrave.simpmusic.ui.theme.SheetTheme
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.ui.tips.TipLayer
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
@@ -53,29 +54,32 @@ fun TextFieldDialog(
 ) {
     var value by rememberSaveable { mutableStateOf(initialValue) }
     SheetTheme {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(text = title, style = typo().titleSmall) },
-            text = {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    singleLine = true,
-                    textStyle = typo().bodyMedium,
-                    label = label?.let { { Text(text = it) } },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { onConfirm(value.trim()) }, enabled = value.isNotBlank()) {
-                    Text(text = confirmText, color = LocalContentColor.current)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(Res.string.cancel), color = LocalContentColor.current)
-                }
-            },
-        )
+        // A layer like a sheet: whatever comes up on its own waits until it is closed.
+        TipLayer {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(text = title, style = typo().titleSmall) },
+                text = {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { value = it },
+                        singleLine = true,
+                        textStyle = typo().bodyMedium,
+                        label = label?.let { { Text(text = it) } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { onConfirm(value.trim()) }, enabled = value.isNotBlank()) {
+                        Text(text = confirmText, color = LocalContentColor.current)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(text = stringResource(Res.string.cancel), color = LocalContentColor.current)
+                    }
+                },
+            )
+        }
     }
 }

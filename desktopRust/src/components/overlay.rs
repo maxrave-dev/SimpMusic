@@ -28,7 +28,7 @@ use std::{
 
 pub(crate) type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
 pub(crate) type Content = Rc<dyn Fn() -> AnyElement>;
-type Keypress = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
+pub(super) type Keypress = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
 
 #[derive(Clone, Default)]
 pub struct Anchor(Rc<Cell<Option<Bounds<Pixels>>>>);

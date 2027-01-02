@@ -88,13 +88,13 @@ class SignInRefusedTest {
             when (name) {
                 "signInRefused" -> refused
                 "isYouTubeSessionValid" ->
-                    flow {
+                    flow<Resource<Boolean>> {
                         if (arguments[0] == "new") delay(newTakesMs)
                         emit(if (arguments[0] == "new") Resource.Success(true) else oldWorks)
                     }
-                "getUsedGoogleAccount" -> flow { emit(account) }
+                "getUsedGoogleAccount" -> flow<GoogleAccountEntity> { emit(account) }
                 "getYouTubeAccount" -> flowOf(Resource.Success(AccountInfo(name = "", email = "@me", thumbnails = emptyList())))
-                "insertGoogleAccount" -> flow { emit(1L.also { account = arguments[0] as GoogleAccountEntity }) }
+                "insertGoogleAccount" -> flow<Long> { emit(1L.also { account = arguments[0] as GoogleAccountEntity }) }
                 else -> error(name)
             }
         }
