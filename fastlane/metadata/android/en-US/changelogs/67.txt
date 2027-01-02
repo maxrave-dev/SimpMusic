@@ -1,0 +1,15 @@
+New:
+- New Desktop app in Rust, far less memory
+- Wear OS app, Siri on iPhone
+- Talk to SimpMusic: an AI agent in the app
+- Speed dial on Home, a queue like Spotify's
+- Cast to DLNA, Sonos and FCast
+- AutoMix on the beat, Libre.fm and teal.fm
+- Android Auto: pinned playlists
+Improved:
+- Notice when your YouTube sign-in expires
+- List of failed downloads
+Fixed:
+- Songs without sound on Android
+- Cast stopping after one song
+- Songs missing from sorted playlists

@@ -331,8 +331,6 @@
     <string name="play_video_instead_of_audio_warning">Ця дія видалить кеш плеєра. Продовжити?</string>
     <string name="quality_video">Якість відео</string>
     <string name="add_to_queue">Додати до черги</string>
-    <string name="add_to_queue_disabled_radio">Додати до черги (вимкнено, поки відтворюється радіо чи мікс)</string>
-    <string name="add_to_queue_disabled_endless">Додати до черги (вимкнено, коли ввімкнено нескінченну чергу)</string>
     <string name="download_disabled_live">Завантажити (вимкнуто для прямих трансляцій)</string>
     <string name="added_to_queue">Додано до черги</string>
     <string name="new_release">Новинки</string>
@@ -521,7 +519,6 @@
     <string name="lyrics_provider_lrc">Тексти пісень надано LRCLIB</string>
     <string name="sync_first">Спочатку синхронізуйте цей список відтворення з YouTube Music</string>
     <string name="endless_queue">Нескінченна черга</string>
-    <string name="continue_playing">Продовжити грати</string>
     <string name="continue_playing_endless_subtitle">Автоматично додавати подібні пісні коли черга закінчується</string>
     <string name="do_not_show_again">Більше не показувати</string>
     <string name="auto_check_for_update">Автоматично перевіряти оновлення</string>
@@ -568,7 +565,6 @@
     <string name="ai_api_key">Ваш ключ API</string>
     <string name="invalid_api_key">Невірний ключ API</string>
     <string name="custom_ai_model_id">Користувальницький ідентифікатор AI моделі</string>
-    <string name="default_models">Стандартні моделі - це "gemini-2.0-flash-lite" та "gpt-4o"</string>
     <string name="invalid">Некоректний</string>
     <string name="ai_model_id_required">Обов'язково для цього постачальника</string>
     <string name="default_model_kilo">Модель за замовчуванням — "kilo-auto/free"</string>

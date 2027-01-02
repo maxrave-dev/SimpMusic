@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -123,7 +143,6 @@ import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
-import com.maxrave.simpmusic.ui.component.ShimmerSearchItem
 import com.maxrave.simpmusic.ui.component.SimpMusicChartButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
@@ -144,6 +163,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SearchScreenUIState
 import com.maxrave.simpmusic.viewModel.SearchType
@@ -264,8 +284,9 @@ fun SearchScreen(
     var currentPlaceholderIndex by remember { mutableIntStateOf(0) }
 
     // Animate placeholder - pause when focused
-    LaunchedEffect(isFocused) {
-        while (!isFocused) {
+    val isCovered = LocalPageCovered.current
+    LaunchedEffect(isFocused, isCovered) {
+        while (!isFocused && !isCovered) {
             delay(3000) // Change every 3 seconds
             currentPlaceholderIndex = (currentPlaceholderIndex + 1) % placeholderTexts.size
         }
@@ -346,26 +367,31 @@ fun SearchScreen(
         }
     }
 
+    // Every song a search found, whichever chip it was picked under.
+    fun shownSongs(): List<Track> =
+        with(searchScreenState) { searchAllResult + searchSongsResult + searchVideosResult }.mapNotNull {
+            (it as? SongsResult)?.toTrack() ?: (it as? VideosResult)?.toTrack()
+        }
     if (showSelectionSheet) {
         val selectedIds = selectionState.selected.toList()
         SelectedSongsBottomSheet(
             count = selectedIds.size,
             onDismiss = { showSelectionSheet = false },
             onPlayNext = {
-                selectionViewModel.playNext(selectedIds)
+                selectionViewModel.playNext(selectedIds, shownSongs())
                 selectionState.exit()
             },
             onAddToQueue = {
-                selectionViewModel.addToQueue(selectedIds)
+                selectionViewModel.addToQueue(selectedIds, shownSongs())
                 selectionState.exit()
             },
             onAddToPlaylist = { showSelectionAddToPlaylist = true },
             onDownload = {
-                selectionViewModel.download(selectedIds)
+                selectionViewModel.download(selectedIds, shownSongs())
                 selectionState.exit()
             },
             onAddToFavorite = {
-                selectionViewModel.addToFavorite(selectedIds)
+                selectionViewModel.addToFavorite(selectedIds, shownSongs())
                 selectionState.exit()
             },
         )
@@ -379,7 +405,7 @@ fun SearchScreen(
             listYouTubePlaylist = emptyList(),
             onDismiss = { showSelectionAddToPlaylist = false },
             onClick = { playlist ->
-                selectionViewModel.addToPlaylist(playlist.id, selectedIds)
+                selectionViewModel.addToPlaylist(playlist.id, selectedIds, shownSongs())
                 selectionState.exit()
             },
             onYTPlaylistClick = {},
@@ -787,19 +813,7 @@ fun SearchScreen(
                             Crossfade(targetState = uiState) { uiState ->
                                 when (uiState) {
                                     is SearchScreenUIState.Loading -> {
-                                        // Loading state — same top inset as the results list, or
-                                        // the first shimmer row hides behind the bar and chips.
-                                        LazyColumn(
-                                            contentPadding =
-                                                PaddingValues(
-                                                    top = searchBarHeight,
-                                                    bottom = 10.dp,
-                                                ),
-                                        ) {
-                                            items(10) {
-                                                ShimmerSearchItem()
-                                            }
-                                        }
+                                        CenterLoadingBox(Modifier.fillMaxSize().padding(top = searchBarHeight))
                                     }
 
                                     is SearchScreenUIState.Success -> {
@@ -1185,14 +1199,16 @@ fun SearchScreen(
                             }
                         } else if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                             // An empty field offers song recognition instead (Android and iOS).
-                            IconButton(
-                                modifier = Modifier.clip(CircleShape),
-                                onClick = { showRecognition = true },
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.GraphicEq,
-                                    contentDescription = stringResource(Res.string.recognize_song),
-                                )
+                            FeatureTip("search_recognize") {
+                                IconButton(
+                                    modifier = Modifier.clip(CircleShape),
+                                    onClick = { showRecognition = true },
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.GraphicEq,
+                                        contentDescription = stringResource(Res.string.recognize_song),
+                                    )
+                                }
                             }
                         }
                     },
@@ -1216,25 +1232,27 @@ fun SearchScreen(
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.
                 AnimatedVisibility(visible = searchUIType == SearchUIType.SEARCH_RESULTS) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .horizontalScroll(chipRowState)
-                                .padding(top = 10.dp)
-                                .padding(horizontal = 12.dp),
-                    ) {
-                        SearchType.entries.forEach { id ->
-                            val isSelected = id == searchScreenState.searchType
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Chip(
-                                isAnimated = uiState is SearchScreenUIState.Loading,
-                                isSelected = isSelected,
-                                text = stringResource(id.toStringRes()),
-                                backdrop = chipBackdrop,
-                            ) {
-                                searchViewModel.setSearchType(id)
+                    FeatureTip("search_filters") {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .horizontalScroll(chipRowState)
+                                    .padding(top = 10.dp)
+                                    .padding(horizontal = 12.dp),
+                        ) {
+                            SearchType.entries.forEach { id ->
+                                val isSelected = id == searchScreenState.searchType
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Chip(
+                                    isAnimated = uiState is SearchScreenUIState.Loading,
+                                    isSelected = isSelected,
+                                    text = stringResource(id.toStringRes()),
+                                    backdrop = chipBackdrop,
+                                ) {
+                                    searchViewModel.setSearchType(id)
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
                             }
-                            Spacer(modifier = Modifier.width(4.dp))
                         }
                     }
                 }

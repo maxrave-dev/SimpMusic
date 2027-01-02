@@ -1,11 +1,34 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.Config.REMOVED_SONG_DATE_TIME
+import com.maxrave.data.library.LibraryEdits
+import com.maxrave.data.library.PlaylistWords
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.analytics.ListeningSession
+import com.maxrave.domain.data.model.analytics.SessionSong
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
@@ -16,6 +39,7 @@ import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.REPLAY_MIX_PLAYLIST_ID
 import com.maxrave.domain.utils.toArrayListTrack
+import com.maxrave.domain.utils.loadReplayMixSongs
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -23,8 +47,10 @@ import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -34,17 +60,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
 import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.added_local_playlist
+import simpmusic.composeapp.generated.resources.added_to_playlist
+import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.removed_download
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
 import com.maxrave.domain.data.entities.PendingDownloadEntity
+import com.maxrave.domain.data.model.browse.album.Track
 import kotlinx.coroutines.flow.combine
 
 class LibraryDynamicPlaylistViewModel(
@@ -52,6 +83,7 @@ class LibraryDynamicPlaylistViewModel(
     private val artistRepository: ArtistRepository,
     private val analyticsRepository: AnalyticsRepository,
     private val cacheRepository: CacheRepository,
+    private val libraryEdits: LibraryEdits,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
 
@@ -110,6 +142,26 @@ class LibraryDynamicPlaylistViewModel(
     private val _listReplayMixSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listReplayMixSong: StateFlow<List<SongEntity>> get() = _listReplayMixSong
 
+    /** One listening session of the list, with the covers that stand for it. */
+    data class SessionItem(
+        val session: ListeningSession,
+        val covers: List<String>,
+    )
+
+    /** The listening sessions of a period, newest first; loaded once a route names the period. */
+    private val _listSession: MutableStateFlow<List<SessionItem>> = MutableStateFlow(emptyList())
+    val listSession: StateFlow<List<SessionItem>> get() = _listSession
+
+    /** One session's songs in the order they were first heard. */
+    data class SessionSongs(
+        val start: LocalDateTime,
+        val end: LocalDateTime,
+        val songs: List<Pair<SessionSong, SongEntity>>,
+    )
+
+    private val _sessionSongs: MutableStateFlow<SessionSongs?> = MutableStateFlow(null)
+    val sessionSongs: StateFlow<SessionSongs?> get() = _sessionSongs
+
     /** What the card at the top of Downloaded shows: downloads running, paused, failed. */
     data class DownloadStatus(
         val active: Int = 0,
@@ -120,11 +172,19 @@ class LibraryDynamicPlaylistViewModel(
     private val _downloadStatus = MutableStateFlow(DownloadStatus())
     val downloadStatus: StateFlow<DownloadStatus> get() = _downloadStatus
 
+    /** The songs behind the card's failed count. */
+    private val _failedDownloads = MutableStateFlow<List<Track>>(emptyList())
+    val failedDownloads: StateFlow<List<Track>> get() = _failedDownloads
+
     init {
         getFavoriteSong()
         getFollowedArtist()
         getMostPlayedSong()
         getDownloadedSong()
+        whenAgentSaves {
+            getFavoriteSong()
+            getFollowedArtist()
+        }
         viewModelScope.launch {
             combine(songRepository.getPendingDownloads(), downloadUtils.downloadTask) { pending, tasks ->
                 val pausedIds = pending.filter { it.reason == PendingDownloadEntity.PAUSED }.mapTo(HashSet()) { it.videoId }
@@ -146,6 +206,9 @@ class LibraryDynamicPlaylistViewModel(
                 )
             }.collect { _downloadStatus.value = it }
         }
+        viewModelScope.launch {
+            songRepository.getFailedDownloads().collect { _failedDownloads.value = it }
+        }
     }
 
     fun pauseAllDownloads() {
@@ -156,8 +219,13 @@ class LibraryDynamicPlaylistViewModel(
         viewModelScope.launch { downloadUtils.resumeAll() }
     }
 
-    fun retryFailedDownloads() {
-        viewModelScope.launch { downloadUtils.retryFailed() }
+    /** Null: every one that failed. */
+    fun retryFailedDownloads(videoIds: Set<String>? = null) {
+        viewModelScope.launch { downloadUtils.retryFailed(videoIds) }
+    }
+
+    fun cancelFailedDownloads(videoIds: Set<String>) {
+        viewModelScope.launch { downloadUtils.cancelFailed(videoIds) }
     }
 
     private fun getFavoriteSong() {
@@ -264,6 +332,90 @@ class LibraryDynamicPlaylistViewModel(
     fun getReplayMixSong() {
         viewModelScope.launch {
             _listReplayMixSong.value = loadReplayMixSongs(analyticsRepository, songRepository)
+        }
+    }
+
+    fun getListeningSessions(period: LibraryDynamicPlaylistType.Sessions) {
+        viewModelScope.launch {
+            // The same end AnalyticsViewModel counts to, or the list would not hold what the figure says.
+            val end = if (period.dayRange == null) period.end.endOfDayInclusive() else period.end.atTime(23, 59, 59)
+            val sessions = analyticsRepository.getListeningSessions(period.start.atTime(0, 0), end)
+            val covers =
+                songRepository
+                    .getSongsByListVideoId(sessions.flatMap { it.coverSongs }.distinct())
+                    .first()
+                    .associate { it.videoId to it.thumbnails }
+            _listSession.value = sessions.map { session -> SessionItem(session, session.coverSongs.mapNotNull { covers[it] }) }
+        }
+    }
+
+    fun getSession(session: LibraryDynamicPlaylistType.Session) {
+        viewModelScope.launch {
+            val found = analyticsRepository.getListeningSessions(session.firstPlay, session.lastPlay).firstOrNull() ?: return@launch
+            val songs =
+                songRepository
+                    .getSongsByListVideoId(found.songs.map { it.videoId })
+                    .first()
+                    .associateBy { it.videoId }
+            _sessionSongs.value =
+                SessionSongs(
+                    start = found.start,
+                    end = found.end,
+                    songs = found.songs.mapNotNull { heard -> songs[heard.videoId]?.let { heard to it } },
+                )
+        }
+    }
+
+    /** From the song at [index] on. */
+    fun playSession(
+        index: Int,
+        name: String,
+    ) {
+        playFrom(songsOfSession(), index, name)
+    }
+
+    fun shuffleSession(name: String) {
+        playFrom(songsOfSession().shuffled(), 0, name)
+    }
+
+    private fun songsOfSession(): List<SongEntity> = _sessionSongs.value?.songs.orEmpty().map { it.second }
+
+    private fun playFrom(
+        songs: List<SongEntity>,
+        index: Int,
+        name: String,
+    ) {
+        val first = songs.getOrNull(index)?.toTrack() ?: return
+        setQueueData(
+            QueueData.Data(
+                listTracks = songs.toArrayListTrack(),
+                firstPlayedTrack = first,
+                playlistId = null,
+                playlistName = name,
+                playlistType = PlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(first, Config.PLAYLIST_CLICK, index)
+    }
+
+    fun saveSession(title: String) {
+        val ids = songsOfSession().map { it.videoId }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            // To its end even when the screen is left, or the playlist would hold only the songs added so far.
+            withContext(NonCancellable) {
+                try {
+                    val added = getString(Res.string.added_to_playlist)
+                    val playlistId = libraryEdits.createPlaylist(title, getString(Res.string.added_local_playlist))
+                    libraryEdits
+                        .add(playlistId, libraryEdits.songsOf(ids), PlaylistWords(done = added, onYouTube = added, failed = getString(Res.string.error)))
+                        .collect()
+                    makeToast(getString(Res.string.added_local_playlist))
+                } catch (failure: LibraryEdits.PlaylistNotCreated) {
+                    makeToast(failure.message)
+                }
+            }
         }
     }
 
@@ -430,34 +582,6 @@ class LibraryDynamicPlaylistViewModel(
         private const val MONTHLY_RECAP_LIMIT = 50
     }
 }
-
-/**
- * The local Replay Mix: the songs played most in the last [REPLAY_MIX_WEEK_DAYS] days, then the
- * songs of the last [REPLAY_MIX_MONTH_DAYS] days not already in it, up to [REPLAY_MIX_LIMIT]. Both
- * windows end at midnight today, so the list stays the same all day and changes once a day. Used by
- * the Replay Mix list and by the card in Library that previews it, so the two always agree.
- */
-internal suspend fun loadReplayMixSongs(
-    analyticsRepository: AnalyticsRepository,
-    songRepository: SongRepository,
-): List<SongEntity> {
-    val today = now().date
-    val end = today.atTime(0, 0)
-    val ranked =
-        listOf(REPLAY_MIX_WEEK_DAYS, REPLAY_MIX_MONTH_DAYS).flatMap { days ->
-            analyticsRepository
-                .queryTopPlayedSongsInRange(today.minus(days, DateTimeUnit.DAY).atTime(0, 0), end)
-                .first()
-        }
-    val ids = ranked.map { it.videoId }.distinct()
-    if (ids.isEmpty()) return emptyList()
-    // Keeps the ranking order and drops songs whose row is gone.
-    return songRepository.getSongsByListVideoId(ids).first().take(REPLAY_MIX_LIMIT)
-}
-
-private const val REPLAY_MIX_WEEK_DAYS = 7
-private const val REPLAY_MIX_MONTH_DAYS = 30
-private const val REPLAY_MIX_LIMIT = 100
 
 /**
  * Songs the player cache holds in full and that are not downloaded, last played first — the

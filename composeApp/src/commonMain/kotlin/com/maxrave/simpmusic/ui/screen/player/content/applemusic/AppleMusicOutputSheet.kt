@@ -1,5 +1,41 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.player.content.applemusic
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.maxrave.domain.mediaservice.player.OutputSwitcher
+import com.maxrave.domain.mediaservice.player.RemoteKind
+import com.maxrave.domain.mediaservice.player.RemoteOutputs
+import com.maxrave.simpmusic.expect.ui.rememberLocalNetworkPermission
+import org.jetbrains.compose.resources.StringResource
+import org.koin.compose.koinInject
+import simpmusic.composeapp.generated.resources.cast_local_network_denied
+import simpmusic.composeapp.generated.resources.cast_protocol_dlna
+import simpmusic.composeapp.generated.resources.cast_protocol_fcast
+import simpmusic.composeapp.generated.resources.cast_protocol_google
+import simpmusic.composeapp.generated.resources.cast_protocol_sonos
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -7,6 +43,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +65,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +100,6 @@ import com.maxrave.simpmusic.ui.theme.SheetTheme
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.audio_output
 import simpmusic.composeapp.generated.resources.audio_output_airplay_bluetooth
@@ -126,6 +162,24 @@ internal fun AppleMusicOutputSheet(
         val localDensity = LocalDensity.current
         // Scanning for receivers only while this is open: discovery keeps the radio busy.
         val cast = rememberCastReceivers(discover = true)
+        // DLNA, Sonos and FCast, looked for on the home network while the sheet is open.
+        val switcher = koinInject<OutputSwitcher>()
+        val lanDevices by RemoteOutputs.lanDevices.collectAsState()
+        val localNetwork = rememberLocalNetworkPermission()
+        var localNetworkDenied by remember { mutableStateOf(false) }
+        DisposableEffect(Unit) {
+            var started = false
+            localNetwork.requestForDiscovery { granted ->
+                localNetworkDenied = !granted
+                if (granted) {
+                    started = true
+                    switcher.startDiscovery()
+                }
+            }
+            onDispose { if (started) switcher.stopDiscovery() }
+        }
+        val lanConnected = lanDevices.any { it.connected }
+        val googleConnected = cast.receivers.any { it.isConnected }
         val systemRoutePicker = rememberSystemRoutePicker()
         // Devices coming and going update the list on their own; the system's own route changing does not.
         LaunchedEffect(Unit) { onRefresh() }
@@ -140,7 +194,8 @@ internal fun AppleMusicOutputSheet(
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
             SheetSurface {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Local outputs, Google Cast and LAN receivers can outgrow a phone on its side.
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Spacer(modifier = Modifier.height(5.dp))
                     Box(
                         modifier =
@@ -168,7 +223,10 @@ internal fun AppleMusicOutputSheet(
                             onClick = {
                                 // Coming back from a receiver: end the Cast session first, or the pick
                                 // would route a local player that is not the one playing.
-                                if (castState.isRemote) cast.disconnect()
+                                when {
+                                    lanConnected -> scope.launch { switcher.disconnectLan() }
+                                    castState.isRemote -> cast.disconnect()
+                                }
                                 onSelectOutput(output)
                                 closeSheet()
                             },
@@ -186,7 +244,7 @@ internal fun AppleMusicOutputSheet(
                             onClick = openPicker,
                         )
                     }
-                    if (cast.receivers.isNotEmpty()) {
+                    if (cast.receivers.isNotEmpty() || lanDevices.isNotEmpty() || localNetworkDenied) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                             thickness = 1.dp,
@@ -202,10 +260,53 @@ internal fun AppleMusicOutputSheet(
                             OutputRow(
                                 icon = SimpIcons.MusicCast,
                                 name = receiver.name,
-                                status = if (receiver.isConnected) stringResource(Res.string.audio_output_playing_here) else null,
+                                status =
+                                    if (receiver.isConnected) {
+                                        stringResource(Res.string.audio_output_playing_here)
+                                    } else {
+                                        stringResource(Res.string.cast_protocol_google)
+                                    },
                                 selected = receiver.isConnected,
                                 colors = colors,
-                                onClick = { if (!receiver.isConnected) cast.connect(receiver.id) },
+                                onClick = {
+                                    if (!receiver.isConnected) {
+                                        // From a LAN receiver, back through this device first.
+                                        scope.launch {
+                                            if (lanConnected) switcher.disconnectLan()
+                                            cast.connect(receiver.id)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        lanDevices.forEach { device ->
+                            OutputRow(
+                                icon = SimpIcons.MusicCast,
+                                name = device.name,
+                                status =
+                                    if (device.connected) {
+                                        stringResource(Res.string.audio_output_playing_here)
+                                    } else {
+                                        stringResource(device.kind.protocolLabel())
+                                    },
+                                selected = device.connected,
+                                colors = colors,
+                                onClick = {
+                                    if (!device.connected) {
+                                        // Runs in the switcher's scope: closing the sheet must not cancel it.
+                                        // From Google Cast it goes back through this device first.
+                                        switcher.switchToLan(device.id, leaveGoogle = cast.disconnect.takeIf { googleConnected })
+                                        closeSheet()
+                                    }
+                                },
+                            )
+                        }
+                        if (localNetworkDenied) {
+                            Text(
+                                text = stringResource(Res.string.cast_local_network_denied),
+                                style = typo().bodySmall,
+                                color = colors.subtitle,
+                                modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
                             )
                         }
                     }
@@ -311,4 +412,12 @@ private fun AudioOutput.icon(): ImageVector =
         AudioOutputKind.DEVICE_SPEAKER -> if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) SimpIcons.Smartphone else SimpIcons.Speaker
         AudioOutputKind.WIRED, AudioOutputKind.BLUETOOTH, AudioOutputKind.USB -> SimpIcons.Headphones
         AudioOutputKind.HDMI, AudioOutputKind.OTHER -> SimpIcons.Speaker
+    }
+
+private fun RemoteKind.protocolLabel(): StringResource =
+    when (this) {
+        RemoteKind.DLNA -> Res.string.cast_protocol_dlna
+        RemoteKind.SONOS -> Res.string.cast_protocol_sonos
+        RemoteKind.FCAST -> Res.string.cast_protocol_fcast
+        RemoteKind.GOOGLE_CAST -> Res.string.cast_protocol_google
     }

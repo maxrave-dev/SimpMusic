@@ -8,6 +8,8 @@
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>SimpMusic</string>
 	<key>CFBundleExecutable</key>
@@ -45,6 +47,7 @@
 	<array>
 		<string>_googlecast._tcp</string>
 		<string>_CC1AD845._googlecast._tcp</string>
+		<string>_fcast._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan the code your computer shows to pair with it.</string>

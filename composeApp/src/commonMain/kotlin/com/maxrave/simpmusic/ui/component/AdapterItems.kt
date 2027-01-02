@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
@@ -92,6 +111,7 @@ import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.HomeItem.MoreEndpoint
 import com.maxrave.domain.data.model.home.chart.ItemArtist
 import com.maxrave.domain.data.model.home.chart.ItemVideo
+import com.maxrave.domain.data.model.home.toSpeedDialPin
 import com.maxrave.domain.data.model.mood.genre.ItemsPlaylist
 import com.maxrave.domain.data.model.mood.moodmoments.Item
 import com.maxrave.domain.data.model.searchResult.albums.AlbumsResult
@@ -124,6 +144,7 @@ import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import org.jetbrains.compose.resources.painterResource
@@ -207,6 +228,8 @@ fun HomeSectionHeader(
     data: HomeItem,
     navController: NavController,
     onPlayAll: () -> Unit,
+    /** The tip that points at the title. */
+    titleTip: String = "",
 ) {
     val channelId = data.channelId
     val moreEndpoint = data.moreEndpoint
@@ -271,13 +294,16 @@ fun HomeSectionHeader(
                     style = typo().bodySmall,
                 )
             }
-            Text(
-                text = data.title,
-                style = typo().headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            FeatureTip(titleTip) {
+                Text(
+                    text = data.title,
+                    style = typo().headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    // A tip cuts out the words alone.
+                    modifier = if (titleTip.isEmpty()) Modifier.fillMaxWidth() else Modifier,
+                )
+            }
         }
         if (moreEndpoint != null) {
             SectionHeaderButton(
@@ -335,6 +361,11 @@ fun HomeContentCard(
 ) {
     val browseId = temp.browseId
     val playlistId = temp.playlistId
+    // The menu of an artist's, album's or podcast's card.
+    var showItemMenu by remember { mutableStateOf(false) }
+    if (showItemMenu) {
+        temp.toSpeedDialPin()?.let { SpeedDialItemSheet(it, onDismiss = { showItemMenu = false }) }
+    }
     if ((playlistId != null && temp.videoId == null) || (playlistId != null && temp.videoId == "")) {
         if (playlistId.startsWith("UC")) {
             HomeItemArtist(onClick = {
@@ -343,9 +374,8 @@ fun HomeContentCard(
                         channelId = playlistId,
                     ),
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth)
+            }, onLongClick = { showItemMenu = true }, data = temp, fillMaxWidth = fillMaxWidth)
         } else {
-            // A long press offers Like and Share for the playlist or radio without opening it.
             var showMenu by remember { mutableStateOf(false) }
             HomeItemContentPlaylist(
                 onClick = {
@@ -361,32 +391,7 @@ fun HomeContentCard(
                 onPlay = temp.hoverPlay(viewModel),
             )
             if (showMenu) {
-                PlaylistBottomSheet(
-                    onDismiss = { showMenu = false },
-                    playlistId = playlistId,
-                    playlistName = temp.title,
-                    // The id the card opens, which is also the id the playlist page saves under.
-                    saveAs =
-                        PlaylistEntity(
-                            id = playlistId,
-                            title = temp.title,
-                            // The card's own subtitle is every run YouTube sent joined ("Thế Anh Trần •
-                            // 9.8K views"); the author is its first part. `artists` cannot be used here:
-                            // on playlist cards it holds the view count.
-                            author = temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
-                            thumbnails = temp.thumbnails.lastOrNull()?.url ?: "",
-                        ),
-                    shareCard =
-                        ShareCardItem(
-                            title = temp.title,
-                            subtitle =
-                                listOfNotNull(
-                                    stringResource(Res.string.playlist),
-                                    temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
-                                ).joinToString(" · "),
-                            artworkUrl = temp.thumbnails.lastOrNull()?.url,
-                        ),
-                )
+                HomePlaylistMenu(temp, playlistId, onDismiss = { showMenu = false })
             }
         }
     } else if ((browseId != null && temp.videoId == null) || (browseId != null && temp.videoId == "")) {
@@ -397,7 +402,7 @@ fun HomeContentCard(
                         channelId = browseId,
                     ),
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth)
+            }, onLongClick = { showItemMenu = true }, data = temp, fillMaxWidth = fillMaxWidth)
         } else if (browseId.startsWith("MPSP")) {
             HomeItemContentPlaylist(onClick = {
                 navController.navigate(
@@ -405,7 +410,7 @@ fun HomeContentCard(
                         podcastId = browseId,
                     ),
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
+            }, onLongClick = { showItemMenu = true }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
         } else {
             HomeItemContentPlaylist(onClick = {
                 navController.navigate(
@@ -413,7 +418,7 @@ fun HomeContentCard(
                         browseId = browseId,
                     ),
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
+            }, onLongClick = { showItemMenu = true }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
         }
     } else if (temp.thumbnails.firstOrNull()?.width != temp.thumbnails.firstOrNull()?.height) {
         HomeItemVideo(
@@ -434,13 +439,49 @@ fun HomeContentCard(
     }
 }
 
+/** The menu of a playlist's or radio's card: Like, Pin and Share without opening it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HomePlaylistMenu(
+    card: Content,
+    playlistId: String,
+    onDismiss: () -> Unit,
+) {
+    PlaylistBottomSheet(
+        onDismiss = onDismiss,
+        playlistId = playlistId,
+        playlistName = card.title,
+        // The id the card opens, which is also the id the playlist page saves under.
+        saveAs =
+            PlaylistEntity(
+                id = playlistId,
+                title = card.title,
+                // The card's own subtitle is every run YouTube sent joined ("Thế Anh Trần •
+                // 9.8K views"); the author is its first part. `artists` cannot be used here:
+                // on playlist cards it holds the view count.
+                author = card.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
+                thumbnails = card.thumbnails.lastOrNull()?.url ?: "",
+            ),
+        shareCard =
+            ShareCardItem(
+                title = card.title,
+                subtitle =
+                    listOfNotNull(
+                        stringResource(Res.string.playlist),
+                        card.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
+                    ).joinToString(" · "),
+                artworkUrl = card.thumbnails.lastOrNull()?.url,
+            ),
+    )
+}
+
 /**
  * The card's hover play button. A song or video plays exactly as a tap on the card does, so every
  * one of them gets it. A playlist or album plays what YouTube's own play button points at, straight
  * from Home; a playlist card that came without one still plays by its id. Artists and podcasts,
  * which have nothing to play, get no button.
  */
-private fun Content.hoverPlay(viewModel: BaseViewModel): (() -> Unit)? {
+internal fun Content.hoverPlay(viewModel: BaseViewModel): (() -> Unit)? {
     if (!videoId.isNullOrEmpty()) return { playRadio(viewModel) }
     val endpoint =
         playEndpoint
@@ -521,6 +562,7 @@ internal fun Modifier.hoverZoom(active: Boolean): Modifier {
 internal fun BoxScope.HoverPlayButton(
     visible: Boolean,
     onClick: () -> Unit,
+    diameter: Dp = 44.dp,
 ) {
     val progress by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -534,7 +576,7 @@ internal fun BoxScope.HoverPlayButton(
             .graphicsLayer {
                 alpha = progress
                 translationY = (1f - progress) * 8.dp.toPx()
-            }.size(44.dp)
+            }.size(diameter)
             .shadow(6.dp, CircleShape)
             .background(MaterialTheme.colorScheme.primary, CircleShape)
             .clickable(enabled = visible, onClick = onClick),
@@ -544,7 +586,7 @@ internal fun BoxScope.HoverPlayButton(
             imageVector = SimpIcons.PlayArrow,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(diameter * (24f / 44f)),
         )
     }
 }
@@ -917,7 +959,8 @@ fun QuickPicksItem(
                         .build(),
                 placeholder = rememberHolderPainter(),
                 contentDescription = stringResource(Res.string.description),
-                contentScale = ContentScale.Crop,
+                // As the rows of the search have it: a video whole, in the middle of the square.
+                contentScale = ContentScale.FillWidth,
                 modifier =
                     Modifier
                         .align(Alignment.CenterVertically)
@@ -1028,7 +1071,8 @@ fun HomeItemSong(
             modifier =
                 Modifier
                     .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
-                    .heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp),
+                    // No floor in a cell-filling card, as in HomeItemContentPlaylist.
+                    .then(if (fillMaxWidth) Modifier else Modifier.heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp)),
         ) {
             val thumb =
                 data.thumbnails.lastOrNull()?.url?.let {
@@ -1139,7 +1183,8 @@ fun HomeItemVideo(
             modifier =
                 Modifier
                     .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
-                    .heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp),
+                    // No floor in a cell-filling card, as in HomeItemContentPlaylist.
+                    .then(if (fillMaxWidth) Modifier else Modifier.heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp)),
         ) {
             val thumb = data.thumbnails.lastOrNull()?.url
             Box(Modifier.align(Alignment.CenterHorizontally)) {
@@ -1241,6 +1286,7 @@ fun HomeItemArtist(
     forceDark: Boolean = LocalForceDarkText.current,
     // Fill a grid cell instead of the fixed 160dp, as Metrolist's browse grid does.
     fillMaxWidth: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val textWidth = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.width(160.dp)
@@ -1249,15 +1295,17 @@ fun HomeItemArtist(
             .fillMaxSize()
             .focusable(true)
             .clip(RoundedCornerShape(8.dp))
-            .clickable {
-                onClick()
-            },
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
         Column(
             modifier =
                 Modifier
                     .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
-                    .heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp),
+                    // No floor in a cell-filling card, as in HomeItemContentPlaylist.
+                    .then(if (fillMaxWidth) Modifier else Modifier.heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp)),
         ) {
             val thumb = data.thumbnails.lastOrNull()?.url
             AsyncImage(

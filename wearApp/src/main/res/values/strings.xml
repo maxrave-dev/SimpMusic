@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">SimpMusic</string>
+
+    <string name="library">Library</string>
+    <string name="offline">Offline</string>
+    <string name="shuffle_downloads">Shuffle downloads</string>
+    <plurals name="songs_on_this_watch">
+        <item quantity="one">%1$d song on this watch</item>
+        <item quantity="other">%1$d songs on this watch</item>
+    </plurals>
+    <plurals name="songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="songs_ready">%1$d of %2$d songs</string>
+    <string name="downloading">Downloading %1$d of %2$d</string>
+    <string name="waiting_for_wifi">Waiting for Wi-Fi</string>
+    <string name="favorites">Favorites</string>
+    <string name="single_songs">Songs</string>
+    <string name="smart_downloads">Smart downloads</string>
+    <string name="downloaded">Downloaded</string>
+    <string name="no_music_yet">No music yet</string>
+    <string name="no_music_yet_hint">Open SimpMusic on your phone to choose what goes on this watch</string>
+
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="repeat">Repeat</string>
+    <string name="like">Add to Favorites</string>
+    <string name="unlike">Remove from Favorites</string>
+    <string name="more">More</string>
+    <string name="volume">Volume</string>
+    <string name="volume_up">Volume up</string>
+    <string name="volume_down">Volume down</string>
+    <string name="nothing_playing">Nothing playing</string>
+    <string name="nothing_playing_hint">Swipe right to pick something</string>
+
+    <string name="queue">Queue</string>
+    <plurals name="songs_left">
+        <item quantity="one">%1$d song left</item>
+        <item quantity="other">%1$d songs left</item>
+    </plurals>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="off">Off</string>
+    <string name="end_of_song">End of song</string>
+    <plurals name="minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="minutes_left">
+        <item quantity="one">%1$d minute left</item>
+        <item quantity="other">%1$d minutes left</item>
+    </plurals>
+    <string name="play_on">Play on</string>
+    <string name="this_watch">This watch</string>
+
+    <string name="length_hours">%1$d h %2$d min</string>
+    <string name="length_minutes">%1$d min</string>
+    <string name="songs_and_length">%1$s, %2$s</string>
+    <string name="download">Download</string>
+    <string name="remove_download">Remove download</string>
+
+    <string name="settings">Settings</string>
+    <string name="not_signed_in">Not signed in</string>
+    <string name="not_signed_in_hint">Sign in to SimpMusic on your phone</string>
+    <string name="version">Version %1$s</string>
+    <string name="storage">Storage</string>
+    <string name="storage_free">%1$s free</string>
+    <string name="storage_music">Music</string>
+    <string name="storage_other">Everything else</string>
+    <string name="storage_unused">Free</string>
+    <string name="remove_all_downloads">Remove all downloads</string>
+    <string name="remove_all_title">Remove all downloads?</string>
+    <string name="delete_title">Delete %1$s?</string>
+    <string name="delete_text">Frees %1$s. It stays in your library</string>
+
+    <string name="update_needed">Update needed</string>
+    <string name="update_needed_hint">Update this app from SimpMusic on your phone</string>
+</resources>

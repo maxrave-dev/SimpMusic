@@ -1,0 +1,11 @@
+The country flags the Windows app draws are cut from the font Twemoji Mozilla 0.7.0.
+https://github.com/mozilla/twemoji-colr
+Changes: every glyph but the country flags was taken out, and the font was renamed to Twemoji Flags.
+
+The art comes from Twemoji, Copyright Twitter, Inc and other contributors, and is licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+https://github.com/twitter/twemoji
+https://creativecommons.org/licenses/by/4.0/
+
+The code of the font is Copyright 2016-2018 Mozilla Foundation and licensed under the Apache License, Version 2.0.
+http://www.apache.org/licenses/LICENSE-2.0

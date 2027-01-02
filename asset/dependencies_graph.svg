@@ -1,196 +1,269 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2058" height="714" viewBox="0 0 2058 714">
-<!-- Module dependencies, generated from settings.gradle.kts and each module's build.gradle.kts. -->
-<path d="M1452.6,80.0 C1452.6,107.5 1060.4,107.5 1060.4,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1055.9,135.0 L1064.9,135.0 L1060.4,142.0 z" fill="#8C8C8C"/>
-<path d="M1466.6,80.0 C1466.6,107.5 1600.6,107.5 1600.6,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1596.1,135.0 L1605.1,135.0 L1600.6,142.0 z" fill="#8C8C8C"/>
-<path d="M1480.6,80.0 C1480.6,107.5 1754.2,107.5 1754.2,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1749.7,135.0 L1758.7,135.0 L1754.2,142.0 z" fill="#8C8C8C"/>
-<path d="M1045.9,80.0 C1045.9,107.5 1032.4,107.5 1032.4,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1027.9,135.0 L1036.9,135.0 L1032.4,142.0 z" fill="#8C8C8C"/>
-<path d="M1178.3,80.0 C1178.3,107.5 1046.4,107.5 1046.4,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1041.9,135.0 L1050.9,135.0 L1046.4,142.0 z" fill="#8C8C8C"/>
-<path d="M1592.4,80.0 C1592.4,107.5 1074.4,107.5 1074.4,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1069.9,135.0 L1078.9,135.0 L1074.4,142.0 z" fill="#8C8C8C"/>
-<path d="M1606.4,80.0 C1606.4,107.5 1614.6,107.5 1614.6,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1610.1,135.0 L1619.1,135.0 L1614.6,142.0 z" fill="#8C8C8C"/>
-<path d="M1620.4,80.0 C1620.4,107.5 1768.2,107.5 1768.2,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1763.7,135.0 L1772.7,135.0 L1768.2,142.0 z" fill="#8C8C8C"/>
-<path d="M1039.4,192.0 C1039.4,219.5 1033.8,219.5 1033.8,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1029.3,247.0 L1038.3,247.0 L1033.8,254.0 z" fill="#8C8C8C"/>
-<path d="M1053.4,192.0 C1053.4,219.5 1481.1,219.5 1481.1,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1476.6,247.0 L1485.6,247.0 L1481.1,254.0 z" fill="#8C8C8C"/>
-<path d="M1067.4,192.0 C1067.4,219.5 1613.5,219.5 1613.5,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1609.0,247.0 L1618.0,247.0 L1613.5,254.0 z" fill="#8C8C8C"/>
-<path d="M1607.6,192.0 C1607.6,223.0 1812.2,223.0 1812.2,254.0 L1812.2,304.0 C1812.2,335.0 1993.6,335.0 1993.6,366.0 L1993.6,416.0 C1993.6,443.5 1349.5,443.5 1349.5,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1345.0,471.0 L1354.0,471.0 L1349.5,478.0 z" fill="#8C8C8C"/>
-<path d="M1761.2,192.0 C1761.2,223.0 1904.0,223.0 1904.0,254.0 L1904.0,304.0 C1904.0,335.0 2023.6,335.0 2023.6,366.0 L2023.6,416.0 C2023.6,443.5 1357.8,443.5 1357.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1353.3,471.0 L1362.3,471.0 L1357.8,478.0 z" fill="#8C8C8C"/>
-<path d="M1025.1,304.0 C1025.1,331.5 772.6,331.5 772.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M768.1,359.0 L777.1,359.0 L772.6,366.0 z" fill="#8C8C8C"/>
-<path d="M996.3,304.0 C996.3,331.5 92.1,331.5 92.1,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M87.6,359.0 L96.6,359.0 L92.1,366.0 z" fill="#8C8C8C"/>
-<path d="M1030.9,304.0 C1030.9,331.5 898.6,331.5 898.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M894.1,359.0 L903.1,359.0 L898.6,366.0 z" fill="#8C8C8C"/>
-<path d="M1036.6,304.0 C1036.6,331.5 1024.6,331.5 1024.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1020.1,359.0 L1029.1,359.0 L1024.6,366.0 z" fill="#8C8C8C"/>
-<path d="M1042.4,304.0 C1042.4,331.5 1186.6,331.5 1186.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1182.1,359.0 L1191.1,359.0 L1186.6,366.0 z" fill="#8C8C8C"/>
-<path d="M1053.9,304.0 C1053.9,331.5 1494.8,331.5 1494.8,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1490.3,359.0 L1499.3,359.0 L1494.8,366.0 z" fill="#8C8C8C"/>
-<path d="M1065.4,304.0 C1065.4,331.5 1753.2,331.5 1753.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1748.7,359.0 L1757.7,359.0 L1753.2,366.0 z" fill="#8C8C8C"/>
-<path d="M1002.1,304.0 C1002.1,331.5 242.0,331.5 242.0,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M237.5,359.0 L246.5,359.0 L242.0,366.0 z" fill="#8C8C8C"/>
-<path d="M1007.8,304.0 C1007.8,331.5 388.2,331.5 388.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M383.7,359.0 L392.7,359.0 L388.2,366.0 z" fill="#8C8C8C"/>
-<path d="M1013.6,304.0 C1013.6,331.5 520.6,331.5 520.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M516.1,359.0 L525.1,359.0 L520.6,366.0 z" fill="#8C8C8C"/>
-<path d="M1048.2,304.0 C1048.2,331.5 1358.7,331.5 1358.7,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1354.2,359.0 L1363.2,359.0 L1358.7,366.0 z" fill="#8C8C8C"/>
-<path d="M1071.2,304.0 C1071.2,331.5 1878.6,331.5 1878.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1874.1,359.0 L1883.1,359.0 L1878.6,366.0 z" fill="#8C8C8C"/>
-<path d="M1059.7,304.0 C1059.7,331.5 1620.8,331.5 1620.8,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1616.3,359.0 L1625.3,359.0 L1620.8,366.0 z" fill="#8C8C8C"/>
-<path d="M1019.4,304.0 C1019.4,331.5 646.6,331.5 646.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M642.1,359.0 L651.1,359.0 L646.6,366.0 z" fill="#8C8C8C"/>
-<path d="M1481.1,304.0 C1481.1,331.5 1892.6,331.5 1892.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1888.1,359.0 L1897.1,359.0 L1892.6,366.0 z" fill="#8C8C8C"/>
-<path d="M1613.5,304.0 C1613.5,335.0 1963.6,335.0 1963.6,366.0 L1963.6,416.0 C1963.6,443.5 1341.2,443.5 1341.2,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1336.7,471.0 L1345.7,471.0 L1341.2,478.0 z" fill="#8C8C8C"/>
-<path d="M779.6,416.0 C779.6,443.5 1282.9,443.5 1282.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1278.4,471.0 L1287.4,471.0 L1282.9,478.0 z" fill="#8C8C8C"/>
-<path d="M765.6,416.0 C765.6,443.5 842.3,443.5 842.3,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M837.8,471.0 L846.8,471.0 L842.3,478.0 z" fill="#8C8C8C"/>
-<path d="M85.1,416.0 C85.1,447.0 487.0,447.0 487.0,478.0 L487.0,528.0 C487.0,555.5 1025.3,555.5 1025.3,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1020.8,583.0 L1029.8,583.0 L1025.3,590.0 z" fill="#8C8C8C"/>
-<path d="M99.1,416.0 C99.1,443.5 804.8,443.5 804.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M800.3,471.0 L809.3,471.0 L804.8,478.0 z" fill="#8C8C8C"/>
-<path d="M905.6,416.0 C905.6,443.5 1291.2,443.5 1291.2,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1286.7,471.0 L1295.7,471.0 L1291.2,478.0 z" fill="#8C8C8C"/>
-<path d="M891.6,416.0 C891.6,443.5 849.8,443.5 849.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M845.3,471.0 L854.3,471.0 L849.8,478.0 z" fill="#8C8C8C"/>
-<path d="M1031.6,416.0 C1031.6,443.5 1299.6,443.5 1299.6,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1295.1,471.0 L1304.1,471.0 L1299.6,478.0 z" fill="#8C8C8C"/>
-<path d="M1017.6,416.0 C1017.6,443.5 857.3,443.5 857.3,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M852.8,471.0 L861.8,471.0 L857.3,478.0 z" fill="#8C8C8C"/>
-<path d="M1193.6,416.0 C1193.6,443.5 1307.9,443.5 1307.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1303.4,471.0 L1312.4,471.0 L1307.9,478.0 z" fill="#8C8C8C"/>
-<path d="M1179.6,416.0 C1179.6,443.5 864.7,443.5 864.7,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M860.2,471.0 L869.2,471.0 L864.7,478.0 z" fill="#8C8C8C"/>
-<path d="M1501.8,416.0 C1501.8,447.0 1398.4,447.0 1398.4,478.0 L1398.4,528.0 C1398.4,555.5 1075.2,555.5 1075.2,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1070.7,583.0 L1079.7,583.0 L1075.2,590.0 z" fill="#8C8C8C"/>
-<path d="M1487.8,416.0 C1487.8,443.5 879.7,443.5 879.7,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M875.2,471.0 L884.2,471.0 L879.7,478.0 z" fill="#8C8C8C"/>
-<path d="M1753.2,416.0 C1753.2,447.0 1680.4,447.0 1680.4,478.0 L1680.4,528.0 C1680.4,555.5 1100.2,555.5 1100.2,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1095.7,583.0 L1104.7,583.0 L1100.2,590.0 z" fill="#8C8C8C"/>
-<path d="M235.0,416.0 C235.0,447.0 562.0,447.0 562.0,478.0 L562.0,528.0 C562.0,555.5 1033.6,555.5 1033.6,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1029.1,583.0 L1038.1,583.0 L1033.6,590.0 z" fill="#8C8C8C"/>
-<path d="M249.0,416.0 C249.0,443.5 812.3,443.5 812.3,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M807.8,471.0 L816.8,471.0 L812.3,478.0 z" fill="#8C8C8C"/>
-<path d="M381.2,416.0 C381.2,447.0 635.1,447.0 635.1,478.0 L635.1,528.0 C635.1,555.5 1042.0,555.5 1042.0,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1037.5,583.0 L1046.5,583.0 L1042.0,590.0 z" fill="#8C8C8C"/>
-<path d="M395.2,416.0 C395.2,443.5 819.8,443.5 819.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M815.3,471.0 L824.3,471.0 L819.8,478.0 z" fill="#8C8C8C"/>
-<path d="M513.6,416.0 C513.6,447.0 701.3,447.0 701.3,478.0 L701.3,528.0 C701.3,555.5 1050.3,555.5 1050.3,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1045.8,583.0 L1054.8,583.0 L1050.3,590.0 z" fill="#8C8C8C"/>
-<path d="M527.6,416.0 C527.6,443.5 827.3,443.5 827.3,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M822.8,471.0 L831.8,471.0 L827.3,478.0 z" fill="#8C8C8C"/>
-<path d="M1365.7,416.0 C1365.7,443.5 1316.2,443.5 1316.2,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1311.7,471.0 L1320.7,471.0 L1316.2,478.0 z" fill="#8C8C8C"/>
-<path d="M1351.7,416.0 C1351.7,443.5 872.2,443.5 872.2,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M867.7,471.0 L876.7,471.0 L872.2,478.0 z" fill="#8C8C8C"/>
-<path d="M1885.6,416.0 C1885.6,443.5 1332.8,443.5 1332.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1328.3,471.0 L1337.3,471.0 L1332.8,478.0 z" fill="#8C8C8C"/>
-<path d="M1620.8,416.0 C1620.8,443.5 1476.4,443.5 1476.4,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1471.9,471.0 L1480.9,471.0 L1476.4,478.0 z" fill="#8C8C8C"/>
-<path d="M1634.8,416.0 C1634.8,443.5 1602.4,443.5 1602.4,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M1597.9,471.0 L1606.9,471.0 L1602.4,478.0 z" fill="#8C8C8C"/>
-<path d="M1606.8,416.0 C1606.8,443.5 1324.5,443.5 1324.5,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1320.0,471.0 L1329.0,471.0 L1324.5,478.0 z" fill="#8C8C8C"/>
-<path d="M639.6,416.0 C639.6,447.0 764.3,447.0 764.3,478.0 L764.3,528.0 C764.3,555.5 1058.6,555.5 1058.6,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1054.1,583.0 L1063.1,583.0 L1058.6,590.0 z" fill="#8C8C8C"/>
-<path d="M653.6,416.0 C653.6,443.5 834.8,443.5 834.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M830.3,471.0 L839.3,471.0 L834.8,478.0 z" fill="#8C8C8C"/>
-<path d="M1476.4,528.0 C1476.4,555.5 1083.6,555.5 1083.6,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1079.1,583.0 L1088.1,583.0 L1083.6,590.0 z" fill="#8C8C8C"/>
-<path d="M1602.4,528.0 C1602.4,555.5 1091.9,555.5 1091.9,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1087.4,583.0 L1096.4,583.0 L1091.9,590.0 z" fill="#8C8C8C"/>
-<path d="M1320.4,528.0 C1320.4,555.5 1066.9,555.5 1066.9,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M1062.4,583.0 L1071.4,583.0 L1066.9,590.0 z" fill="#8C8C8C"/>
-<rect x="720.6" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="772.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">aiService</text>
-<rect x="1414.6" y="30.0" width="104.0" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1466.6" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">androidApp</text>
-<text x="1466.6" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Android</text>
-<rect x="30.0" y="366.0" width="124.2" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="92.1" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">autoEqService</text>
-<rect x="1424.4" y="478.0" width="104.0" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
-<text x="1476.4" y="500.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">cast</text>
-<text x="1476.4" y="516.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Full</text>
-<rect x="1550.4" y="478.0" width="104.0" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
-<text x="1602.4" y="500.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">cast-empty</text>
-<text x="1602.4" y="516.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">FOSS</text>
-<rect x="1010.8" y="590.0" width="104.0" height="50" rx="8" fill="#E2E2E2" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1062.8" y="619.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">common</text>
-<rect x="1001.4" y="142.0" width="104.0" height="50" rx="8" fill="#E7D8EC" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1053.4" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">composeApp</text>
-<text x="1053.4" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">shared UI</text>
-<rect x="1552.9" y="142.0" width="109.4" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
-<text x="1607.6" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">crashlytics</text>
-<text x="1607.6" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Full</text>
-<rect x="1684.3" y="142.0" width="153.8" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
-<text x="1761.2" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">crashlytics-empty</text>
-<text x="1761.2" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">FOSS</text>
-<rect x="981.8" y="254.0" width="104.0" height="50" rx="8" fill="#D6E6CF" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1033.8" y="283.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">data</text>
-<rect x="993.9" y="30.0" width="104.0" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1045.9" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">desktopApp</text>
-<text x="1045.9" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Desktop</text>
-<rect x="846.6" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="898.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">discord</text>
-<rect x="1268.4" y="478.0" width="104.0" height="50" rx="8" fill="#E2E2E2" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1320.4" y="507.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">domain</text>
-<rect x="1119.9" y="30.0" width="116.8" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1178.3" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">iosFramework</text>
-<text x="1178.3" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">iOS</text>
-<rect x="972.6" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1024.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">kizzy</text>
-<rect x="1098.6" y="366.0" width="176.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1186.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">kotlinYtmusicScraper</text>
-<rect x="790.3" y="478.0" width="104.0" height="50" rx="8" fill="#E2E2E2" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="842.3" y="507.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">ktorExt</text>
-<rect x="1442.8" y="366.0" width="104.0" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
-<text x="1494.8" y="388.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">lastfm</text>
-<text x="1494.8" y="404.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Full</text>
-<rect x="1694.8" y="366.0" width="116.8" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
-<text x="1753.2" y="388.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">lastfm-empty</text>
-<text x="1753.2" y="404.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">FOSS</text>
-<rect x="176.2" y="366.0" width="131.6" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="242.0" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">listenTogether</text>
-<rect x="329.8" y="366.0" width="116.8" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="388.2" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">listenbrainz</text>
-<rect x="468.6" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="520.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">loginSync</text>
-<rect x="1296.6" y="366.0" width="124.2" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1358.7" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">lyricsService</text>
-<rect x="1833.6" y="366.0" width="104.0" height="50" rx="8" fill="#F0D6D8" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1885.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media-jvm</text>
-<rect x="1422.7" y="254.0" width="116.8" height="50" rx="8" fill="#E7D8EC" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1481.1" y="283.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media-jvm-ui</text>
-<rect x="1568.8" y="366.0" width="104.0" height="50" rx="8" fill="#F0D6D8" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1620.8" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media3</text>
-<rect x="1561.5" y="254.0" width="104.0" height="50" rx="8" fill="#E7D8EC" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1613.5" y="283.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media3-ui</text>
-<rect x="594.6" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="646.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">spotify</text>
-<rect x="1540.6" y="30.0" width="131.6" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
-<text x="1606.4" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">vivoAndroidApp</text>
-<text x="1606.4" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Android (vivo)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="2741" height="714" viewBox="0 0 2741 714">
+<!-- Module dependencies, generated from settings.gradle.kts and each module's build.gradle.kts. desktopRust is a Cargo project. -->
+<path d="M1762.9,80.0 C1762.9,107.5 1413.3,107.5 1413.3,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1408.8,135.0 L1417.8,135.0 L1413.3,142.0 z" fill="#8C8C8C"/>
+<path d="M1804.9,80.0 C1804.9,107.5 1978.7,107.5 1978.7,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M1974.2,135.0 L1983.2,135.0 L1978.7,142.0 z" fill="#8C8C8C"/>
+<path d="M1790.9,80.0 C1790.9,107.5 1824.7,107.5 1824.7,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M1820.2,135.0 L1829.2,135.0 L1824.7,142.0 z" fill="#8C8C8C"/>
+<path d="M1776.9,80.0 C1776.9,107.5 1687.0,107.5 1687.0,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M1682.5,135.0 L1691.5,135.0 L1687.0,142.0 z" fill="#8C8C8C"/>
+<path d="M1818.9,80.0 C1818.9,107.5 2124.9,107.5 2124.9,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M2120.4,135.0 L2129.4,135.0 L2124.9,142.0 z" fill="#8C8C8C"/>
+<path d="M1909.9,80.0 C1909.9,107.5 1427.3,107.5 1427.3,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1422.8,135.0 L1431.8,135.0 L1427.3,142.0 z" fill="#8C8C8C"/>
+<path d="M1937.9,80.0 C1937.9,107.5 1992.7,107.5 1992.7,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M1988.2,135.0 L1997.2,135.0 L1992.7,142.0 z" fill="#8C8C8C"/>
+<path d="M1923.9,80.0 C1923.9,107.5 1838.7,107.5 1838.7,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M1834.2,135.0 L1843.2,135.0 L1838.7,142.0 z" fill="#8C8C8C"/>
+<path d="M1951.9,80.0 C1951.9,107.5 2138.9,107.5 2138.9,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2134.4,135.0 L2143.4,135.0 L2138.9,142.0 z" fill="#8C8C8C"/>
+<path d="M1433.0,192.0 C1433.0,219.5 1962.4,219.5 1962.4,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1957.9,247.0 L1966.9,247.0 L1962.4,254.0 z" fill="#8C8C8C"/>
+<path d="M1393.0,192.0 C1393.0,223.0 845.6,223.0 845.6,254.0 L845.6,304.0 C845.6,335.0 205.4,335.0 205.4,366.0 L205.4,416.0 C205.4,443.5 677.4,443.5 677.4,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M672.9,471.0 L681.9,471.0 L677.4,478.0 z" fill="#8C8C8C"/>
+<path d="M1379.7,192.0 C1379.7,223.0 813.6,223.0 813.6,254.0 L813.6,304.0 C813.6,335.0 173.4,335.0 173.4,366.0 L173.4,416.0 C173.4,443.5 519.4,443.5 519.4,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M514.9,471.0 L523.9,471.0 L519.4,478.0 z" fill="#8C8C8C"/>
+<path d="M1419.7,192.0 C1419.7,219.5 1270.5,219.5 1270.5,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1266.0,247.0 L1275.0,247.0 L1270.5,254.0 z" fill="#8C8C8C"/>
+<path d="M1406.3,192.0 C1406.3,223.0 880.5,223.0 880.5,254.0 L880.5,304.0 C880.5,331.5 287.9,331.5 287.9,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M283.4,359.0 L292.4,359.0 L287.9,366.0 z" fill="#8C8C8C"/>
+<path d="M1366.3,192.0 C1366.3,223.0 778.1,223.0 778.1,254.0 L778.1,304.0 C778.1,331.5 88.2,331.5 88.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M83.7,359.0 L92.7,359.0 L88.2,366.0 z" fill="#8C8C8C"/>
+<path d="M1446.3,192.0 C1446.3,219.5 2094.6,219.5 2094.6,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2090.1,247.0 L2099.1,247.0 L2094.6,254.0 z" fill="#8C8C8C"/>
+<path d="M1508.4,80.0 C1508.4,107.5 1399.3,107.5 1399.3,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1394.8,135.0 L1403.8,135.0 L1399.3,142.0 z" fill="#8C8C8C"/>
+<path d="M852.0,192.0 C852.0,219.5 1256.5,219.5 1256.5,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1252.0,247.0 L1261.0,247.0 L1256.5,254.0 z" fill="#8C8C8C"/>
+<path d="M838.0,192.0 C838.0,223.0 594.0,223.0 594.0,254.0 L594.0,304.0 C594.0,331.5 273.9,331.5 273.9,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M269.4,359.0 L278.4,359.0 L273.9,366.0 z" fill="#8C8C8C"/>
+<path d="M824.0,192.0 C824.0,223.0 494.8,223.0 494.8,254.0 L494.8,304.0 C494.8,331.5 74.2,331.5 74.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M69.7,359.0 L78.7,359.0 L74.2,366.0 z" fill="#8C8C8C"/>
+<path d="M1290.5,304.0 C1290.5,331.5 1768.4,331.5 1768.4,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1763.9,359.0 L1772.9,359.0 L1768.4,366.0 z" fill="#8C8C8C"/>
+<path d="M1275.5,304.0 C1275.5,331.5 1380.3,331.5 1380.3,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1375.8,359.0 L1384.8,359.0 L1380.3,366.0 z" fill="#8C8C8C"/>
+<path d="M1295.5,304.0 C1295.5,331.5 1904.5,331.5 1904.5,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1900.0,359.0 L1909.0,359.0 L1904.5,366.0 z" fill="#8C8C8C"/>
+<path d="M1260.5,304.0 C1260.5,331.5 964.2,331.5 964.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M959.7,359.0 L968.7,359.0 L964.2,366.0 z" fill="#8C8C8C"/>
+<path d="M1305.5,304.0 C1305.5,331.5 2204.0,331.5 2204.0,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2199.5,359.0 L2208.5,359.0 L2204.0,366.0 z" fill="#8C8C8C"/>
+<path d="M1280.5,304.0 C1280.5,331.5 1516.4,331.5 1516.4,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1511.9,359.0 L1520.9,359.0 L1516.4,366.0 z" fill="#8C8C8C"/>
+<path d="M1285.5,304.0 C1285.5,331.5 1642.4,331.5 1642.4,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1637.9,359.0 L1646.9,359.0 L1642.4,366.0 z" fill="#8C8C8C"/>
+<path d="M1270.5,304.0 C1270.5,331.5 1230.2,331.5 1230.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1225.7,359.0 L1234.7,359.0 L1230.2,366.0 z" fill="#8C8C8C"/>
+<path d="M1250.5,304.0 C1250.5,331.5 706.0,331.5 706.0,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M701.5,359.0 L710.5,359.0 L706.0,366.0 z" fill="#8C8C8C"/>
+<path d="M1255.5,304.0 C1255.5,331.5 838.2,331.5 838.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M833.7,359.0 L842.7,359.0 L838.2,366.0 z" fill="#8C8C8C"/>
+<path d="M1265.5,304.0 C1265.5,331.5 1090.2,331.5 1090.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1085.7,359.0 L1094.7,359.0 L1090.2,366.0 z" fill="#8C8C8C"/>
+<path d="M1300.5,304.0 C1300.5,331.5 2040.6,331.5 2040.6,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2036.1,359.0 L2045.1,359.0 L2040.6,366.0 z" fill="#8C8C8C"/>
+<path d="M1235.5,304.0 C1235.5,331.5 301.9,331.5 301.9,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M297.4,359.0 L306.4,359.0 L301.9,366.0 z" fill="#8C8C8C"/>
+<path d="M1230.5,304.0 C1230.5,331.5 102.2,331.5 102.2,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M97.7,359.0 L106.7,359.0 L102.2,366.0 z" fill="#8C8C8C"/>
+<path d="M1240.5,304.0 C1240.5,331.5 447.8,331.5 447.8,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M443.3,359.0 L452.3,359.0 L447.8,366.0 z" fill="#8C8C8C"/>
+<path d="M1245.5,304.0 C1245.5,331.5 573.8,331.5 573.8,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M569.3,359.0 L578.3,359.0 L573.8,366.0 z" fill="#8C8C8C"/>
+<path d="M1310.5,304.0 C1310.5,331.5 2360.4,331.5 2360.4,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2355.9,359.0 L2364.9,359.0 L2360.4,366.0 z" fill="#8C8C8C"/>
+<path d="M1975.8,528.0 C1975.8,555.5 1005.2,555.5 1005.2,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1000.7,583.0 L1009.7,583.0 L1005.2,590.0 z" fill="#8C8C8C"/>
+<path d="M2211.0,416.0 C2211.0,443.5 1979.4,443.5 1979.4,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1974.9,471.0 L1983.9,471.0 L1979.4,478.0 z" fill="#8C8C8C"/>
+<path d="M2197.0,416.0 C2197.0,443.5 1435.9,443.5 1435.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1431.4,471.0 L1440.4,471.0 L1435.9,478.0 z" fill="#8C8C8C"/>
+<path d="M971.2,416.0 C971.2,443.5 1390.9,443.5 1390.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1386.4,471.0 L1395.4,471.0 L1390.9,478.0 z" fill="#8C8C8C"/>
+<path d="M957.2,416.0 C957.2,447.0 998.6,447.0 998.6,478.0 L998.6,528.0 C998.6,555.5 976.1,555.5 976.1,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M971.6,583.0 L980.6,583.0 L976.1,590.0 z" fill="#8C8C8C"/>
+<path d="M1775.4,416.0 C1775.4,443.5 1957.6,443.5 1957.6,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1953.1,471.0 L1962.1,471.0 L1957.6,478.0 z" fill="#8C8C8C"/>
+<path d="M1761.4,416.0 C1761.4,443.5 1420.9,443.5 1420.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1416.4,471.0 L1425.4,471.0 L1420.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1373.3,416.0 C1373.3,447.0 1206.6,447.0 1206.6,478.0 L1206.6,528.0 C1206.6,555.5 998.0,555.5 998.0,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M993.5,583.0 L1002.5,583.0 L998.0,590.0 z" fill="#8C8C8C"/>
+<path d="M1387.3,416.0 C1387.3,443.5 1405.9,443.5 1405.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1401.4,471.0 L1410.4,471.0 L1405.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1911.5,416.0 C1911.5,443.5 1964.9,443.5 1964.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1960.4,471.0 L1969.4,471.0 L1964.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1897.5,416.0 C1897.5,443.5 1425.9,443.5 1425.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1421.4,471.0 L1430.4,471.0 L1425.9,478.0 z" fill="#8C8C8C"/>
+<path d="M2374.4,416.0 C2374.4,443.5 1986.7,443.5 1986.7,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1982.2,471.0 L1991.2,471.0 L1986.7,478.0 z" fill="#8C8C8C"/>
+<path d="M2360.4,416.0 C2360.4,443.5 1440.9,443.5 1440.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1436.4,471.0 L1445.4,471.0 L1440.9,478.0 z" fill="#8C8C8C"/>
+<path d="M2094.6,304.0 C2094.6,331.5 2374.4,331.5 2374.4,359.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2369.9,359.0 L2378.9,359.0 L2374.4,366.0 z" fill="#8C8C8C"/>
+<path d="M468.8,416.0 C468.8,443.5 1935.8,443.5 1935.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1931.3,471.0 L1940.3,471.0 L1935.8,478.0 z" fill="#8C8C8C"/>
+<path d="M454.8,416.0 C454.8,443.5 1370.9,443.5 1370.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1366.4,471.0 L1375.4,471.0 L1370.9,478.0 z" fill="#8C8C8C"/>
+<path d="M440.8,416.0 C440.8,443.5 691.4,443.5 691.4,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M686.9,471.0 L695.9,471.0 L691.4,478.0 z" fill="#8C8C8C"/>
+<path d="M426.8,416.0 C426.8,443.5 533.4,443.5 533.4,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M528.9,471.0 L537.9,471.0 L533.4,478.0 z" fill="#8C8C8C"/>
+<path d="M1969.4,304.0 C1969.4,335.0 2478.4,335.0 2478.4,366.0 L2478.4,416.0 C2478.4,443.5 1445.9,443.5 1445.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1441.4,471.0 L1450.4,471.0 L1445.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1955.4,304.0 C1955.4,335.0 2446.4,335.0 2446.4,366.0 L2446.4,416.0 C2446.4,443.5 1994.0,443.5 1994.0,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1989.5,471.0 L1998.5,471.0 L1994.0,478.0 z" fill="#8C8C8C"/>
+<path d="M1985.7,192.0 C1985.7,223.0 2375.3,223.0 2375.3,254.0 L2375.3,304.0 C2375.3,335.0 2706.0,335.0 2706.0,366.0 L2706.0,416.0 C2706.0,443.5 2015.8,443.5 2015.8,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2011.3,471.0 L2020.3,471.0 L2015.8,478.0 z" fill="#8C8C8C"/>
+<path d="M1831.7,192.0 C1831.7,223.0 2294.2,223.0 2294.2,254.0 L2294.2,304.0 C2294.2,335.0 2671.1,335.0 2671.1,366.0 L2671.1,416.0 C2671.1,443.5 2008.5,443.5 2008.5,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M2004.0,471.0 L2013.0,471.0 L2008.5,478.0 z" fill="#8C8C8C"/>
+<path d="M1644.6,80.0 C1644.6,111.0 1485.3,111.0 1485.3,142.0 L1485.3,192.0 C1485.3,219.5 1284.5,219.5 1284.5,247.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1280.0,247.0 L1289.0,247.0 L1284.5,254.0 z" fill="#8C8C8C"/>
+<path d="M1658.6,80.0 C1658.6,107.5 1673.0,107.5 1673.0,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1668.5,135.0 L1677.5,135.0 L1673.0,142.0 z" fill="#8C8C8C"/>
+<path d="M1680.0,192.0 C1680.0,223.0 2242.3,223.0 2242.3,254.0 L2242.3,304.0 C2242.3,335.0 2639.1,335.0 2639.1,366.0 L2639.1,416.0 C2639.1,443.5 2001.2,443.5 2001.2,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1996.7,471.0 L2005.7,471.0 L2001.2,478.0 z" fill="#8C8C8C"/>
+<path d="M684.4,528.0 C684.4,555.5 947.0,555.5 947.0,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M942.5,583.0 L951.5,583.0 L947.0,590.0 z" fill="#8C8C8C"/>
+<path d="M526.4,528.0 C526.4,555.5 932.5,555.5 932.5,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M928.0,583.0 L937.0,583.0 L932.5,590.0 z" fill="#8C8C8C"/>
+<path d="M280.9,416.0 C280.9,447.0 605.4,447.0 605.4,478.0 L605.4,528.0 C605.4,555.5 939.8,555.5 939.8,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M935.3,583.0 L944.3,583.0 L939.8,590.0 z" fill="#8C8C8C"/>
+<path d="M294.9,416.0 C294.9,443.5 1365.9,443.5 1365.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1361.4,471.0 L1370.4,471.0 L1365.9,478.0 z" fill="#8C8C8C"/>
+<path d="M88.2,416.0 C88.2,447.0 447.4,447.0 447.4,478.0 L447.4,528.0 C447.4,555.5 925.2,555.5 925.2,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M920.7,583.0 L929.7,583.0 L925.2,590.0 z" fill="#8C8C8C"/>
+<path d="M1523.4,416.0 C1523.4,443.5 1943.0,443.5 1943.0,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1938.5,471.0 L1947.5,471.0 L1943.0,478.0 z" fill="#8C8C8C"/>
+<path d="M1509.4,416.0 C1509.4,443.5 1410.9,443.5 1410.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1406.4,471.0 L1415.4,471.0 L1410.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1649.4,416.0 C1649.4,443.5 1950.3,443.5 1950.3,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1945.8,471.0 L1954.8,471.0 L1950.3,478.0 z" fill="#8C8C8C"/>
+<path d="M1635.4,416.0 C1635.4,443.5 1415.9,443.5 1415.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1411.4,471.0 L1420.4,471.0 L1415.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1237.2,416.0 C1237.2,443.5 1400.9,443.5 1400.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1396.4,471.0 L1405.4,471.0 L1400.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1223.2,416.0 C1223.2,447.0 1131.6,447.0 1131.6,478.0 L1131.6,528.0 C1131.6,555.5 990.7,555.5 990.7,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M986.2,583.0 L995.2,583.0 L990.7,590.0 z" fill="#8C8C8C"/>
+<path d="M580.8,416.0 C580.8,443.5 1375.9,443.5 1375.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1371.4,471.0 L1380.4,471.0 L1375.9,478.0 z" fill="#8C8C8C"/>
+<path d="M566.8,416.0 C566.8,447.0 814.7,447.0 814.7,478.0 L814.7,528.0 C814.7,555.5 954.3,555.5 954.3,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M949.8,583.0 L958.8,583.0 L954.3,590.0 z" fill="#8C8C8C"/>
+<path d="M699.0,416.0 C699.0,447.0 869.5,447.0 869.5,478.0 L869.5,528.0 C869.5,555.5 961.6,555.5 961.6,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M957.1,583.0 L966.1,583.0 L961.6,590.0 z" fill="#8C8C8C"/>
+<path d="M713.0,416.0 C713.0,443.5 1380.9,443.5 1380.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1376.4,471.0 L1385.4,471.0 L1380.9,478.0 z" fill="#8C8C8C"/>
+<path d="M831.2,416.0 C831.2,447.0 935.6,447.0 935.6,478.0 L935.6,528.0 C935.6,555.5 968.9,555.5 968.9,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M964.4,583.0 L973.4,583.0 L968.9,590.0 z" fill="#8C8C8C"/>
+<path d="M845.2,416.0 C845.2,443.5 1385.9,443.5 1385.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1381.4,471.0 L1390.4,471.0 L1385.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1083.2,416.0 C1083.2,447.0 1061.6,447.0 1061.6,478.0 L1061.6,528.0 C1061.6,555.5 983.4,555.5 983.4,583.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M978.9,583.0 L987.9,583.0 L983.4,590.0 z" fill="#8C8C8C"/>
+<path d="M1097.2,416.0 C1097.2,443.5 1395.9,443.5 1395.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1391.4,471.0 L1400.4,471.0 L1395.9,478.0 z" fill="#8C8C8C"/>
+<path d="M2047.6,416.0 C2047.6,443.5 1972.1,443.5 1972.1,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1967.6,471.0 L1976.6,471.0 L1972.1,478.0 z" fill="#8C8C8C"/>
+<path d="M2033.6,416.0 C2033.6,443.5 1430.9,443.5 1430.9,471.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1426.4,471.0 L1435.4,471.0 L1430.9,478.0 z" fill="#8C8C8C"/>
+<path d="M1376.2,80.0 C1376.2,107.5 1385.3,107.5 1385.3,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M1380.8,135.0 L1389.8,135.0 L1385.3,142.0 z" fill="#8C8C8C"/>
+<path d="M868.5,80.0 C868.5,107.5 838.0,107.5 838.0,135.0" fill="none" stroke="#8C8C8C" stroke-width="1.4"/>
+<path d="M833.5,135.0 L842.5,135.0 L838.0,142.0 z" fill="#8C8C8C"/>
+<rect x="1716.4" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1768.4" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">aiService</text>
+<rect x="1738.9" y="30.0" width="104.0" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1790.9" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">androidApp</text>
+<text x="1790.9" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Android</text>
+<rect x="1318.2" y="366.0" width="124.2" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1380.3" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">autoEqService</text>
+<rect x="632.4" y="478.0" width="104.0" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="684.4" y="500.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">cast</text>
+<text x="684.4" y="516.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Full</text>
+<rect x="474.4" y="478.0" width="104.0" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="526.4" y="500.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">cast-empty</text>
+<text x="526.4" y="516.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">FOSS</text>
+<rect x="913.2" y="590.0" width="104.0" height="50" rx="8" fill="#E2E2E2" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="965.2" y="619.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">common</text>
+<rect x="1354.3" y="142.0" width="104.0" height="50" rx="8" fill="#E7D8EC" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1406.3" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">composeApp</text>
+<text x="1406.3" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">shared UI</text>
+<rect x="1931.4" y="142.0" width="108.6" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="1985.7" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">crashlytics</text>
+<text x="1985.7" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Full</text>
+<rect x="1754.0" y="142.0" width="155.4" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="1831.7" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">crashlytics-empty</text>
+<text x="1831.7" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">FOSS</text>
+<rect x="1218.5" y="254.0" width="104.0" height="50" rx="8" fill="#D6E6CF" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1270.5" y="283.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">data</text>
+<rect x="1456.4" y="30.0" width="104.0" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1508.4" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">desktopApp</text>
+<text x="1508.4" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">not shipped</text>
+<rect x="814.2" y="30.0" width="108.6" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="868.5" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">desktopRust</text>
+<text x="868.5" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Desktop, in Rust</text>
+<rect x="775.9" y="142.0" width="124.2" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="838.0" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">desktopServer</text>
+<text x="838.0" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">headless server</text>
+<rect x="1590.4" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1642.4" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">discord</text>
+<rect x="1923.8" y="478.0" width="104.0" height="50" rx="8" fill="#E2E2E2" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1975.8" y="507.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">domain</text>
+<rect x="1318.0" y="30.0" width="116.4" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1376.2" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">iosFramework</text>
+<text x="1376.2" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">iOS</text>
+<rect x="1464.4" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1516.4" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">kizzy</text>
+<rect x="2114.6" y="366.0" width="178.8" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="2204.0" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">kotlinYtmusicScraper</text>
+<rect x="1353.9" y="478.0" width="104.0" height="50" rx="8" fill="#E2E2E2" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1405.9" y="507.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">ktorExt</text>
+<rect x="1988.6" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="2040.6" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">lanCast</text>
+<rect x="235.9" y="366.0" width="104.0" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="287.9" y="388.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">lastfm</text>
+<text x="287.9" y="404.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Full</text>
+<rect x="30.0" y="366.0" width="116.4" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="88.2" y="388.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">lastfm-empty</text>
+<text x="88.2" y="404.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">FOSS</text>
+<rect x="786.2" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="838.2" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">librefm</text>
+<rect x="647.8" y="366.0" width="116.4" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="706.0" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">listenbrainz</text>
+<rect x="1164.2" y="366.0" width="132.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1230.2" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">listenTogether</text>
+<rect x="521.8" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="573.8" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">loginSync</text>
+<rect x="1842.4" y="366.0" width="124.2" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1904.5" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">lyricsService</text>
+<rect x="2315.4" y="366.0" width="104.0" height="50" rx="8" fill="#F0D6D8" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="2367.4" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media-jvm</text>
+<rect x="2036.4" y="254.0" width="116.4" height="50" rx="8" fill="#E7D8EC" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="2094.6" y="283.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media-jvm-ui</text>
+<rect x="395.8" y="366.0" width="104.0" height="50" rx="8" fill="#F0D6D8" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="447.8" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media3</text>
+<rect x="1910.4" y="254.0" width="104.0" height="50" rx="8" fill="#E7D8EC" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1962.4" y="283.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">media3-ui</text>
+<rect x="912.2" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="964.2" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">spotify</text>
+<rect x="1038.2" y="366.0" width="104.0" height="50" rx="8" fill="#FAFAFA" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1090.2" y="395.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">teal</text>
+<rect x="1864.9" y="30.0" width="132.0" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1930.9" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">vivoAndroidApp</text>
+<text x="1930.9" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Android (vivo)</text>
+<rect x="1628.0" y="142.0" width="104.0" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="1680.0" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">watchLink</text>
+<text x="1680.0" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Full</text>
+<rect x="2062.0" y="142.0" width="139.8" height="50" rx="8" fill="#FFFFFF" stroke="#4D4D4D" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="2131.9" y="164.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">watchLink-empty</text>
+<text x="2131.9" y="180.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">FOSS, vivo</text>
+<rect x="1599.6" y="30.0" width="104.0" height="50" rx="8" fill="#F1E2C4" stroke="#4D4D4D" stroke-width="1.4"/>
+<text x="1651.6" y="52.0" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1F2328">wearApp</text>
+<text x="1651.6" y="68.0" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#57606A">Wear OS</text>
 <line x1="30" y1="674" x2="60" y2="674" stroke="#8C8C8C" stroke-width="1.4"/>
-<path d="M60,669.5 L67,674 L60,678.5 z" fill="#8C8C8C"/>
+<path d="M60,669.5 L60,678.5 L67,674 z" fill="#8C8C8C"/>
 <text x="76" y="678" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8C8C8C">depends on (an arrow already implied through another module is left out)</text>
 <line x1="30" y1="694" x2="60" y2="694" stroke="#8C8C8C" stroke-width="1.4" stroke-dasharray="5 4"/>
-<path d="M60,689.5 L67,694 L60,698.5 z" fill="#8C8C8C"/>
+<path d="M60,689.5 L60,698.5 L67,694 z" fill="#8C8C8C"/>
 <text x="76" y="698" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8C8C8C">only in the Full build, or only in the FOSS build</text>
 </svg>

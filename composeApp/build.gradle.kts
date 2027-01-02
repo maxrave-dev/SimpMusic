@@ -146,6 +146,9 @@ kotlin {
             api(projects.discord)
             // ListenBrainz: Settings checks a pasted token before saving it.
             implementation(projects.listenbrainz)
+            // Libre.fm login (authorize URL, session exchange) and teal.fm account check, as for ListenBrainz.
+            implementation(projects.librefm)
+            implementation(projects.teal)
 
             // Navigation Compose
             implementation(libs.navigation.compose)

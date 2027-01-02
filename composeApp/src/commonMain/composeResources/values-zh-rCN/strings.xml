@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">此操作将删除播放器缓存。是否继续？</string>
     <string name="quality_video">视频质量</string>
     <string name="add_to_queue">添加到队列</string>
-    <string name="add_to_queue_disabled_radio">添加到队列(在播放无线电或混合时禁用)</string>
-    <string name="add_to_queue_disabled_endless">添加到队列(启用无端队列时禁用)</string>
     <string name="download_disabled_live">下载(禁用在线流)</string>
     <string name="added_to_queue">加入队列!</string>
     <string name="new_release">新建发布</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">歌词由 LRCLIB 提供</string>
     <string name="sync_first">首先将此播放列表同步到 YouTube 音乐</string>
     <string name="endless_queue">无尽队列</string>
-    <string name="continue_playing">继续播放</string>
     <string name="continue_playing_endless_subtitle">队列结束时自动添加相似歌曲</string>
     <string name="do_not_show_again">不再显示</string>
     <string name="auto_check_for_update">自动检查更新</string>
@@ -559,7 +556,6 @@
     <string name="ai_api_key">你的AI api密钥</string>
     <string name="invalid_api_key">API 密钥无效</string>
     <string name="custom_ai_model_id">自定义 AI 模型 ID</string>
-    <string name="default_models">默认模型是“gemini-2.0-flash”和“gpt-4o”</string>
     <string name="invalid">无效的</string>
     <string name="ai_model_id_required">此服务提供商要求填写</string>
     <string name="default_model_kilo">默认模型为 "kilo-auto/free"</string>

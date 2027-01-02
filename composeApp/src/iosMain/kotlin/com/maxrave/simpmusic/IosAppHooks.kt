@@ -1,14 +1,39 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic
 
 import com.maxrave.data.player.IosStreamRelay
 import com.maxrave.data.player.handleBackgroundDownloadEvents
 import com.maxrave.domain.data.player.AppOnScreen
+import com.maxrave.domain.manager.OnDeviceAi
+import com.maxrave.domain.manager.OnDeviceModel
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.utils.TelemetrySink
 import com.maxrave.data.io.migrateIosStorage
 import com.maxrave.simpmusic.background.IosBackgroundWork
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform
 import platform.WebKit.WKNavigationDelegateProtocol
+import kotlin.coroutines.resume
 import kotlin.experimental.ExperimentalObjCName
 import kotlin.native.ObjCName
 
@@ -120,4 +145,31 @@ internal var webViewLinkBridge: WebViewLinkBridge? = null
 /** From the app delegate. */
 fun iosSetWebViewLinkBridge(bridge: WebViewLinkBridge) {
     webViewLinkBridge = bridge
+}
+
+/**
+ * The model of Apple Intelligence, implemented in Swift (SimpMusicApp.swift, AppleModel.swift): FoundationModels has no
+ * Objective-C side. What [answer] takes and gives is that of [OnDeviceModel]; it calls back once, on any thread.
+ */
+@OptIn(ExperimentalObjCName::class)
+@ObjCName("AppleModelBridge", exact = true)
+interface AppleModelBridge {
+    fun isPossible(): Boolean
+
+    fun answer(
+        request: String,
+        onAnswer: (String) -> Unit,
+    )
+}
+
+/** From the app delegate, from iOS 26 on. */
+fun iosSetAppleModelBridge(bridge: AppleModelBridge) {
+    OnDeviceAi.model =
+        object : OnDeviceModel {
+            override suspend fun isPossible(): Boolean = withContext(Dispatchers.Default) { bridge.isPossible() }
+
+            // One nobody waits for any more is not stopped here: the next request ends it (AppleModel.swift).
+            override suspend fun answer(request: String): String =
+                suspendCancellableCoroutine { waiting -> bridge.answer(request) { waiting.resume(it) } }
+        }
 }

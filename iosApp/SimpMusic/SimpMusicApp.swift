@@ -1,4 +1,24 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 import SwiftUI
+import AppIntents
 import WebKit
 import ComposeApp
 // Sentry 9.35.0 is built in Swift 5 mode and declares `SentrySDK.metrics` as a plain `public static var`,
@@ -11,6 +31,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         GoogleCastBridge.setUp()
         IosAppHooksKt.iosSetMetricsBridge(bridge: SentryMetricsBridge())
         IosAppHooksKt.iosSetWebViewLinkBridge(bridge: InAppWebViewLinkBridge())
+        if #available(iOS 26.0, *), AppleModelState.current.isPossible { IosAppHooksKt.iosSetAppleModelBridge(bridge: AppleIntelligenceBridge()) }
         return true
     }
 
@@ -46,6 +67,19 @@ nonisolated final class SentryMetricsBridge: NSObject, MetricsBridge {
         let context = TransactionContext(name: "app.open", operation: "app.open", sampled: .yes,
                                          sampleRate: NSNumber(value: 1.0), sampleRand: nil)
         SentrySDK.startTransaction(transactionContext: context).finish()
+    }
+}
+
+/// The model of Apple Intelligence as one of the AI providers (AppleModel.swift), which Swift alone can reach.
+/// Nonisolated: Kotlin asks from background threads, and takes the answer on any.
+nonisolated final class AppleIntelligenceBridge: NSObject, AppleModelBridge {
+    func isPossible() -> Bool {
+        AppleModelState.current.isPossible
+    }
+
+    func answer(request: String, onAnswer: @escaping (String) -> Void) {
+        nonisolated(unsafe) let onAnswer = onAnswer
+        Task { onAnswer(await AppleModel.answer(request)) }
     }
 }
 
@@ -106,7 +140,11 @@ struct SimpMusicApp: App {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { IosAppHooksKt.iosAppDidBecomeActive() }
-            if phase == .background { IosAppHooksKt.iosAppDidEnterBackground() }
+            if phase == .background {
+                IosAppHooksKt.iosAppDidEnterBackground()
+                // For the playlists made and the switches turned meanwhile: iOS keeps the names Siri listens for.
+                SimpMusicShortcuts.updateAppShortcutParameters()
+            }
         }
     }
 }

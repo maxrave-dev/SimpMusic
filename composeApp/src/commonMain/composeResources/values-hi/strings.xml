@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">यह कार्य प्लेयर कैश को हटा देगा। जारी रखें?</string>
     <string name="quality_video">वीडियो गुणवत्ता</string>
     <string name="add_to_queue">कतार में जोड़ें</string>
-    <string name="add_to_queue_disabled_radio">कतार में जोड़ें (रेडियो या मिक्स चलते समय बंद)</string>
-    <string name="add_to_queue_disabled_endless">कतार में जोड़ें (अंतहीन कतार चालू होने पर बंद)</string>
     <string name="download_disabled_live">डाउनलोड करें (लाइव स्ट्रीम के लिए बंद)</string>
     <string name="added_to_queue">कतार में जोड़ दिया गया</string>
     <string name="new_release">नई रिलीज</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">गीत LRCLIB द्वारा प्रदान किए गए</string>
     <string name="sync_first">पहले इस प्लेलिस्ट को YouTube Music के साथ सिंक करें</string>
     <string name="endless_queue">अंतहीन कतार</string>
-    <string name="continue_playing">चलाना जारी रखें</string>
     <string name="continue_playing_endless_subtitle">कतार खत्म होने पर मिलते-जुलते गाने अपने-आप जोड़ता है</string>
     <string name="do_not_show_again">दोबारा न दिखाएं</string>
     <string name="auto_check_for_update">अपडेट की स्वतः जाँच</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">आपकी एआई एपीआई कुंजी</string>
     <string name="invalid_api_key">अमान्य एपीआई कुंजी</string>
     <string name="custom_ai_model_id">कस्टम एआई मॉडल आईडी</string>
-    <string name="default_models">डिफ़ॉल्ट मॉडल "gemini-2.0-flash" और "gpt-4o" हैं</string>
     <string name="invalid">अमान्य</string>
     <string name="ai_model_id_required">इस प्रदाता के लिए ज़रूरी</string>
     <string name="default_model_kilo">डिफ़ॉल्ट मॉडल "kilo-auto/free" है</string>
@@ -922,6 +918,7 @@
     <string name="wrapped_biggest_day_plays">प्ले — आम दिन के %1$s के मुकाबले</string>
     <string name="wrapped_biggest_day_caption">उस दिन आपने %1$s को %2$s बार चलाया।</string>
     <string name="wrapped_type_title">आप कैसे सुनते हैं, इसकी पाँच झलकियाँ</string>
+    <string name="wrapped_type_the">द</string>
     <string name="wrapped_archetype_regular">नियमित श्रोता</string>
     <string name="wrapped_archetype_explorer">खोजी</string>
     <string name="wrapped_archetype_omnivore">सर्वभक्षी</string>

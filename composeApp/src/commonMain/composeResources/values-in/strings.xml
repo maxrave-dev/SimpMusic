@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">Tindakan ini akan menghapus cache pemutaran. Lanjutkan?</string>
     <string name="quality_video">Kualitas Video</string>
     <string name="add_to_queue">Tambahkan ke antrean</string>
-    <string name="add_to_queue_disabled_radio">Tambahkan ke antrean (nonaktif saat radio atau mix diputar)</string>
-    <string name="add_to_queue_disabled_endless">Tambahkan ke antrean (nonaktif saat antrean tanpa akhir aktif)</string>
     <string name="download_disabled_live">Unduh (nonaktif untuk siaran langsung)</string>
     <string name="added_to_queue">Ditambahkan ke antrean</string>
     <string name="new_release">Rilisan terbaru</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">Lirik disediakan oleh LRCLIB</string>
     <string name="sync_first">Sinkronkan daftar putar ini ke YouTube Music terlebih dahulu</string>
     <string name="endless_queue">Antrean tanpa batas</string>
-    <string name="continue_playing">Lanjutkan Memutar</string>
     <string name="continue_playing_endless_subtitle">Otomatis menambahkan lagu serupa saat antrean selesai</string>
     <string name="do_not_show_again">Jangan tampilkan lagi</string>
     <string name="auto_check_for_update">Pemeriksaan pembaruan otomatis</string>
@@ -559,7 +556,6 @@
     <string name="ai_api_key">Kunci API AI Anda</string>
     <string name="invalid_api_key">Kunci API tidak valid</string>
     <string name="custom_ai_model_id">AI Model Khsusus</string>
-    <string name="default_models">Model bawaan adalah "gemini-2.0-flash" dan "gpt-4o"</string>
     <string name="invalid">Tidak valid</string>
     <string name="ai_model_id_required">Wajib untuk penyedia ini</string>
     <string name="default_model_kilo">Model default adalah "kilo-auto/free"</string>

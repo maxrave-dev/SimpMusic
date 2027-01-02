@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.library
 
 import simpmusic.composeapp.generated.resources.playlist
@@ -74,6 +93,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,7 +119,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -114,6 +136,10 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kmpalette.rememberPaletteState
 import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
+import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
 import com.maxrave.domain.data.entities.SongEntity
@@ -165,6 +191,7 @@ import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LocalPlaylistUIEvent
@@ -232,28 +259,20 @@ fun LocalPlaylistScreen(
 
     val aiPainter = rememberVectorPainter(SimpIcons.TipsAndUpdates)
     val limit = 1.5f
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val progressAnimated by transition.animateFloat(
-        initialValue = -limit,
-        targetValue = limit,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(5000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-        label = "shimmer",
-    )
-    val infiniteTransition = rememberInfiniteTransition(label = "rotation")
-    val angle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(5000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "rotation",
-    )
+    val progressAnimated by if (LocalPageCovered.current) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "shimmer").animateFloat(
+            initialValue = -limit,
+            targetValue = limit,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(5000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            label = "shimmer",
+        )
+    }
 
     val lazyState = rememberLazyListState()
     val firstItemVisible by remember {
@@ -345,6 +364,11 @@ fun LocalPlaylistScreen(
         playlistBottomSheetShow = true
     }
 
+    val isDeleted by viewModel.isDeleted.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Not while another page covers this one, which would go in its place.
+    LaunchedEffect(isDeleted) { if (isDeleted) lifecycle.withResumed { navController.navigateUp() } }
+
     LaunchedEffect(key1 = shouldShowSuggestions) {
         if (suggestedTracks.isEmpty() && uiState.syncState != LocalPlaylistEntity.YouTubeSyncState.NotSynced) {
             viewModel.getSuggestions(uiState.id)
@@ -354,7 +378,6 @@ fun LocalPlaylistScreen(
     LaunchedEffect(key1 = id) {
         if (id != uiState.id) {
             Logger.w("PlaylistScreen", "new id: $id")
-            viewModel.setOffset(0)
             viewModel.removeListSuggestion()
             viewModel.updatePlaylistState(id, true)
             delay(100)
@@ -1533,6 +1556,8 @@ fun LocalPlaylistScreen(
                     subtitle = stringResource(Res.string.playlist),
                     artworkUrl = uiState.thumbnail,
                 ),
+            watchPick = WatchPick(WatchItemKind.LOCAL, uiState.id.toString(), uiState.title, thumbnail = uiState.thumbnail),
+            speedDialPin = SpeedDialPin(SpeedDialKind.LOCAL_PLAYLIST, uiState.id.toString(), uiState.title, thumbnail = uiState.thumbnail),
             title = uiState.title,
             ytPlaylistId = uiState.ytPlaylistId,
             onEditTitle =

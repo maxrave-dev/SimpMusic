@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Това действие ще изтрие кеша. Сигурни ли сте?</string>
     <string name="quality_video">Качество на видеото</string>
     <string name="add_to_queue">Добави в опашка</string>
-    <string name="add_to_queue_disabled_radio">Добави към опашката (изключено, докато върви радио или микс)</string>
-    <string name="add_to_queue_disabled_endless">Добави към опашката (изключено, когато безкрайната опашка е включена)</string>
     <string name="download_disabled_live">Изтегли (изключено за предавания на живо)</string>
     <string name="added_to_queue">Добавено в опашка</string>
     <string name="new_release">Ново издание</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Текст от LRCLIB</string>
     <string name="sync_first">Синхронизирай плейлиста първо в YouTube Music</string>
     <string name="endless_queue">Безкрайна опашка</string>
-    <string name="continue_playing">Продължи възпроизвеждането</string>
     <string name="continue_playing_endless_subtitle">Автоматично добавя подобни песни, когато опашката свърши</string>
     <string name="do_not_show_again">Не показвай отново</string>
     <string name="auto_check_for_update">Автоматична проверка за актуализации</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">Вашият AI (изкуствен интелект) API ключ</string>
     <string name="invalid_api_key">Невалиден API ключ</string>
     <string name="custom_ai_model_id">Персонализиран ID на ИИ модел</string>
-    <string name="default_models">Моделите по подразбиране са "gemini-2.0-flash" и "gpt-4o"</string>
     <string name="invalid">Невалидно</string>
     <string name="ai_model_id_required">Задължително за този доставчик</string>
     <string name="default_model_kilo">Моделът по подразбиране е "kilo-auto/free"</string>

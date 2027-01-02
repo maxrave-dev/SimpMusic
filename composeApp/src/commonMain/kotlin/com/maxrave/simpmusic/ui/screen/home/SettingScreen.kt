@@ -1,5 +1,37 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
+import simpmusic.composeapp.generated.resources.android_auto_summary_none
+import simpmusic.composeapp.generated.resources.android_auto
+import com.maxrave.simpmusic.ui.navigation.destination.home.AndroidAutoDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.WatchDestination
+import simpmusic.composeapp.generated.resources.tips_show_again_info
+import simpmusic.composeapp.generated.resources.tips_show_again
+import simpmusic.composeapp.generated.resources.tips_turn_off_info
+import simpmusic.composeapp.generated.resources.tips_turn_off
+import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
+import simpmusic.composeapp.generated.resources.scrobbling_summary_none
+import simpmusic.composeapp.generated.resources.scrobbling
+import com.maxrave.simpmusic.ui.navigation.destination.home.ScrobblingDestination
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -18,6 +50,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -66,6 +99,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,13 +139,17 @@ import com.maxrave.common.QUALITY
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
+import com.maxrave.common.searchKey
+import com.maxrave.domain.data.model.aitools.AiToolAccess
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.manager.isKeylessAi
 import com.maxrave.domain.repository.ImportProgress
+import com.maxrave.domain.repository.WatchRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -152,7 +190,6 @@ import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingGroupShape
 import com.maxrave.simpmusic.ui.component.settingGroupBackground
 import com.maxrave.simpmusic.ui.component.SettingItem
-import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.summary
 import com.maxrave.simpmusic.ui.theme.TextSize
@@ -192,6 +229,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -206,6 +244,18 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.agent
+import simpmusic.composeapp.generated.resources.agent_instructions
+import simpmusic.composeapp.generated.resources.agent_instructions_message
+import simpmusic.composeapp.generated.resources.agent_instructions_summary
+import simpmusic.composeapp.generated.resources.agent_memory
+import simpmusic.composeapp.generated.resources.agent_memory_summary
+import simpmusic.composeapp.generated.resources.agent_pet
+import simpmusic.composeapp.generated.resources.agent_pet_summary
+import simpmusic.composeapp.generated.resources.agent_summary
+import simpmusic.composeapp.generated.resources.agent_things
+import simpmusic.composeapp.generated.resources.select_all
+import simpmusic.composeapp.generated.resources.unselect_all
 import simpmusic.composeapp.generated.resources.help_and_feedback
 import simpmusic.composeapp.generated.resources.help_discord
 import simpmusic.composeapp.generated.resources.help_discord_description
@@ -244,6 +294,7 @@ import simpmusic.composeapp.generated.resources.custom_base_url_message
 import simpmusic.composeapp.generated.resources.custom_headers
 import simpmusic.composeapp.generated.resources.custom_headers_json
 import simpmusic.composeapp.generated.resources.custom_headers_message
+import simpmusic.composeapp.generated.resources.default_model_apple
 import simpmusic.composeapp.generated.resources.default_model_kilo
 import simpmusic.composeapp.generated.resources.headers_json
 import simpmusic.composeapp.generated.resources.intro_login_to_listenbrainz
@@ -251,7 +302,6 @@ import simpmusic.composeapp.generated.resources.invalid_json_format
 import simpmusic.composeapp.generated.resources.invalid_url_format
 import simpmusic.composeapp.generated.resources.library_artist_count
 import simpmusic.composeapp.generated.resources.liked_songs_count
-import simpmusic.composeapp.generated.resources.listenbrainz
 import simpmusic.composeapp.generated.resources.listenbrainz_scrobbling_info
 import simpmusic.composeapp.generated.resources.listenbrainz_token_empty
 import simpmusic.composeapp.generated.resources.listenbrainz_token_message
@@ -264,6 +314,9 @@ import simpmusic.composeapp.generated.resources.about_us
 import simpmusic.composeapp.generated.resources.add_an_account
 import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
+import simpmusic.composeapp.generated.resources.exa_api_key
+import simpmusic.composeapp.generated.resources.exa_api_key_description
+import simpmusic.composeapp.generated.resources.exa_api_key_message
 import simpmusic.composeapp.generated.resources.back_to_list
 import simpmusic.composeapp.generated.resources.other_ai_model
 import simpmusic.composeapp.generated.resources.pause_when_muted
@@ -305,6 +358,8 @@ import simpmusic.composeapp.generated.resources.auto_backup
 import simpmusic.composeapp.generated.resources.auto_backup_description
 import simpmusic.composeapp.generated.resources.auto_check_for_update
 import simpmusic.composeapp.generated.resources.auto_check_for_update_description
+import simpmusic.composeapp.generated.resources.siri_enabled
+import simpmusic.composeapp.generated.resources.siri_enabled_summary
 import simpmusic.composeapp.generated.resources.skip_disliked_songs
 import simpmusic.composeapp.generated.resources.skip_disliked_songs_description
 import simpmusic.composeapp.generated.resources.text_size
@@ -418,7 +473,6 @@ import simpmusic.composeapp.generated.resources.kill_service_on_exit_description
 import simpmusic.composeapp.generated.resources.language
 import simpmusic.composeapp.generated.resources.last_backup
 import simpmusic.composeapp.generated.resources.last_checked_at
-import simpmusic.composeapp.generated.resources.lastfm_integration
 import simpmusic.composeapp.generated.resources.limit_player_cache
 import simpmusic.composeapp.generated.resources.listening_history
 import simpmusic.composeapp.generated.resources.local_tracking_description
@@ -606,11 +660,15 @@ import simpmusic.composeapp.generated.resources.secure_dns_no_answer
 import simpmusic.composeapp.generated.resources.secure_dns_timeout
 import simpmusic.composeapp.generated.resources.offline_only
 import simpmusic.composeapp.generated.resources.offline_only_description
+import com.maxrave.simpmusic.ui.navigation.destination.home.AgentMemoryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
 import simpmusic.composeapp.generated.resources.media_quality
 import simpmusic.composeapp.generated.resources.media_quality_summary
 import simpmusic.composeapp.generated.resources.media_quality_summary_desktop
 import simpmusic.composeapp.generated.resources.media_quality_kbps
+import simpmusic.composeapp.generated.resources.watch
+import simpmusic.composeapp.generated.resources.watch_not_set_up
+import simpmusic.composeapp.generated.resources.watch_songs_downloaded
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -679,6 +737,10 @@ fun SettingScreen(
     val language by viewModel.language.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
     val librarySyncState by viewModel.librarySyncState.collectAsStateWithLifecycle()
+    val watchRepository = koinInject<WatchRepository>()
+    val watch by watchRepository.watch.collectAsStateWithLifecycle(null)
+    // Looked up once: what answers this asks Play services again every few seconds for as long as it is listened to.
+    val hasWatch by produceState(false) { value = !watchRepository.peers.firstOrNull().isNullOrEmpty() }
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
@@ -700,6 +762,8 @@ fun SettingScreen(
     var showLyricsSources by rememberSaveable { mutableStateOf(false) }
     val blockedContent by blockedContentViewModel.blocked.collectAsStateWithLifecycle()
     var showBlockedContent by rememberSaveable { mutableStateOf(false) }
+    val aiTools by viewModel.aiTools.collectAsStateWithLifecycle()
+    val agentMemoryCount by viewModel.agentMemoryCount.collectAsStateWithLifecycle()
     val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
     val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
     val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
@@ -735,16 +799,23 @@ fun SettingScreen(
     val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
     val usageStatistics by viewModel.usageStatistics.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
+    val isKeylessProvider = isKeylessAi(aiProvider)
+    // Restored from another device it can be chosen here without being there, and then no key helps.
+    val isApple = aiProvider == DataStoreManager.AI_PROVIDER_APPLE
+    val hasOnDeviceAi by viewModel.hasOnDeviceAi.collectAsStateWithLifecycle()
     // Stored provider → its name, in the order the picker lists them: OpenAI and Gemini, the presets,
     // then the compatible endpoint the user configures.
     val aiProviderNames =
         buildMap {
             put(DataStoreManager.AI_PROVIDER_OPENAI, stringResource(Res.string.openai))
             put(DataStoreManager.AI_PROVIDER_GEMINI, stringResource(Res.string.gemini))
-            putAll(DataStoreManager.AI_PROVIDER_PRESETS)
+            putAll(DataStoreManager.AI_PROVIDER_PRESETS.filterKeys { it != DataStoreManager.AI_PROVIDER_APPLE || hasOnDeviceAi })
             put(DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI, stringResource(Res.string.openai_api_compatible))
         }
     val isHasApiKey by viewModel.isHasApiKey.collectAsStateWithLifecycle()
+    val isHasExaKey by viewModel.isHasExaKey.collectAsStateWithLifecycle()
+    val agentInstructions by viewModel.agentInstructions.collectAsStateWithLifecycle()
+    val agentPet by viewModel.agentPet.collectAsStateWithLifecycle()
     val useAITranslation by viewModel.useAITranslation.collectAsStateWithLifecycle()
     val translationLanguage by viewModel.translationLanguage.collectAsStateWithLifecycle()
     val customModelId by viewModel.customModelId.collectAsStateWithLifecycle()
@@ -784,12 +855,12 @@ fun SettingScreen(
     val eightDEnabled by viewModel.eightDEnabled.collectAsStateWithLifecycle()
     val eightDAvailable by viewModel.eightDAvailable.collectAsStateWithLifecycle()
     val toneSettings by viewModel.toneSettings.collectAsStateWithLifecycle()
-    val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
-    val listenBrainzLoggedIn by viewModel.listenBrainzLoggedIn.collectAsStateWithLifecycle()
     val listenBrainzUsername by viewModel.listenBrainzUsername.collectAsStateWithLifecycle()
     val listenBrainzScrobbleEnabled by viewModel.listenBrainzScrobbleEnabled.collectAsStateWithLifecycle()
+    val tipCoordinator = koinInject<FeatureTipCoordinator>()
+    val tipsEnabled by tipCoordinator.tipsEnabled.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
@@ -930,6 +1001,16 @@ fun SettingScreen(
                             subtitle = stringResource(Res.string.help_reddit_description),
                             onClick = { uriHandler.openUri(HelpLinks.REDDIT) },
                         )
+                        SettingItem(
+                            title = stringResource(Res.string.tips_turn_off),
+                            subtitle = stringResource(Res.string.tips_turn_off_info),
+                            switch = (tipsEnabled to { tipCoordinator.setEnabled(it) }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.tips_show_again),
+                            subtitle = stringResource(Res.string.tips_show_again_info),
+                            onClick = { tipCoordinator.showAgain() },
+                        )
                     }
                     // Above every section, and inside item 0 rather than an item of its own, for the
                     // glow reason above.
@@ -938,19 +1019,21 @@ fun SettingScreen(
                         modifier = Modifier.onSizeChanged { devicesGroupHeightPx = it.height },
                     ) {
                         val syncPeer = librarySyncState.peers.firstOrNull()
-                        SettingItem(
-                            title =
-                                stringResource(
-                                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
-                                ),
-                            subtitle =
-                                when {
-                                    getPlatform() != Platform.Android && getPlatform() != Platform.iOS -> stringResource(Res.string.login_sync_desktop_description)
-                                    syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
-                                    else -> stringResource(Res.string.login_sync_android_description)
-                                },
-                            onClick = { showLoginSyncDialog = true },
-                        )
+                        FeatureTip("settings_devices") {
+                            SettingItem(
+                                title =
+                                    stringResource(
+                                        if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
+                                    ),
+                                subtitle =
+                                    when {
+                                        getPlatform() != Platform.Android && getPlatform() != Platform.iOS -> stringResource(Res.string.login_sync_desktop_description)
+                                        syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
+                                        else -> stringResource(Res.string.login_sync_android_description)
+                                    },
+                                onClick = { showLoginSyncDialog = true },
+                            )
+                        }
                         SettingItem(
                             title = stringResource(Res.string.library_sync_title),
                             subtitle =
@@ -977,6 +1060,17 @@ fun SettingScreen(
                                 },
                             onClick = { showLibrarySyncDialog = true },
                         )
+                        if (watchRepository.available) {
+                            FeatureTip("settings_watch", enabled = hasWatch) {
+                                SettingItem(
+                                    title = stringResource(Res.string.watch),
+                                    subtitle =
+                                        watch?.let { stringResource(Res.string.watch_songs_downloaded, it.name, it.songCount) }
+                                            ?: stringResource(Res.string.watch_not_set_up),
+                                    onClick = { navController.navigate(WatchDestination) },
+                                )
+                            }
+                        }
                     }
                     SettingGroup(title = stringResource(Res.string.user_interface)) {
                         val themeModeLabels =
@@ -1443,22 +1537,24 @@ fun SettingScreen(
                             )
                         },
                     )
-                    SettingItem(
-                        title = stringResource(Res.string.media_quality),
-                        subtitle =
-                            if (getPlatform() == Platform.Desktop) {
-                                stringResource(Res.string.media_quality_summary_desktop, kbpsLabel(quality), kbpsLabel(downloadQuality))
-                            } else {
-                                stringResource(
-                                    Res.string.media_quality_summary,
-                                    kbpsLabel(quality),
-                                    kbpsLabel(mobileQuality.ifEmpty { quality }),
-                                    kbpsLabel(downloadQuality),
-                                )
-                            },
-                        smallSubtitle = true,
-                        onClick = { navController.navigate(MediaQualityDestination) },
-                    )
+                    FeatureTip("settings_media_quality") {
+                        SettingItem(
+                            title = stringResource(Res.string.media_quality),
+                            subtitle =
+                                if (getPlatform() == Platform.Desktop) {
+                                    stringResource(Res.string.media_quality_summary_desktop, kbpsLabel(quality), kbpsLabel(downloadQuality))
+                                } else {
+                                    stringResource(
+                                        Res.string.media_quality_summary,
+                                        kbpsLabel(quality),
+                                        kbpsLabel(mobileQuality.ifEmpty { quality }),
+                                        kbpsLabel(downloadQuality),
+                                    )
+                                },
+                            smallSubtitle = true,
+                            onClick = { navController.navigate(MediaQualityDestination) },
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.auto_download_liked_songs),
                         subtitle = stringResource(Res.string.auto_download_liked_songs_description),
@@ -1580,11 +1676,13 @@ fun SettingScreen(
                         switch = (combineLocalAndYouTubeLiked to { viewModel.setCombineLocalAndYouTubeLiked(it) })
                     )
                      */
-                    SettingItem(
-                        title = stringResource(Res.string.offline_only),
-                        subtitle = stringResource(Res.string.offline_only_description),
-                        switch = (offlineOnly to { viewModel.setOfflineOnly(it) }),
-                    )
+                    FeatureTip("settings_network") {
+                        SettingItem(
+                            title = stringResource(Res.string.offline_only),
+                            subtitle = stringResource(Res.string.offline_only_description),
+                            switch = (offlineOnly to { viewModel.setOfflineOnly(it) }),
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.secure_dns),
                         subtitle =
@@ -1843,18 +1941,30 @@ fun SettingScreen(
             }
             item(key = "playback") {
                 SettingGroup(title = stringResource(Res.string.playback)) {
+                    // Android Auto has a page of its own, as Media quality does.
+                    if (getPlatform() == Platform.Android) {
+                        FeatureTip("settings_android_auto") {
+                            SettingItem(
+                                title = stringResource(Res.string.android_auto),
+                                subtitle = stringResource(Res.string.android_auto_summary_none),
+                                onClick = { navController.navigate(AndroidAutoDestination) },
+                            )
+                        }
+                    }
                     // Under Playback rather than Audio because that whole group sits inside an
                     // Android-only branch — "Open system equalizer" is an Android feature — and this
                     // one is on both platforms: mpv's `af` chain on Desktop, an AudioProcessor in the
                     // Media3 sink on Android, driven from the same stored curve.
                     AnimatedVisibility(visible = getPlatform() != Platform.Android || equalizerType != DataStoreManager.EQUALIZER_TYPE_SYSTEM) {
                         Column {
-                            SettingItem(
-                                title = stringResource(Res.string.equalizer),
-                                subtitle = stringResource(Res.string.equalizer_description),
-                                smallSubtitle = true,
-                                switch = (equalizerEnabled to { viewModel.setEqualizerEnabled(it) }),
-                            )
+                            FeatureTip("settings_equalizer") {
+                                SettingItem(
+                                    title = stringResource(Res.string.equalizer),
+                                    subtitle = stringResource(Res.string.equalizer_description),
+                                    smallSubtitle = true,
+                                    switch = (equalizerEnabled to { viewModel.setEqualizerEnabled(it) }),
+                                )
+                            }
                             // Only while on. A curve that visibly does nothing is worse than no curve —
                             // and the stored bands survive the switch, so turning it back on returns to
                             // the shape the user built rather than to flat.
@@ -2307,34 +2417,36 @@ fun SettingScreen(
             }
             item(key = "AI") {
                 SettingGroup(title = stringResource(Res.string.ai)) {
-                    SettingItem(
-                        title = stringResource(Res.string.ai_provider),
-                        subtitle = aiProviderNames[aiProvider] ?: stringResource(Res.string.unknown),
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.ai_provider) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect = aiProviderNames.map { (provider, name) -> (provider == aiProvider) to name },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            val selected = state.selectOne?.getSelected()
-                                            viewModel.setAIProvider(
-                                                aiProviderNames.entries.firstOrNull { it.value == selected }?.key
-                                                    ?: DataStoreManager.AI_PROVIDER_OPENAI,
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
+                    FeatureTip("ai_apple", enabled = hasOnDeviceAi && !isApple) {
+                        SettingItem(
+                            title = stringResource(Res.string.ai_provider),
+                            subtitle = aiProviderNames[aiProvider] ?: stringResource(Res.string.unknown),
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.ai_provider) },
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = aiProviderNames.map { (provider, name) -> (provider == aiProvider) to name },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                val selected = state.selectOne?.getSelected()
+                                                viewModel.setAIProvider(
+                                                    aiProviderNames.entries.firstOrNull { it.value == selected }?.key
+                                                        ?: DataStoreManager.AI_PROVIDER_OPENAI,
+                                                )
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.ai_api_key),
                         subtitle = if (isHasApiKey) "XXXXXXXXXX" else "N/A",
-                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
+                        isEnable = !isKeylessProvider && !isApple,
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
@@ -2358,19 +2470,37 @@ fun SettingScreen(
                         },
                     )
                     SettingItem(
+                        title = stringResource(Res.string.exa_api_key),
+                        subtitle = if (isHasExaKey) "XXXXXXXXXX" else stringResource(Res.string.exa_api_key_description),
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.exa_api_key) },
+                                    // Nothing typed takes the key out again.
+                                    textField = SettingAlertState.TextFieldData(label = runBlocking { getString(Res.string.exa_api_key) }),
+                                    message = runBlocking { getString(Res.string.exa_api_key_message) },
+                                    confirm =
+                                        runBlocking { getString(Res.string.set) } to { state ->
+                                            viewModel.setExaApiKey(state.textField?.value ?: "")
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    SettingItem(
                         title = stringResource(Res.string.custom_ai_model_id),
                         subtitle =
-                            customModelId.ifEmpty {
-                                // Presets have no default model, except Kilo.
-                                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
-                                    stringResource(Res.string.default_model_kilo)
-                                } else if (aiProvider in DataStoreManager.AI_PROVIDER_PRESETS) {
-                                    stringResource(Res.string.ai_model_id_required)
-                                } else {
-                                    stringResource(Res.string.default_models)
-                                }
+                            when {
+                                // Whatever ID is stored belongs to another provider then.
+                                aiProvider == DataStoreManager.AI_PROVIDER_APPLE -> stringResource(Res.string.default_model_apple)
+                                customModelId.isNotEmpty() -> customModelId
+                                aiProvider == DataStoreManager.AI_PROVIDER_KILO -> stringResource(Res.string.default_model_kilo)
+                                // The other presets have no default model.
+                                aiProvider in DataStoreManager.AI_PROVIDER_PRESETS -> stringResource(Res.string.ai_model_id_required)
+                                else -> stringResource(Res.string.default_models)
                             },
-                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
+                        isEnable = !isKeylessProvider && !isApple,
                         onClick = {
                             viewModel.loadAiModels()
                             showAiModelPicker = true
@@ -2456,8 +2586,84 @@ fun SettingScreen(
                         title = stringResource(Res.string.use_ai_translation),
                         subtitle = stringResource(Res.string.use_ai_translation_description),
                         switch = (useAITranslation to { viewModel.setAITranslation(it) }),
-                        // Kilo translates with no key.
-                        isEnable = isHasApiKey || aiProvider == DataStoreManager.AI_PROVIDER_KILO,
+                        isEnable = isKeylessProvider || isHasApiKey && !isApple,
+                    )
+                    FeatureTip("ai_agent") {
+                        SettingItem(
+                            title = stringResource(Res.string.agent),
+                            subtitle = stringResource(Res.string.agent_summary),
+                            switch = (aiTools.isAgentOn to { on -> viewModel.changeAiTools { it.copy(isAgentOn = on) } }),
+                        )
+                    }
+                    val hasSiri = getPlatform() == Platform.iOS
+                    if (hasSiri) {
+                        FeatureTip("ai_siri") {
+                            SettingItem(
+                                title = stringResource(Res.string.siri_enabled),
+                                subtitle = stringResource(Res.string.siri_enabled_summary),
+                                switch = (aiTools.isOutsideOn to { on -> viewModel.changeAiTools { it.copy(isOutsideOn = on) } }),
+                            )
+                        }
+                    }
+                    // What is ticked counts for the agent and for Siri alike.
+                    AiAccessItems(
+                        settings = aiTools,
+                        isEnabled = aiTools.isAgentOn || hasSiri && aiTools.isOutsideOn,
+                        // Kilo may keep what it is sent, so what was listened to never goes there and there is nothing to tick.
+                        data = if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) listOf(AiToolAccess.LIBRARY) else AiToolAccess.DATA,
+                        // What Siri does stays on the iPhone, and so does what Apple's model reads.
+                        isSent = aiTools.isAgentOn && aiProvider != DataStoreManager.AI_PROVIDER_APPLE || !hasSiri,
+                        onAlert = viewModel::setAlertData,
+                        onChange = viewModel::changeAiTools,
+                    )
+                    FeatureTip("ai_instructions", enabled = aiTools.isAgentOn) {
+                        SettingItem(
+                            title = stringResource(Res.string.agent_instructions),
+                            subtitle = agentInstructions.asSubtitle().ifEmpty { stringResource(Res.string.agent_instructions_summary) },
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.agent_instructions) },
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = runBlocking { getString(Res.string.agent_instructions) },
+                                                value = agentInstructions,
+                                                verifyCodeBlock = {
+                                                    val length = it.trim().length
+                                                    (length <= DataStoreManager.LONGEST_AGENT_INSTRUCTIONS) to
+                                                        "$length / ${DataStoreManager.LONGEST_AGENT_INSTRUCTIONS}"
+                                                },
+                                                isLong = true,
+                                            ),
+                                        message = runBlocking { getString(Res.string.agent_instructions_message) },
+                                        confirm =
+                                            runBlocking { getString(Res.string.save) } to { state ->
+                                                viewModel.setAgentInstructions(state.textField?.value ?: "")
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                    FeatureTip("ai_pet", enabled = aiTools.isAgentOn) {
+                        SettingItem(
+                            title = stringResource(Res.string.agent_pet),
+                            subtitle = stringResource(Res.string.agent_pet_summary),
+                            isEnable = aiTools.isAgentOn,
+                            switch = (agentPet to { viewModel.setAgentPet(it) }),
+                        )
+                    }
+                    // To be read and cleared with the switch off too.
+                    SettingItem(
+                        title = stringResource(Res.string.agent_memory),
+                        subtitle =
+                            if (agentMemoryCount > 0) {
+                                pluralStringResource(Res.plurals.agent_things, agentMemoryCount, agentMemoryCount)
+                            } else {
+                                stringResource(Res.string.agent_memory_summary)
+                            },
+                        onClick = { navController.navigate(AgentMemoryDestination) },
                     )
                 }
             }
@@ -2543,93 +2749,16 @@ fun SettingScreen(
                     )
                 }
             }
-            // Hidden entirely when the build carries no Last.fm credentials — a FOSS build, or a full
-            // build whose local.properties has no key.
-            if (viewModel.lastfmAvailable) {
-                item(key = "lastfm") {
-                    SettingGroup(title = stringResource(Res.string.lastfm_integration)) {
+            // Last.fm, ListenBrainz, Libre.fm and teal.fm live on their own page, as Media quality does.
+            item(key = "scrobbling") {
+                SettingGroup(title = stringResource(Res.string.scrobbling)) {
+                    FeatureTip("settings_scrobbling") {
                         SettingItem(
-                            title =
-                                if (lastfmLoggedIn) {
-                                    stringResource(Res.string.log_out_from_lastfm)
-                                } else {
-                                    stringResource(Res.string.log_in_to_lastfm)
-                                },
-                            subtitle =
-                                if (lastfmLoggedIn) {
-                                    stringResource(Res.string.logged_in_as, lastfmUsername)
-                                } else {
-                                    stringResource(Res.string.intro_login_to_lastfm)
-                                },
-                            onClick = {
-                                if (lastfmLoggedIn) {
-                                    viewModel.confirmLogOut(
-                                        confirmLabel = runBlocking { getString(Res.string.log_out_from_lastfm) },
-                                    ) { viewModel.logOutLastfm() }
-                                } else {
-                                    navController.navigate(LastfmLoginDestination)
-                                }
-                            },
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.enable_scrobbling),
-                            subtitle = stringResource(Res.string.scrobbling_info),
-                            switch = (lastfmScrobbleEnabled to { viewModel.setLastfmScrobbleEnabled(it) }),
-                            isEnable = lastfmLoggedIn,
+                            title = stringResource(Res.string.scrobbling),
+                            subtitle = stringResource(Res.string.scrobbling_summary_none),
+                            onClick = { navController.navigate(ScrobblingDestination) },
                         )
                     }
-                }
-            }
-            // ListenBrainz needs no app credentials, so unlike Last.fm it shows in every build.
-            item(key = "listenbrainz") {
-                SettingGroup(title = stringResource(Res.string.listenbrainz)) {
-                    SettingItem(
-                        title =
-                            if (listenBrainzLoggedIn) {
-                                stringResource(Res.string.log_out_from_listenbrainz)
-                            } else {
-                                stringResource(Res.string.log_in_to_listenbrainz)
-                            },
-                        subtitle =
-                            if (listenBrainzLoggedIn) {
-                                stringResource(Res.string.logged_in_as, listenBrainzUsername)
-                            } else {
-                                stringResource(Res.string.intro_login_to_listenbrainz)
-                            },
-                        onClick = {
-                            if (listenBrainzLoggedIn) {
-                                viewModel.confirmLogOut(
-                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_listenbrainz) },
-                                ) { viewModel.logOutListenBrainz() }
-                            } else {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = runBlocking { getString(Res.string.listenbrainz_user_token) },
-                                        message = runBlocking { getString(Res.string.listenbrainz_token_message) },
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = runBlocking { getString(Res.string.user_token) },
-                                                value = "",
-                                                verifyCodeBlock = {
-                                                    it.isNotBlank() to runBlocking { getString(Res.string.listenbrainz_token_empty) }
-                                                },
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.save) } to { state ->
-                                                viewModel.saveListenBrainzToken(state.textField?.value.orEmpty())
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.enable_scrobbling),
-                        subtitle = stringResource(Res.string.listenbrainz_scrobbling_info),
-                        switch = (listenBrainzScrobbleEnabled to { viewModel.setListenBrainzScrobbleEnabled(it) }),
-                        isEnable = listenBrainzLoggedIn,
-                    )
                 }
             }
             item(key = "sponsor_block") {
@@ -3325,43 +3454,7 @@ fun SettingScreen(
             showLoadingDialog.second,
         )
     }
-    val basisAlertData by viewModel.basicAlertData.collectAsStateWithLifecycle()
-    if (basisAlertData != null) {
-        val alertBasicState = basisAlertData ?: return
-        AlertDialog(
-            onDismissRequest = { viewModel.setBasicAlertData(null) },
-            title = {
-                Text(
-                    text = alertBasicState.title,
-                    style = typo().titleSmall,
-                )
-            },
-            text = {
-                if (alertBasicState.message != null) {
-                    Text(text = alertBasicState.message)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        alertBasicState.confirm.second.invoke()
-                        viewModel.setBasicAlertData(null)
-                    },
-                ) {
-                    Text(text = alertBasicState.confirm.first)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setBasicAlertData(null)
-                    },
-                ) {
-                    Text(text = alertBasicState.dismiss)
-                }
-            },
-        )
-    }
+    SettingBasicAlertHost(viewModel)
     if (showColorPickerDialog) {
         // The primary colour of each music app, as its brand publishes it. Names are brand names and
         // are not translated.
@@ -3655,200 +3748,7 @@ fun SettingScreen(
             onDismiss = { showAiModelPicker = false },
         )
     }
-    val alertData by viewModel.alertData.collectAsStateWithLifecycle()
-    if (alertData != null) {
-        val alertState = alertData ?: return
-        // AlertDialog
-        AlertDialog(
-            onDismissRequest = { viewModel.setAlertData(null) },
-            title = {
-                Text(
-                    text = alertState.title,
-                    style = typo().titleSmall,
-                )
-            },
-            text = {
-                if (alertState.message != null) {
-                    Column {
-                        Text(text = alertState.message)
-                        if (alertState.textField != null) {
-                            val verify =
-                                alertState.textField.verifyCodeBlock?.invoke(
-                                    alertState.textField.value,
-                                ) ?: (true to null)
-                            TextField(
-                                value = alertState.textField.value,
-                                onValueChange = {
-                                    viewModel.setAlertData(
-                                        alertState.copy(
-                                            textField =
-                                                alertState.textField.copy(
-                                                    value = it,
-                                                ),
-                                        ),
-                                    )
-                                },
-                                isError = !verify.first,
-                                label = { Text(text = alertState.textField.label) },
-                                supportingText = {
-                                    if (!verify.first) {
-                                        Text(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            text = verify.second ?: "",
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                },
-                                trailingIcon = {
-                                    if (!verify.first) {
-                                        SimpIcons.Error
-                                    }
-                                },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            vertical = 6.dp,
-                                        ),
-                            )
-                        }
-                    }
-                } else if (alertState.selectOne != null) {
-                    LazyColumn(
-                        Modifier
-                            .padding(vertical = 6.dp)
-                            .heightIn(0.dp, 500.dp),
-                    ) {
-                        itemsIndexed(alertState.selectOne.listSelect) { index, item ->
-                            val onSelect = {
-                                viewModel.setAlertData(
-                                    alertState.copy(
-                                        selectOne =
-                                            alertState.selectOne.copy(
-                                                listSelect =
-                                                    alertState.selectOne.listSelect.toMutableList().map {
-                                                        if (it == item) {
-                                                            true to it.second
-                                                        } else {
-                                                            false to it.second
-                                                        }
-                                                    },
-                                            ),
-                                    ),
-                                )
-                            }
-                            Row(
-                                Modifier
-                                    .padding(vertical = 4.dp)
-                                    .clickable {
-                                        onSelect.invoke()
-                                    }.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = item.first,
-                                    onClick = {
-                                        onSelect.invoke()
-                                    },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                alertState.selectOne.icons?.getOrNull(index)?.let { icon ->
-                                    Image(
-                                        painter = painterResource(icon),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(40.dp),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                }
-                                Text(
-                                    text = item.second,
-                                    style = typo().bodyMedium,
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .titleMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
-                                )
-                            }
-                        }
-                    }
-                } else if (alertState.multipleSelect != null) {
-                    LazyColumn(
-                        Modifier.padding(vertical = 6.dp),
-                    ) {
-                        items(alertState.multipleSelect.listSelect) { item ->
-                            val onCheck = {
-                                viewModel.setAlertData(
-                                    alertState.copy(
-                                        multipleSelect =
-                                            alertState.multipleSelect.copy(
-                                                listSelect =
-                                                    alertState.multipleSelect.listSelect.toMutableList().map {
-                                                        if (it == item) {
-                                                            !it.first to it.second
-                                                        } else {
-                                                            it
-                                                        }
-                                                    },
-                                            ),
-                                    ),
-                                )
-                            }
-                            Row(
-                                Modifier
-                                    .padding(vertical = 4.dp)
-                                    .clickable {
-                                        onCheck.invoke()
-                                    }.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = item.first,
-                                    onCheckedChange = {
-                                        onCheck.invoke()
-                                    },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(text = item.second, style = typo().bodyMedium, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        alertState.confirm.second.invoke(alertState)
-                        viewModel.setAlertData(null)
-                    },
-                    enabled =
-                        if (alertState.textField?.verifyCodeBlock != null) {
-                            alertState.textField.verifyCodeBlock
-                                .invoke(
-                                    alertState.textField.value,
-                                ).first
-                        } else {
-                            true
-                        },
-                ) {
-                    Text(text = alertState.confirm.first)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setAlertData(null)
-                    },
-                ) {
-                    Text(text = alertState.dismiss)
-                }
-            },
-        )
-    }
+    SettingAlertHost(viewModel)
 
     if (showThirdPartyLibraries) {
         val libraries by produceLibraries {
@@ -3964,6 +3864,279 @@ fun SettingScreen(
     }
 }
 
+
+@Composable
+internal fun SettingBasicAlertHost(viewModel: SettingsViewModel) {
+    val basicAlertData by viewModel.basicAlertData.collectAsStateWithLifecycle()
+    val alertBasicState = basicAlertData ?: return
+    AlertDialog(
+        onDismissRequest = { viewModel.setBasicAlertData(null) },
+        title = {
+            Text(
+                text = alertBasicState.title,
+                style = typo().titleSmall,
+            )
+        },
+        text = {
+            if (alertBasicState.message != null) {
+                Text(text = alertBasicState.message)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    alertBasicState.confirm.second.invoke()
+                    viewModel.setBasicAlertData(null)
+                },
+            ) {
+                Text(text = alertBasicState.confirm.first)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    viewModel.setBasicAlertData(null)
+                },
+            ) {
+                Text(text = alertBasicState.dismiss)
+            }
+        },
+    )
+}
+
+/** How much of a long text stands under a row. */
+private const val SUBTITLE_LENGTH = 80
+
+private fun String.asSubtitle(): String {
+    val line = replace('\n', ' ')
+    return if (line.length <= SUBTITLE_LENGTH) line else line.take(SUBTITLE_LENGTH).trimEnd() + "…"
+}
+
+/** The dialog [SettingsViewModel.setAlertData] asks for; shared by Settings and its sub-pages. */
+@Composable
+internal fun SettingAlertHost(viewModel: SettingsViewModel) {
+    val alertData by viewModel.alertData.collectAsStateWithLifecycle()
+    if (alertData != null) {
+        val alertState = alertData ?: return
+        // AlertDialog
+        AlertDialog(
+            onDismissRequest = { viewModel.setAlertData(null) },
+            title = {
+                Text(
+                    text = alertState.title,
+                    style = typo().titleSmall,
+                )
+            },
+            text = {
+                if (alertState.message != null) {
+                    // Over a keyboard there is not always room for all of it.
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(text = alertState.message)
+                        if (alertState.textField != null) {
+                            val verify =
+                                alertState.textField.verifyCodeBlock?.invoke(
+                                    alertState.textField.value,
+                                ) ?: (true to null)
+                            TextField(
+                                value = alertState.textField.value,
+                                onValueChange = {
+                                    viewModel.setAlertData(
+                                        alertState.copy(
+                                            textField =
+                                                alertState.textField.copy(
+                                                    value = it,
+                                                ),
+                                        ),
+                                    )
+                                },
+                                isError = !verify.first,
+                                label = { Text(text = alertState.textField.label) },
+                                supportingText = {
+                                    if (!verify.first || alertState.textField.isLong) {
+                                        Text(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            text = verify.second ?: "",
+                                            color = if (verify.first) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                },
+                                trailingIcon = {
+                                    if (!verify.first) {
+                                        SimpIcons.Error
+                                    }
+                                },
+                                minLines = if (alertState.textField.isLong) 4 else 1,
+                                maxLines = if (alertState.textField.isLong) 8 else Int.MAX_VALUE,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            vertical = 6.dp,
+                                        ),
+                            )
+                        }
+                    }
+                } else if (alertState.selectOne != null) {
+                    LazyColumn(
+                        Modifier
+                            .padding(vertical = 6.dp)
+                            .heightIn(0.dp, 500.dp),
+                    ) {
+                        itemsIndexed(alertState.selectOne.listSelect) { index, item ->
+                            val onSelect = {
+                                viewModel.setAlertData(
+                                    alertState.copy(
+                                        selectOne =
+                                            alertState.selectOne.copy(
+                                                listSelect =
+                                                    alertState.selectOne.listSelect.toMutableList().map {
+                                                        if (it == item) {
+                                                            true to it.second
+                                                        } else {
+                                                            false to it.second
+                                                        }
+                                                    },
+                                            ),
+                                    ),
+                                )
+                            }
+                            Row(
+                                Modifier
+                                    .padding(vertical = 4.dp)
+                                    .clickable {
+                                        onSelect.invoke()
+                                    }.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = item.first,
+                                    onClick = {
+                                        onSelect.invoke()
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                alertState.selectOne.icons?.getOrNull(index)?.let { icon ->
+                                    Image(
+                                        painter = painterResource(icon),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(40.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                }
+                                Text(
+                                    text = item.second,
+                                    style = typo().bodyMedium,
+                                    maxLines = 1,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .wrapContentHeight(align = Alignment.CenterVertically)
+                                            .titleMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                animationMode = MarqueeAnimationMode.Immediately,
+                                            ).focusable(),
+                                )
+                            }
+                        }
+                    }
+                } else if (alertState.multipleSelect != null) {
+                    val choices = alertState.multipleSelect.listSelect
+                    LazyColumn(
+                        Modifier.padding(vertical = 6.dp),
+                    ) {
+                        // With two of them it would be a line for one tap.
+                        if (choices.size > 2) {
+                            item(key = "all") {
+                                val all = choices.all { it.first }
+                                Text(
+                                    text = stringResource(if (all) Res.string.unselect_all else Res.string.select_all),
+                                    style = typo().labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                viewModel.setAlertData(
+                                                    alertState.copy(
+                                                        multipleSelect = alertState.multipleSelect.copy(listSelect = choices.map { !all to it.second }),
+                                                    ),
+                                                )
+                                            }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                        items(choices) { item ->
+                            val onCheck = {
+                                viewModel.setAlertData(
+                                    alertState.copy(
+                                        multipleSelect =
+                                            alertState.multipleSelect.copy(
+                                                listSelect =
+                                                    alertState.multipleSelect.listSelect.toMutableList().map {
+                                                        if (it == item) {
+                                                            !it.first to it.second
+                                                        } else {
+                                                            it
+                                                        }
+                                                    },
+                                            ),
+                                    ),
+                                )
+                            }
+                            Row(
+                                Modifier
+                                    .padding(vertical = 4.dp)
+                                    .clickable {
+                                        onCheck.invoke()
+                                    }.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = item.first,
+                                    onCheckedChange = {
+                                        onCheck.invoke()
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(text = item.second, style = typo().bodyMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        alertState.confirm.second.invoke(alertState)
+                        viewModel.setAlertData(null)
+                    },
+                    enabled =
+                        if (alertState.textField?.verifyCodeBlock != null) {
+                            alertState.textField.verifyCodeBlock
+                                .invoke(
+                                    alertState.textField.value,
+                                ).first
+                        } else {
+                            true
+                        },
+                ) {
+                    Text(text = alertState.confirm.first)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.setAlertData(null)
+                    },
+                ) {
+                    Text(text = alertState.dismiss)
+                }
+            },
+        )
+    }
+}
+
 /**
  * The page's toolbar. Drawn twice, the way Playlist and Artist draw theirs: once inside the list,
  * where it scrolls away with the content, and once pinned above it.
@@ -3975,6 +4148,7 @@ internal fun SettingTopBar(
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     title: String = stringResource(Res.string.settings),
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         title = {
@@ -3995,6 +4169,7 @@ internal fun SettingTopBar(
                 }
             }
         },
+        actions = actions,
         windowInsets = windowInsets,
         modifier = modifier,
         colors =

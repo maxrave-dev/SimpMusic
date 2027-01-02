@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -94,6 +114,8 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.agent.AgentMark
+import com.maxrave.simpmusic.ui.component.agent.petGround
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -307,8 +329,8 @@ private fun NowPlayingM3ExpressiveLayout(
                         beyondViewportPageCount = 1,
                         userScrollEnabled = !isRepeatOne && state.artworkQueue.isNotEmpty(),
                         key = { idx ->
-                            val vid = state.artworkQueue.getOrNull(idx)?.videoId.orEmpty()
-                            "artwork_${vid}_$idx"
+                            val track = state.artworkQueue.getOrNull(idx)
+                            track?.rowId?.takeIf { it != 0L } ?: "artwork_${track?.videoId.orEmpty()}_$idx"
                         },
                     ) { page ->
                         ExpressiveArtworkCardPage(
@@ -447,7 +469,8 @@ private fun NowPlayingM3ExpressiveLayout(
                                                     .value
                                                     .toInt()
                                             }
-                                    }.aspectRatio(state.expressiveCardSlotRatio()),
+                                    }.petGround()
+                                    .aspectRatio(state.expressiveCardSlotRatio()),
                         )
 
                         // === 5. Inline current-lyric line, centered in the lower gap ===
@@ -938,16 +961,19 @@ private fun ExpressiveConnectedGroup(
         // Output — the phone's own outputs and the Cast receivers in one sheet, the same one the
         // Apple Music style opens. Every build has outputs to pick, so the slot is never hidden.
         // An active Cast session tints primary, like Classic's cyan.
-        ExpressiveConnectedSlot(
-            shape = middle,
-            onClick = onOpenOutput,
-        ) {
-            Icon(
-                imageVector = SimpIcons.Headphones,
-                contentDescription = stringResource(Res.string.audio_output),
-                tint = if (state.castState.isRemote) colorScheme.primary else colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+        FeatureTip("player_output", Modifier.weight(1f).fillMaxHeight()) {
+            ExpressiveConnectedSlot(
+                shape = middle,
+                onClick = onOpenOutput,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Headphones,
+                    contentDescription = stringResource(Res.string.audio_output),
+                    tint = if (state.castState.isRemote) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
         ExpressiveConnectedSlot(
             shape = middle,
@@ -1010,27 +1036,38 @@ private fun ExpressiveConnectedGroup(
                 modifier = Modifier.size(22.dp),
             )
         }
-        ExpressiveConnectedSlot(
-            shape = middle,
-            onClick = { actions.onShowQueue() },
-        ) {
-            Icon(
-                imageVector = SimpIcons.QueueMusic,
-                contentDescription = "",
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+        FeatureTip("player_queue", Modifier.weight(1f).fillMaxHeight()) {
+            ExpressiveConnectedSlot(
+                shape = middle,
+                onClick = { actions.onShowQueue() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.QueueMusic,
+                    contentDescription = "",
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
-        ExpressiveConnectedSlot(
-            shape = endCap,
-            onClick = { actions.onShowComments() },
-        ) {
-            Icon(
-                imageVector = SimpIcons.CommentOutline,
-                contentDescription = stringResource(Res.string.comments),
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+        FeatureTip("player_comments", Modifier.weight(1f).fillMaxHeight()) {
+            ExpressiveConnectedSlot(
+                shape = if (state.hasAgent) middle else endCap,
+                onClick = { actions.onShowComments() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.CommentOutline,
+                    contentDescription = stringResource(Res.string.comments),
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        if (state.hasAgent) {
+            ExpressiveConnectedSlot(shape = endCap, onClick = actions.onShowAgent) {
+                AgentMark(tint = colorScheme.onSurfaceVariant, size = 22.dp)
+            }
         }
     }
 }
@@ -1040,6 +1077,7 @@ private fun RowScope.ExpressiveConnectedSlot(
     shape: Shape,
     onClick: (() -> Unit)?,
     active: Boolean = false,
+    modifier: Modifier = Modifier.weight(1f).fillMaxHeight(),
     content: @Composable () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -1049,10 +1087,7 @@ private fun RowScope.ExpressiveConnectedSlot(
             onClick = onClick,
             shape = shape,
             color = container,
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+            modifier = modifier,
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 content()
@@ -1062,10 +1097,7 @@ private fun RowScope.ExpressiveConnectedSlot(
         Surface(
             shape = shape,
             color = container,
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+            modifier = modifier,
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 content()

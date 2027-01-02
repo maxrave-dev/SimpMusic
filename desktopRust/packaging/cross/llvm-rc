@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Stands in for LLVM's resource compiler, which Xcode does not have: manifests and icons are all the app's builds ask for."""
+
+import os
+import re
+import struct
+import sys
+
+MANIFEST, ICON, ICON_GROUP = 24, 3, 14
+
+
+def resource(kind, name, data):
+    head = struct.pack("<IIHHHHIHHII", len(data), 32, 0xFFFF, kind, 0xFFFF, name, 0, 0x1030, 0x409, 0, 0)
+    return head + data + b"\0" * (-len(data) % 4)
+
+
+def icon(name, data):
+    """An .ico lists its pictures in 16 bytes each. In a program the list has 14, with a number for the place."""
+    count = struct.unpack_from("<H", data, 4)[0]
+    group, pictures = data[:6], b""
+    for number in range(1, count + 1):
+        entry = data[16 * number - 10 : 16 * number + 6]
+        size, start = struct.unpack_from("<II", entry, 8)
+        group += entry[:12] + struct.pack("<H", number)
+        pictures += resource(ICON, number, data[start : start + size])
+    return pictures + resource(ICON_GROUP, name, group)
+
+
+words = sys.argv[1:]
+if "/?" in words or "-V" in words:
+    print("LLVM Resource Converter\n  /no-preprocess")
+    sys.exit()
+out = script = None
+folders = [os.getcwd()]
+while words:
+    word = words.pop(0)
+    option = word.lower().replace("-", "/", 1)
+    if option in ("/fo", "/i", "/d", "/c"):
+        value = words.pop(0)
+        if option == "/fo":
+            out = value
+        elif option == "/i":
+            folders.append(value)
+    elif os.path.isfile(word):
+        script = word
+        folders.append(os.path.dirname(word) or ".")
+with open(script) as file:
+    found = re.findall(r'^\s*(\d+)\s+(RT_MANIFEST|24|ICON)\s+"([^"]+)"', file.read(), re.M)
+if not found or not out:
+    sys.exit(f"llvm-rc stand-in: {script} asks for something else")
+made = struct.pack("<IIHHHHIHHII", 0, 32, 0xFFFF, 0, 0xFFFF, 0, 0, 0, 0, 0, 0)
+for number, kind, name in found:
+    path = next(path for path in (os.path.join(folder, name) for folder in folders) if os.path.isfile(path))
+    with open(path, "rb") as file:
+        data = file.read()
+    made += icon(int(number), data) if kind == "ICON" else resource(MANIFEST, int(number), data)
+with open(out, "wb") as file:
+    file.write(made)

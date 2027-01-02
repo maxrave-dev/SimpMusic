@@ -25,6 +25,8 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Song recognition in Search: a few seconds of microphone audio, fingerprinted for Shazam. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Multicast lock for finding DLNA, Sonos and FCast receivers on the network. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <uses-feature
         android:name="android.hardware.type.automotive"
@@ -66,7 +68,7 @@
 
     <application
         android:name=".SimpMusicApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:appCategory="audio"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -78,7 +80,7 @@
         android:theme="@style/Theme.SimpMusic"
         android:enableOnBackInvokedCallback="true"
         android:requestLegacyExternalStorage="true"
-        tools:replace="android:name"
+        tools:replace="android:name,android:allowBackup"
         tools:targetApi="tiramisu">
 
         <activity

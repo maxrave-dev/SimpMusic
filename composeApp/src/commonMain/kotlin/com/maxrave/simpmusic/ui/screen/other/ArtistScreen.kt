@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.artist
 import simpmusic.composeapp.generated.resources.share_as_image
 import simpmusic.composeapp.generated.resources.share_link
@@ -15,6 +35,7 @@ import com.maxrave.simpmusic.viewModel.ArtistYou
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.screen.home.analytics.formatListeningTime
 import com.maxrave.simpmusic.ui.screen.home.analytics.formatChartDay
+import com.maxrave.simpmusic.ui.component.PinToSpeedDialMenuItem
 import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import com.maxrave.domain.data.entities.SongEntity
@@ -107,6 +128,8 @@ import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
@@ -639,7 +662,7 @@ fun ArtistScreen(
                                                 )
                                             }
                                         }
-                                        // Two ways to share: the link, as before, or the artist as an image.
+                                        // Two ways to share: the link, as before, or the artist as an image. And the pin for Home.
                                         Box {
                                             IconButton(onClick = { shareMenu = true }) {
                                                 Icon(SimpIcons.IosShare, contentDescription = shareTitle, tint = Color.White)
@@ -658,6 +681,16 @@ fun ArtistScreen(
                                                         shareMenu = false
                                                         shareArtistImage = true
                                                     },
+                                                )
+                                                PinToSpeedDialMenuItem(
+                                                    pin =
+                                                        SpeedDialPin(
+                                                            kind = SpeedDialKind.ARTIST,
+                                                            id = channelId,
+                                                            title = state.data.title.orEmpty(),
+                                                            thumbnail = state.data.imageUrl?.toSquareThumbnailUrl(),
+                                                        ),
+                                                    onDismiss = { shareMenu = false },
                                                 )
                                             }
                                         }
@@ -820,6 +853,11 @@ fun ArtistScreen(
                     }
                 }
 
+                val shownSongs =
+                    (artistScreenState as? ArtistScreenState.Success)
+                        ?.data
+                        ?.popularSongs
+                        .orEmpty()
                 AnimatedVisibility(
                     visible = selectionState.isActive,
                     enter = fadeIn() + slideInVertically(),
@@ -828,13 +866,7 @@ fun ArtistScreen(
                     SongSelectionTopAppBar(
                         state = selectionState,
                         onSelectAll = {
-                            selectionState.toggleSelectAll(
-                                (artistScreenState as? ArtistScreenState.Success)
-                                    ?.data
-                                    ?.popularSongs
-                                    ?.map { it.videoId }
-                                    ?: emptyList(),
-                            )
+                            selectionState.toggleSelectAll(shownSongs.map { it.videoId })
                         },
                         onOpenActions = { showSelectionSheet = true },
                         containerColor = Color.Black,
@@ -846,20 +878,20 @@ fun ArtistScreen(
                         count = selectedIds.size,
                         onDismiss = { showSelectionSheet = false },
                         onPlayNext = {
-                            selectionViewModel.playNext(selectedIds)
+                            selectionViewModel.playNext(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onAddToQueue = {
-                            selectionViewModel.addToQueue(selectedIds)
+                            selectionViewModel.addToQueue(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onAddToPlaylist = { showSelectionAddToPlaylist = true },
                         onDownload = {
-                            selectionViewModel.download(selectedIds)
+                            selectionViewModel.download(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onAddToFavorite = {
-                            selectionViewModel.addToFavorite(selectedIds)
+                            selectionViewModel.addToFavorite(selectedIds, shownSongs)
                             selectionState.exit()
                         },
                     )
@@ -873,7 +905,7 @@ fun ArtistScreen(
                         listYouTubePlaylist = emptyList(),
                         onDismiss = { showSelectionAddToPlaylist = false },
                         onClick = { playlist ->
-                            selectionViewModel.addToPlaylist(playlist.id, selectedIds)
+                            selectionViewModel.addToPlaylist(playlist.id, selectedIds, shownSongs)
                             selectionState.exit()
                         },
                         onYTPlaylistClick = {},
@@ -921,18 +953,20 @@ private fun ArtistSections(
         // the artist's picture wearing the liked heart beside the count. Shown only once at least
         // one song is liked; opens the full list with the route's channelId, the id it was counted by.
         androidx.compose.animation.AnimatedVisibility(likedSongCount > 0) {
-            LikedSongsSection(
-                imageUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
-                count = likedSongCount,
-                artistName = state.data.title.orEmpty(),
-                onClick = {
-                    navController.navigate(
-                        LibraryDynamicPlaylistDestination(
-                            type = LibraryDynamicPlaylistType.ArtistLiked(channelId).toStringParams(),
-                        ),
-                    )
-                },
-            )
+            FeatureTip("artist_liked") {
+                LikedSongsSection(
+                    imageUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
+                    count = likedSongCount,
+                    artistName = state.data.title.orEmpty(),
+                    onClick = {
+                        navController.navigate(
+                            LibraryDynamicPlaylistDestination(
+                                type = LibraryDynamicPlaylistType.ArtistLiked(channelId).toStringParams(),
+                            ),
+                        )
+                    },
+                )
+            }
         }
 
         // "You and <artist>": this listener's own plays of the artist, on every device. Shown only
@@ -940,11 +974,13 @@ private fun ArtistSections(
         val artistYou by viewModel.artistListening.collectAsStateWithLifecycle()
         androidx.compose.animation.AnimatedVisibility(artistYou != null) {
             artistYou?.let { you ->
-                YouAndArtistSection(
-                    artistName = state.data.title.orEmpty(),
-                    you = you,
-                    onPlayTopSong = { song -> viewModel.playTopSong(song, song.title) },
-                )
+                FeatureTip("artist_you_and") {
+                    YouAndArtistSection(
+                        artistName = state.data.title.orEmpty(),
+                        you = you,
+                        onPlayTopSong = { song -> viewModel.playTopSong(song, song.title) },
+                    )
+                }
             }
         }
 

@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.player.content.applemusic
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -82,6 +102,7 @@ import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.agent.AgentMark
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.FastForward
@@ -112,6 +133,7 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.from_queue
 import simpmusic.composeapp.generated.resources.live_badge
 import kotlin.math.roundToLong
 import org.koin.compose.koinInject
@@ -155,8 +177,6 @@ internal data class AppleMusicTypography(
     val mainArtist: TextStyle,
     val compactTitle: TextStyle,
     val compactArtist: TextStyle,
-    val queueSectionHeader: TextStyle,
-    val queueSectionSubtitle: TextStyle,
     val times: TextStyle,
     val footer: TextStyle,
     val idleLyric: TextStyle,
@@ -189,8 +209,6 @@ internal fun rememberAppleMusicTypography(): AppleMusicTypography {
         // switching the title to labelSmall outright would also switch it to the subtitle's grey.
         compactTitle = t.titleMedium.copy(fontSize = t.labelSmall.fontSize),
         compactArtist = t.bodySmall.copy(color = AppleMusicSecondaryText),
-        queueSectionHeader = t.titleMedium,
-        queueSectionSubtitle = t.bodySmall.copy(color = AppleMusicSecondaryText),
         times = t.bodyMedium.copy(color = AppleMusicSecondaryText),
         footer = t.bodySmall.copy(color = AppleMusicSecondaryText),
         idleLyric = t.bodyMedium.copy(color = Color.White),
@@ -403,6 +421,7 @@ internal fun AppleMusicCompactHeader(
     // A back button ahead of the artwork; only the SoundCloud style passes one, to leave its
     // borrowed Lyrics page for its card.
     onBack: (() -> Unit)? = null,
+    fromQueue: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -444,7 +463,7 @@ internal fun AppleMusicCompactHeader(
                     ExplicitBadge(modifier = Modifier.size(20.dp).padding(end = 4.dp))
                 }
                 Text(
-                    text = state.screenData.artistName,
+                    text = if (fromQueue) "${stringResource(Res.string.from_queue)} · ${state.screenData.artistName}" else state.screenData.artistName,
                     style = typography.compactArtist,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -790,9 +809,10 @@ internal fun AppleMusicDockButton(
 }
 
 /**
- * Lyrics · [Output | Listen Together | Comments] · Queue. The capsule holds the two
+ * Lyrics · [Output | Listen Together | Comments | Agent] · Queue. The capsule holds the two
  * answers to "where is this playing": which speaker (the output sheet, which is also where Cast
- * lives now) and which people (Listen Together), with the comments sheet at its right end. Joined
+ * lives now) and which people (Listen Together), then the comments sheet and, while Settings has
+ * it on ([onOpenAgent] is null otherwise), the agent at its right end. Joined
  * by hairlines rather than gaps, so the segments read as one object.
  */
 @Composable
@@ -805,6 +825,7 @@ internal fun AppleMusicActionRow(
     onOpenOutput: () -> Unit,
     onOpenListenTogether: () -> Unit,
     onOpenComments: () -> Unit,
+    onOpenAgent: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) = LeftToRight {
     // Straight off the repository, like ListenTogetherIconButton: one boolean off a StateFlow is all
@@ -815,11 +836,16 @@ internal fun AppleMusicActionRow(
         // At full width the row is 274dp, more than the landscape side panel holds on a narrow
         // tablet or Desktop window. There the segments give up width first, keeping 16dp spare, down
         // to 36dp (the glyph still clear of the capsule's rounded ends): the row fits down to 190dp.
+        // A fourth segment needs 227dp. Without the room for it the agent is left to its button on Home, rather than
+        // the queue being pushed out of the row.
+        val openAgent = onOpenAgent.takeIf { maxWidth >= DOCK_BUTTON_SIZE * 2 + 36.dp * 4 + 3.dp }
+        val segments = if (openAgent != null) 4 else 3
+        val hairlines = (segments - 1).dp
         val segmentWidth =
-            ((maxWidth - DOCK_BUTTON_SIZE * 2 - 2.dp - 16.dp) / 3).coerceIn(36.dp, CAPSULE_SEGMENT_WIDTH)
+            ((maxWidth - DOCK_BUTTON_SIZE * 2 - hairlines - 16.dp) / segments).coerceIn(36.dp, CAPSULE_SEGMENT_WIDTH)
         // A quarter of the spare width at each end, the rest between. SpaceEvenly
         // over the full row pushed the two glyphs out to the gutters, away from the capsule.
-        val content = DOCK_BUTTON_SIZE * 2 + segmentWidth * 3 + 2.dp
+        val content = DOCK_BUTTON_SIZE * 2 + segmentWidth * segments + hairlines
         val edgeInset = ((maxWidth - content) / 4).coerceAtLeast(0.dp)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
@@ -827,16 +853,18 @@ internal fun AppleMusicActionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Re-tapping the active tab returns to MAIN — the dock is a toggle, not one-way nav.
-            AppleMusicDockButton(
-                icon = SimpIcons.Lyrics,
-                active = viewState == AppleMusicView.LYRICS,
-                activeColor = activeColor,
-                activeContentColor = activeContentColor,
-                enabled = lyricsAvailable,
-                onClick = {
-                    onSelectView(if (viewState == AppleMusicView.LYRICS) AppleMusicView.MAIN else AppleMusicView.LYRICS)
-                },
-            )
+            FeatureTip("player_lyrics", enabled = lyricsAvailable) {
+                AppleMusicDockButton(
+                    icon = SimpIcons.Lyrics,
+                    active = viewState == AppleMusicView.LYRICS,
+                    activeColor = activeColor,
+                    activeContentColor = activeContentColor,
+                    enabled = lyricsAvailable,
+                    onClick = {
+                        onSelectView(if (viewState == AppleMusicView.LYRICS) AppleMusicView.MAIN else AppleMusicView.LYRICS)
+                    },
+                )
+            }
             Row(
                 modifier =
                     Modifier
@@ -845,12 +873,14 @@ internal fun AppleMusicActionRow(
                         .background(Color.White.copy(alpha = 0.12f)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AppleMusicCapsuleSegment(
-                    icon = SimpIcons.Headphones,
-                    width = segmentWidth,
-                    highlighted = false,
-                    onClick = onOpenOutput,
-                )
+                FeatureTip("player_output") {
+                    AppleMusicCapsuleSegment(
+                        icon = SimpIcons.Headphones,
+                        width = segmentWidth,
+                        highlighted = false,
+                        onClick = onOpenOutput,
+                    )
+                }
                 Box(
                     modifier =
                         Modifier
@@ -871,22 +901,38 @@ internal fun AppleMusicActionRow(
                             .fillMaxHeight()
                             .background(Color.White.copy(alpha = 0.20f)),
                 )
-                AppleMusicCapsuleSegment(
-                    icon = SimpIcons.CommentOutline,
-                    width = segmentWidth,
-                    highlighted = false,
-                    onClick = onOpenComments,
+                FeatureTip("player_comments") {
+                    AppleMusicCapsuleSegment(
+                        icon = SimpIcons.CommentOutline,
+                        width = segmentWidth,
+                        highlighted = false,
+                        onClick = onOpenComments,
+                    )
+                }
+                if (openAgent != null) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(Color.White.copy(alpha = 0.20f)),
+                    )
+                    AppleMusicCapsuleSegment(width = segmentWidth, highlighted = false, onClick = openAgent) { tint, modifier ->
+                        AgentMark(tint = tint, modifier = modifier, size = 22.dp)
+                    }
+                }
+            }
+            FeatureTip("player_queue") {
+                AppleMusicDockButton(
+                    icon = SimpIcons.QueueMusic,
+                    active = viewState == AppleMusicView.QUEUE,
+                    activeColor = activeColor,
+                    activeContentColor = activeContentColor,
+                    onClick = {
+                        onSelectView(if (viewState == AppleMusicView.QUEUE) AppleMusicView.MAIN else AppleMusicView.QUEUE)
+                    },
                 )
             }
-            AppleMusicDockButton(
-                icon = SimpIcons.QueueMusic,
-                active = viewState == AppleMusicView.QUEUE,
-                activeColor = activeColor,
-                activeContentColor = activeContentColor,
-                onClick = {
-                    onSelectView(if (viewState == AppleMusicView.QUEUE) AppleMusicView.MAIN else AppleMusicView.QUEUE)
-                },
-            )
         }
     }
 }
@@ -903,6 +949,18 @@ private fun AppleMusicCapsuleSegment(
     width: Dp,
     highlighted: Boolean,
     onClick: () -> Unit,
+) = AppleMusicCapsuleSegment(width = width, highlighted = highlighted, onClick = onClick) { tint, modifier ->
+    // 22dp like the dock buttons either side: Material Symbols are drawn to balance at one
+    // size, so every glyph in this row takes the same one.
+    Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = modifier.size(22.dp))
+}
+
+@Composable
+private fun AppleMusicCapsuleSegment(
+    width: Dp,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    glyph: @Composable (tint: Color, modifier: Modifier) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -925,18 +983,12 @@ private fun AppleMusicCapsuleSegment(
                 .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (highlighted) Color.White else Color.White.copy(alpha = 0.85f),
-            // 22dp like the dock buttons either side: Material Symbols are drawn to balance at one
-            // size, so every glyph in this row takes the same one.
-            modifier =
-                Modifier
-                    .graphicsLayer {
-                        scaleX = glyphScale
-                        scaleY = glyphScale
-                    }.size(22.dp),
+        glyph(
+            if (highlighted) Color.White else Color.White.copy(alpha = 0.85f),
+            Modifier.graphicsLayer {
+                scaleX = glyphScale
+                scaleY = glyphScale
+            },
         )
     }
 }
@@ -1034,6 +1086,7 @@ internal fun AppleMusicBottomCluster(
             onOpenOutput = onOpenOutput,
             onOpenListenTogether = actions.onOpenListenTogether,
             onOpenComments = actions.onShowComments,
+            onOpenAgent = actions.onShowAgent.takeIf { state.hasAgent },
         )
         Spacer(modifier = Modifier.height(14.dp))
         // Crossfaded, since it changes on its own — a headset connecting renames the line under the

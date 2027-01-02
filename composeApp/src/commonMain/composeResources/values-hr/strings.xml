@@ -6,7 +6,7 @@
     <string name="subscribers">%1$s subscribers</string>
     <string name="year_and_category">%1$s %2$s</string>
     <string name="album_length">%1$s tracks  %2$s</string>
-    <string name="view_count">%1$s pregleda</string>
+    <string name="view_count">%1$s pregledi</string>
     <string name="clear_search_history">Brisanje povijesti pretraživanja</string>
     <string name="liked">Sviđa se</string>
     <string name="liked_songs">Pjesme koje mi se sviđaju</string>
@@ -328,8 +328,6 @@
     <string name="play_video_instead_of_audio_warning">This action will delete player cache. Nastavi?</string>
     <string name="quality_video">Video Kvaliteta</string>
     <string name="add_to_queue">Dodaj to queue</string>
-    <string name="add_to_queue_disabled_radio">Dodaj u red (onemogućeno dok svira radio ili miks)</string>
-    <string name="add_to_queue_disabled_endless">Dodaj u red (onemogućeno kad je uključen beskonačni red)</string>
     <string name="download_disabled_live">Preuzmi (onemogućeno za prijenose uživo)</string>
     <string name="added_to_queue">Dodajed to queue</string>
     <string name="new_release">Nevo izdanje</string>
@@ -518,7 +516,6 @@
     <string name="lyrics_provider_lrc">Tekst pjesme provided by LRCLIB</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
-    <string name="continue_playing">Nastavi Playing</string>
     <string name="continue_playing_endless_subtitle">Automatskimatically adds similar songs when the queue ends</string>
     <string name="do_not_show_again">Do not show again</string>
     <string name="auto_check_for_update">Automatskimatic check for update</string>
@@ -565,7 +562,6 @@
     <string name="ai_api_key">Your AI API Key</string>
     <string name="invalid_api_key">Invalid API key</string>
     <string name="custom_ai_model_id">Prilagođeno AI model ID</string>
-    <string name="default_models">Zadano models are "gemini-2.0-flash" and "gpt-4o"</string>
     <string name="invalid">Invalid</string>
     <string name="ai_model_id_required">Obavezno za ovog pružatelja</string>
     <string name="default_model_kilo">Zadani model je "kilo-auto/free"</string>

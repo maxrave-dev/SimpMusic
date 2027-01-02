@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
@@ -74,7 +93,11 @@ import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
@@ -1060,6 +1083,16 @@ fun AlbumScreen(
                                 uiState.listTrack.toCollection(arrayListOf()),
                             )
                         },
+                        watchPick = WatchPick(WatchItemKind.ALBUM, browseId, uiState.title, uiState.artist.name, uiState.thumbnail),
+                        speedDialPin =
+                            SpeedDialPin(
+                                kind = SpeedDialKind.ALBUM,
+                                id = browseId,
+                                title = uiState.title,
+                                artists = listOf(uiState.artist).filter { it.name.isNotBlank() },
+                                thumbnail = uiState.thumbnail,
+                                playlistId = uiState.audioPlaylistId.ifEmpty { null },
+                            ),
                         shareCard =
                             ShareCardItem(
                                 title = uiState.title,

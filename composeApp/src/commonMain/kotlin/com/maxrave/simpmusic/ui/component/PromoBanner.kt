@@ -1,8 +1,28 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
@@ -39,8 +60,26 @@ val LocalNowPlayingOpen = compositionLocalOf { false }
  */
 val LocalUserStarted = compositionLocalOf { false }
 
-// Banners are portrait 720×1280 pictures. Only the width cap uses this, to keep one inside a short window.
-private const val BANNER_ASPECT_RATIO = 9f / 16f
+// Banners are portrait 720×1280 pictures. A banner uses this only for its width cap, to stay inside a short window.
+internal const val BANNER_ASPECT_RATIO = 9f / 16f
+
+// Neither Back nor a press outside closes it.
+internal val BannerDialogProperties =
+    DialogProperties(
+        usePlatformDefaultWidth = false,
+        dismissOnBackPress = false,
+        dismissOnClickOutside = false,
+    )
+
+/**
+ * At most 320dp wide upright and 360dp on its side; narrower only when the window is too short for a 9:16
+ * picture to stay within 80% of its height (a phone held sideways, a small laptop).
+ */
+internal fun BoxWithConstraintsScope.bannerWidth(): Dp =
+    min(
+        if (maxWidth < maxHeight) 320.dp else 360.dp,
+        maxHeight * 0.8f * BANNER_ASPECT_RATIO,
+    )
 
 data class PromoBannerData(
     val id: String,
@@ -64,24 +103,13 @@ fun PromoBanner(
     Dialog(
         // Only the X closes it.
         onDismissRequest = {},
-        properties =
-            DialogProperties(
-                usePlatformDefaultWidth = false,
-                dismissOnBackPress = false,
-                dismissOnClickOutside = false,
-            ),
+        properties = BannerDialogProperties,
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            // At most 320dp wide upright and 360dp on its side; narrower only when the window is too short
-            // for a 9:16 picture to stay within 80% of its height (a phone held sideways, a small laptop).
-            val maxBannerWidth =
-                min(
-                    if (maxWidth < maxHeight) 320.dp else 360.dp,
-                    maxHeight * 0.8f * BANNER_ASPECT_RATIO,
-                )
+            val maxBannerWidth = bannerWidth()
             val backdrop = rememberBackdrop(Color.Black)
             // The picture fills that width and its own shape sets the height.
             Box(modifier = Modifier.widthIn(max = maxBannerWidth)) {

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component.selection
 
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.EndOfModalBottomSheet
 import com.maxrave.simpmusic.ui.component.SheetSurface
-import com.maxrave.simpmusic.ui.component.addToQueueLabel
-import com.maxrave.simpmusic.ui.component.rememberAddToQueueBlock
+import com.maxrave.simpmusic.ui.component.rememberAddToQueueLabel
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.icon.Download
 import com.maxrave.simpmusic.ui.icon.Favorite
@@ -122,11 +140,9 @@ fun SelectedSongsBottomSheet(
                             ) { hideThen(onPlayNext) }
                         }
                         if (onAddToQueue != null) {
-                            val addToQueueBlock = rememberAddToQueueBlock()
                             ActionButton(
                                 icon = SimpIcons.QueueMusic,
-                                text = addToQueueBlock.addToQueueLabel(),
-                                enable = addToQueueBlock == null,
+                                text = rememberAddToQueueLabel(),
                             ) { hideThen(onAddToQueue) }
                         }
                         if (onAddToPlaylist != null) {

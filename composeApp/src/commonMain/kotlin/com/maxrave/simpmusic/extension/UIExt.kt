@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.extension
 
 import androidx.compose.animation.animateColorAsState
@@ -5,10 +24,7 @@ import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.MarqueeDefaults
@@ -83,7 +99,7 @@ import com.maxrave.domain.data.model.ui.ScreenSizeInfo
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.theme.LocalAppColors
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -98,40 +114,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-
-fun Modifier.shimmer(): Modifier =
-    composed {
-        val appColors = LocalAppColors.current
-        var size by remember {
-            mutableStateOf(IntSize.Zero)
-        }
-        val transition = rememberInfiniteTransition(label = "Shimmer")
-        val startOffsetX by transition.animateFloat(
-            initialValue = -2 * size.width.toFloat(),
-            targetValue = 2 * size.width.toFloat(),
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(1000),
-                ),
-            label = "Shimmer",
-        )
-
-        background(
-            brush =
-                Brush.linearGradient(
-                    colors =
-                        listOf(
-                            appColors.shimmerBackground,
-                            appColors.shimmerLine,
-                            appColors.shimmerBackground,
-                        ),
-                    start = Offset(startOffsetX, 0f),
-                    end = Offset(startOffsetX + size.width.toFloat(), size.height.toFloat()),
-                ),
-        ).onGloballyPositioned {
-            size = it.size
-        }
-    }
 
 class GreyScaleModifier : DrawModifier {
     override fun ContentDrawScope.draw() {
@@ -163,6 +145,10 @@ fun Modifier.greyScale() = this.then(GreyScaleModifier())
  * text stays put and is cut at its edge (#196). Same parameters and defaults as [basicMarquee], so
  * every call site swaps the name and nothing else. `composed` so it works wherever a Modifier is
  * built, composable scope or not.
+ *
+ * However many [iterations] are asked for, the text rests at its start after three: one long title
+ * that never stops keeps the whole screen drawing for as long as it shows. Another text, the screen
+ * opened again, or the full-screen player gone from over it ([LocalPageCovered]) starts it over.
  */
 fun Modifier.titleMarquee(
     iterations: Int = MarqueeDefaults.Iterations,
@@ -173,8 +159,8 @@ fun Modifier.titleMarquee(
     velocity: Dp = MarqueeDefaults.Velocity,
 ): Modifier =
     composed {
-        if (LocalTitleMarquee.current) {
-            Modifier.basicMarquee(iterations, animationMode, repeatDelayMillis, initialDelayMillis, spacing, velocity)
+        if (LocalTitleMarquee.current && !LocalPageCovered.current) {
+            Modifier.basicMarquee(minOf(iterations, MarqueeDefaults.Iterations), animationMode, repeatDelayMillis, initialDelayMillis, spacing, velocity)
         } else {
             Modifier
         }

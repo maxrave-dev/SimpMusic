@@ -337,8 +337,6 @@
     می‌دهید؟</string>
     <string name="quality_video">کیفیت ویدیو</string>
     <string name="add_to_queue">افزودن به صف</string>
-    <string name="add_to_queue_disabled_radio">افزودن به صف (هنگام پخش رادیو یا میکس غیرفعال است)</string>
-    <string name="add_to_queue_disabled_endless">افزودن به صف (وقتی صف بی‌پایان فعال است غیرفعال است)</string>
     <string name="download_disabled_live">دانلود (برای پخش زنده غیرفعال است)</string>
     <string name="added_to_queue">به صف افزوده شد</string>
     <string name="new_release">انتشار جدید</string>
@@ -527,7 +525,6 @@
     <string name="lyrics_provider_lrc">متن آهنگ ارائه شده توسط LRCLIB</string>
     <string name="sync_first">ابتدا این پلی‌لیست را با یوتیوب موزیک همگام‌سازی کنید</string>
     <string name="endless_queue">صف بی‌پایان</string>
-    <string name="continue_playing">ادامهٔ پخش</string>
     <string name="continue_playing_endless_subtitle">وقتی صف تمام شود، آهنگ‌های مشابه را خودکار اضافه می‌کند</string>
     <string name="do_not_show_again">دوباره نشان نده</string>
     <string name="auto_check_for_update">بررسی خودکار بروزرسانی</string>
@@ -574,7 +571,6 @@
     <string name="ai_api_key">کلید API هوش مصنوعی شما</string>
     <string name="invalid_api_key">کلید API نامعتبر</string>
     <string name="custom_ai_model_id">شناسه مدل هوش مصنوعی سفارشی</string>
-    <string name="default_models">مدل‌های پیش‌فرض «gemini-2.0-flash» و «gpt-4o» هستند</string>
     <string name="invalid">نا معتبر</string>
     <string name="ai_model_id_required">برای این ارائه‌دهنده الزامی است</string>
     <string name="default_model_kilo">مدل پیش‌فرض "kilo-auto/free" است</string>

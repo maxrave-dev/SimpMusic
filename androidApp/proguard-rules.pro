@@ -74,6 +74,9 @@
 ## Rules for NewPipeExtractor
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
 -keep class dev.maxrave.pipepipe.extractor.timeago.patterns.** { *; }
+# Protobuf lite finds fields by name through reflection. With them renamed, BravePipe fails to read the
+# language of an audio track and returns no audio at all, so the song plays silent (#3168).
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
 -keep class org.mozilla.javascript.** { *; }
 -dontwarn org.mozilla.javascript.tools.**
 # Please add these rules to your existing keep rules in order to suppress warning
@@ -83,6 +86,9 @@
 -dontwarn java.beans.IntrospectionException
 -dontwarn java.beans.Introspector
 -dontwarn java.beans.PropertyDescriptor
+# Ktor server (LAN cast) looks for a debugger through these; Android has neither and Ktor catches it.
+-dontwarn java.lang.management.ManagementFactory
+-dontwarn java.lang.management.RuntimeMXBean
 # Retrofit does reflection on generic parameters. InnerClasses is required to use Signature and
 # EnclosingMethod is required to use InnerClasses.
 -keepattributes Signature, InnerClasses, EnclosingMethod

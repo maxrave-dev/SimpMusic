@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic
 
 import com.eygraber.uri.Uri
@@ -36,7 +55,7 @@ object DesktopDeepLinkHandler {
             field = value
             if (value != null) {
                 cached?.let { uri ->
-                    Logger.d(TAG, "Delivering cached URI: $uri")
+                    Logger.d(TAG, "Delivering cached URI: ${forLog(uri)}")
                     value.invoke(parseToIntent(uri))
                     cached = null
                 }
@@ -44,14 +63,14 @@ object DesktopDeepLinkHandler {
         }
 
     fun onNewUri(uri: String) {
-        Logger.d(TAG, "Received URI: $uri")
+        Logger.d(TAG, "Received URI: ${forLog(uri)}")
         val intent = parseToIntent(uri)
         val currentListener = listener
         if (currentListener != null) {
             currentListener.invoke(intent)
             cached = null
         } else {
-            Logger.d(TAG, "Listener not ready, caching URI: $uri")
+            Logger.d(TAG, "Listener not ready, caching URI: ${forLog(uri)}")
             cached = uri
         }
     }
@@ -128,6 +147,9 @@ object DesktopDeepLinkHandler {
             // redirect, which App.kt matches on this exact scheme and host, not a page to open.
             parsed.scheme == "simpmusic" && parsed.host == "discord-auth" -> parsed
 
+            // simpmusic://librefm-auth?token=… → pass through untouched, like Discord's: App.kt reads the token.
+            parsed.scheme == "simpmusic" && parsed.host == "librefm-auth" -> parsed
+
             // simpmusic://watch?v=xxx → https://simpmusic.org/app/watch?v=xxx
             // simpmusic://playlist?list=xxx → https://simpmusic.org/app/playlist?list=xxx
             // simpmusic://channel/UCxxx → https://simpmusic.org/app/channel/UCxxx
@@ -162,4 +184,10 @@ object DesktopDeepLinkHandler {
             GenericIntent(action = "android.intent.action.VIEW")
         }
     }
+}
+
+/** A sign-in callback (`…-auth?token=…`) carries a credential in its query, so the log keeps only scheme and host. */
+private fun forLog(uri: String): String {
+    val withoutQuery = uri.substringBefore('?')
+    return if (withoutQuery.substringAfter("://").substringBefore('/').endsWith("-auth")) withoutQuery else uri
 }

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic
 
 import com.maxrave.ktorext.getEngine
@@ -19,6 +38,7 @@ import coil3.compose.preferEndFirstIntrinsicSize
 import coil3.disk.DiskCache
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import com.maxrave.simpmusic.utils.MixCoverInterceptor
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import okio.Path.Companion.toPath
 import org.simpmusic.discord.configDiscord
@@ -64,10 +84,13 @@ import simpmusic.composeapp.generated.resources.time_out_check_internet_connecti
 import org.koin.core.context.loadKoinModules
 import platform.UIKit.UIDevice
 import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
+import com.maxrave.simpmusic.utils.StoredArtworkInterceptor
+import com.maxrave.domain.repository.ArtworkRepository
 
 private var initialized = false
 
-private fun initializeIosApp() {
+/** Main thread. By the screen as it opens, or by Siri when there is none (IosSiri.kt). */
+internal fun initializeIosApp() {
     if (initialized) return
     // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
     com.maxrave.data.io.migrateIosStorage()
@@ -184,6 +207,8 @@ fun MainViewController(): platform.UIKit.UIViewController {
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(StoredArtworkInterceptor { getKoin().get<ArtworkRepository>() })
+                    add(MixCoverInterceptor())
                     add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
                     add(KtorNetworkFetcherFactory(HttpClient(getEngine())))
@@ -216,18 +241,8 @@ fun MainViewController(): platform.UIKit.UIViewController {
         CompositionLocalProvider(LocalViewModelStoreOwner provides viewModels) {
         var preferencesReady by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            // Music is unavailable in some system regions. Apply the app's supported region
-            // and language before Home launches requests, without blocking the main thread.
-            val settings = getKoin().get<DataStoreManager>()
-            // The UI speaks the language iOS picked for the app; YouTube must answer in the same
-            // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
-            // Android's MainActivity keeps the stored language in step with the UI the same way.
-            iosUiLanguageCode()?.let { code ->
-                if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
-            }
-            getKoin().get<YouTube>().locale = YouTubeLocale(
-                settings.location.first(), settings.language.first().take(2),
-            )
+            // Before Home launches requests, without blocking the main thread.
+            applyIosLocale()
             preferencesReady = true
         }
         if (preferencesReady) {
@@ -238,6 +253,19 @@ fun MainViewController(): platform.UIKit.UIViewController {
         }
         }
     }
+}
+
+/** Music is unavailable in some system regions, so YouTube is asked for the app's supported region and language. */
+internal suspend fun applyIosLocale() {
+    val settings = getKoin().get<DataStoreManager>()
+    // The UI speaks the language iOS picked for the app; YouTube must answer in the same
+    // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
+    // Android's MainActivity keeps the stored language in step with the UI the same way.
+    iosUiLanguageCode()?.let { code ->
+        if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
+    }
+    getKoin().get<YouTube>().locale =
+        YouTubeLocale(settings.location.first(), settings.language.first().take(2))
 }
 
 /** The supported language the UI is shown in: iOS's first preferred language for the app, exact match first. */

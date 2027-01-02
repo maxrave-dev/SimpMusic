@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
 import com.maxrave.ktorext.getEngine
@@ -55,6 +74,7 @@ import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
+import com.maxrave.domain.data.model.home.isListenAgainPage
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.Platform
@@ -310,10 +330,12 @@ fun BrowseScreen(
                     },
                 ),
             ) {
+                val pageTitle = (uiState as? BrowseUIState.Success)?.page?.title
                 TopAppBar(
                     title = {
                         Text(
-                            text = (uiState as? BrowseUIState.Success)?.page?.title ?: title.orEmpty(),
+                            // Listen again goes by the name it has on Home, where it is Speed dial.
+                            text = (if (browseId.isListenAgainPage()) title ?: pageTitle else pageTitle ?: title).orEmpty(),
                             style = typo().titleMedium,
                             maxLines = 1,
                             modifier =

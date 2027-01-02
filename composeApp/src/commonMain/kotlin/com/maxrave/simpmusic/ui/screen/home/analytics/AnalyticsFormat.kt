@@ -1,6 +1,26 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.home.analytics
 
 import androidx.compose.runtime.Composable
+import com.maxrave.domain.extension.now
 import com.maxrave.simpmusic.viewModel.AnalyticsUiState
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -230,6 +250,21 @@ fun formatChartMonth(
     year: Int,
 ): String = "${monthShortName(month)} $year"
 
+/** `Monday, 21 December`, with the year once that is not this one: the day over a group of listening sessions. */
+@Composable
+fun formatDayHeading(day: LocalDate): String = "${weekdayFullName(day.dayOfWeek)}, ${formatDayLong(day)}"
+
+/** `21 December`, with the year once that is not this one. */
+@Composable
+fun formatDayLong(day: LocalDate): String {
+    val name = "${day.day} ${monthFullName(day.month)}"
+    return if (day.year == now().year) name else "$name ${day.year}"
+}
+
+/** `21:40` */
+fun formatClock(time: LocalDateTime): String =
+    "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+
 /**
  * `21:40 · 22 Aug` — when a play happened.
  *
@@ -237,8 +272,5 @@ fun formatChartMonth(
  * current one on every row and spends width saying nothing.
  */
 @Composable
-fun formatPlayedAt(timestamp: LocalDateTime): String {
-    val hour = timestamp.hour.toString().padStart(2, '0')
-    val minute = timestamp.minute.toString().padStart(2, '0')
-    return "$hour:$minute · ${timestamp.day} ${monthShortName(timestamp.month)}"
-}
+fun formatPlayedAt(timestamp: LocalDateTime): String =
+    "${formatClock(timestamp)} · ${timestamp.day} ${monthShortName(timestamp.month)}"

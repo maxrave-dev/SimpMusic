@@ -189,6 +189,12 @@ dependencies {
     } else {
         implementation(projects.crashlyticsEmpty)
     }
+    // The Wear OS app: Google's Data Layer, so Full builds only.
+    if (isFullBuild) {
+        implementation(projects.watchLink)
+    } else {
+        implementation(projects.watchLinkEmpty)
+    }
 }
 
 sentry {

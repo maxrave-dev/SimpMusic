@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -13,7 +32,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -22,39 +41,6 @@ import com.materialkolor.rememberDynamicColorScheme
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.simpmusic.expect.ui.SystemBarAppearanceEffect
 import com.maxrave.simpmusic.expect.ui.platformDynamicColorScheme
-
-/**
- * Semantic colors that sit outside the Material 3 ColorScheme.
- * Read them via [LocalAppColors] inside composables.
- */
-@Immutable
-data class AppColors(
-    val favorite: Color,
-    val lyricActive: Color,
-    val shimmerBackground: Color,
-    val shimmerLine: Color,
-    val overlay: Color,
-    val overlayHeavy: Color,
-)
-
-private val DarkAppColors =
-    AppColors(
-        favorite = favoriteColor,
-        lyricActive = lyricActiveColor,
-        shimmerBackground = shimmerBackground,
-        shimmerLine = shimmerLine,
-        overlay = overlay,
-        overlayHeavy = blackMoreOverlay,
-    )
-
-// Overlays stay dark in both themes: they cover artwork, where content is always light.
-private val LightAppColors =
-    DarkAppColors.copy(
-        shimmerBackground = shimmerBackgroundLight,
-        shimmerLine = shimmerLineLight,
-    )
-
-val LocalAppColors = staticCompositionLocalOf { DarkAppColors }
 
 /** The one corner every rounded artwork takes — covers, thumbnails, sleeves — as Spotify's 4dp. */
 val ArtworkShape = RoundedCornerShape(4.dp)
@@ -77,6 +63,13 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
  * outside it; true elsewhere, which is today's behaviour.
  */
 val LocalTitleMarquee = staticCompositionLocalOf { true }
+
+/**
+ * True for the pages and the mini player while the full-screen player covers them. What moves without end
+ * stands still then: nobody sees it, and on iPhone one small thing that moves has the whole page drawn
+ * again, 120 times a second.
+ */
+val LocalPageCovered = compositionLocalOf { false }
 
 /**
  * Whether text uses the device's font instead of Poppins ([fontFamily]). Provided by [AppTheme] from the
@@ -212,7 +205,6 @@ fun AppTheme(
                 CompositionLocalProvider(
                     LocalRippleConfiguration provides SoftRippleConfiguration,
                     LocalContentColor provides colorScheme.onSurfaceVariant,
-                    LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
                     LocalIsDarkTheme provides isDark,
                     LocalForcedDarkColorScheme provides forcedDarkScheme,
                     LocalAppColorScheme provides colorScheme,
@@ -286,7 +278,6 @@ fun ForceDarkContent(content: @Composable () -> Unit) {
                 LocalForceDarkText provides true,
                 LocalIsDarkTheme provides true,
                 LocalContentColor provides darkScheme.onSurfaceVariant,
-                LocalAppColors provides DarkAppColors,
                 content = content,
             )
         },
@@ -322,7 +313,6 @@ fun SheetTheme(content: @Composable () -> Unit) {
                 LocalSheetOverDarkScreen provides true,
                 LocalIsDarkTheme provides appIsDark,
                 LocalContentColor provides appScheme.onSurfaceVariant,
-                LocalAppColors provides if (appIsDark) DarkAppColors else LightAppColors,
                 content = content,
             )
         },

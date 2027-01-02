@@ -282,6 +282,16 @@
     <string name="update_playlist">Обновить плейлист из YouTube Music</string>
     <string name="backup_create_success">Резервное копирование создает успех</string>
     <string name="backup_create_failed">Не удалось создать резервную копию</string>
+    <string name="lyrics_sources">Источники текстов песен</string>
+    <string name="lyrics_sources_off">Все источники отключены</string>
+    <string name="log_in_to_spotify_first">Сначала войдите в аккаунт Spotify</string>
+    <string name="prefer_word_by_word">Предпочитать синхронизацию по словам</string>
+    <string name="prefer_word_by_word_description">Продолжать поиск, если у источника имеется синхронизация только по строкам</string>
+    <string name="find_other_lyrics">Найти другие тексты песни</string>
+    <string name="use_these_lyrics">Использовать этот текст песни</string>
+    <string name="back_to_automatic_lyrics">Вернуться к автоматическому выбору текстов песен</string>
+    <string name="find_lyrics_nothing">Не найдено текстов для песни. Попробуйте поменять название или артиста.</string>
+    <string name="find_lyrics_no_answer">Нет ответа от %1$s</string>
     <string name="use_ai_translation">Использовать ИИ перевод</string>
     <string name="use_ai_translation_description">Включить перевод текстов с помощью ИИ</string>
     <string name="translation_language">Язык перевода</string>
@@ -331,8 +341,6 @@
     <string name="play_video_instead_of_audio_warning">Это действие удалит кэш плеера. Продолжить?</string>
     <string name="quality_video">Качество видео</string>
     <string name="add_to_queue">Добавить в очередь</string>
-    <string name="add_to_queue_disabled_radio">Добавить в очередь (отключено при воспроизведении радио или микса)</string>
-    <string name="add_to_queue_disabled_endless">Добавить в очередь (отключено, когда включена бесконечная очередь)</string>
     <string name="download_disabled_live">Скачать (недоступно для трансляций)</string>
     <string name="added_to_queue">Добавлено в очередь!</string>
     <string name="new_release">Новинки</string>
@@ -519,9 +527,9 @@
     <string name="proxy_password_message">Введите пароль от вашего прокси-сервера (необязательно)</string>
     <string name="five_seconds">Пять секунд</string>
     <string name="lyrics_provider_lrc">Источник текста LRCLIB</string>
+    <string name="lyrics_provided_by">Текст предоставлен %1$s</string>
     <string name="sync_first">Сначала синхронизируйте этот плейлист с YouTube Music</string>
     <string name="endless_queue">Бесконечная очередь</string>
-    <string name="continue_playing">Продолжать играть когда очередь закончится</string>
     <string name="continue_playing_endless_subtitle">Автоматически добавляет похожие песни при завершении очереди</string>
     <string name="do_not_show_again">Больше не показывать</string>
     <string name="auto_check_for_update">Автоматически проверять обновления</string>
@@ -568,7 +576,6 @@
     <string name="ai_api_key">Ваш ключ API</string>
     <string name="invalid_api_key">Неверный ключ API</string>
     <string name="custom_ai_model_id">Пользовательский идентификатор ИИ модели</string>
-    <string name="default_models">Стандартные модели - это "gemini-2.0-flash" и "gpt-4o"</string>
     <string name="invalid">Некорректный</string>
     <string name="ai_model_id_required">Необходим для этого провайдера</string>
     <string name="default_model_kilo">Модель по умолчанию — "kilo-auto/free"</string>
@@ -653,6 +660,10 @@
     <string name="scroll_long_text_description">Если название песни или имя артиста слишком длинное - оно будет прокручиваться. Выключите эту функцию, чтобы они не двигались</string>
     <string name="use_system_font">Использовать системный шрифт</string>
     <string name="use_system_font_description">Показывать текст шрифтом вашего устройства вместо Poppins</string>
+    <string name="text_size">Размер текста</string>
+    <string name="text_size_small">Мелкий</string>
+    <string name="text_size_default">Стандартный</string>
+    <string name="text_size_large">Большой</string>
     <string name="your_library">Ваша библиотека</string>
     <string name="play_explicit_content">Воспроизводить контент с нецензурной лексикой</string>
     <string name="play_explicit_content_description">Разрешить воспроизведение контента с нецензурной лексикой</string>

@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Gives the server's Java launcher the name and the icon Windows lists its process by: server-name LAUNCHER.exe ICON.ico
+
+The signature of the JDK's maker goes: it no longer fits, and Conveyor puts ours in its place."""
+
+import struct
+import sys
+
+ICON, ICON_GROUP = 3, 14
+# Two zeros: the end of the key, and one that brings the value to a multiple of four.
+OLD, NAME = ("\0\0".join(("FileDescription", text)) for text in ("OpenJDK Platform binary", "SimpMusic Server"))
+RESOURCES, SIGNATURE = 2, 4
+
+
+def align(number, to):
+    return -(-number // to) * to
+
+
+def read(data, start, at=0):
+    """The resources as Windows keeps them: folders in folders, the numbers or names of things at the ends."""
+    named, numbered = struct.unpack_from("<HH", data, start + at + 12)
+    entries = []
+    for entry in range(named + numbered):
+        key, where = struct.unpack_from("<II", data, start + at + 16 + 8 * entry)
+        if key >> 31:
+            place = start + (key & 0x7FFFFFFF)
+            key = data[place : place + 2 + 2 * struct.unpack_from("<H", data, place)[0]]
+        if where >> 31:
+            entries.append((key, read(data, start, where & 0x7FFFFFFF)))
+        else:
+            address, size = struct.unpack_from("<II", data, start + where)
+            entries.append((key, address, size))
+    return entries
+
+
+def write(tree, address):
+    """The same again, for a section that starts at `address`: the folders first, then what they name, then the rest."""
+    folders, tail = [], bytearray()
+    size = 0
+
+    def place(tree):
+        nonlocal size
+        folders.append((tree, size))
+        size += 16 + 8 * len(tree)
+        for _, below in tree:
+            if isinstance(below, list):
+                place(below)
+
+    place(tree)
+    where = {id(tree): at for tree, at in folders}
+    out = bytearray()
+
+    def add(data):
+        tail.extend(b"\0" * (-len(tail) % 8))
+        tail.extend(data)
+        return size + len(tail) - len(data)
+
+    for tree, _ in folders:
+        named = sum(isinstance(key, bytes) for key, _ in tree)
+        out += struct.pack("<IIHHHH", 0, 0, 0, 0, named, len(tree) - named)
+        for key, below in tree:
+            key = add(key) | 1 << 31 if isinstance(key, bytes) else key
+            if isinstance(below, list):
+                out += struct.pack("<II", key, where[id(below)] | 1 << 31)
+            else:
+                out += struct.pack("<II", key, add(struct.pack("<IIII", address + add(below), len(below), 0, 0)))
+    return bytes(out + tail)
+
+
+path, icon = sys.argv[1:]
+with open(path, "rb") as file:
+    data = bytearray(file.read())
+with open(icon, "rb") as file:
+    icon = file.read()
+
+head = struct.unpack_from("<I", data, 60)[0]
+sections, optional = struct.unpack_from("<H", data, head + 6)[0], struct.unpack_from("<H", data, head + 20)[0]
+option = head + 24
+table = option + optional
+section_align, file_align = struct.unpack_from("<II", data, option + 32)
+directory = option + 112
+assert struct.unpack_from("<H", data, option)[0] == 0x20B, "not a 64-bit program"
+rows = [struct.unpack_from("<8sIIII", data, table + 40 * row) for row in range(sections)]
+
+
+def offset(address):
+    return next(address - at + raw for _, size, at, length, raw in rows if at <= address < at + max(size, length))
+
+
+signature, length = struct.unpack_from("<II", data, directory + 8 * SIGNATURE)
+if signature:
+    assert signature + length == len(data), "something comes after the signature"
+    del data[signature:]
+    struct.pack_into("<II", data, directory + 8 * SIGNATURE, 0, 0)
+
+
+def whole(tree):
+    return [(entry[0], whole(entry[1])) if len(entry) == 2 else (entry[0], leaf(*entry[1:])) for entry in tree]
+
+
+def leaf(address, size):
+    return bytes(data[offset(address) : offset(address) + size])
+
+
+tree = whole(read(data, offset(struct.unpack_from("<I", data, directory + 8 * RESOURCES)[0])))
+# An .ico lists its pictures in 16 bytes each. In a program the list has 14, with a number for the place.
+group, pictures = icon[:6], []
+for number in range(1, struct.unpack_from("<H", icon, 4)[0] + 1):
+    entry = icon[16 * number - 10 : 16 * number + 6]
+    size, start = struct.unpack_from("<II", entry, 8)
+    group += entry[:12] + struct.pack("<H", number)
+    pictures.append((number, [(0x409, icon[start : start + size])]))
+tree = [entry for entry in tree if entry[0] not in (ICON, ICON_GROUP)]
+tree += [(ICON, pictures), (ICON_GROUP, [(1, [(0x409, group)])])]
+tree.sort(key=lambda entry: (not isinstance(entry[0], bytes), entry[0]))
+
+# A section of its own behind the others, where nothing has to move.
+last = max(rows, key=lambda row: row[2])
+address = align(last[2] + max(last[1], last[3]), section_align)
+made = write(tree, address)
+# In the version, the value follows its key at the next multiple of four. Its length, in letters, stands two words before.
+old, name = OLD.encode("utf-16le"), NAME.encode("utf-16le")
+assert made.count(old) == 1, "the launcher does not say what it said"
+at = made.index(old)
+made = bytearray(made.replace(old, name.ljust(len(old), b"\0")))
+struct.pack_into("<H", made, at - 4, len("SimpMusic Server") + 1)
+
+data += b"\0" * (align(len(data), file_align) - len(data))
+row = table + 40 * sections
+assert not any(data[row : row + 40]), "there is no room for another section"
+size = align(len(made), file_align)
+struct.pack_into("<8sIIIIIIHHI", data, row, b".names", len(made), address, size, len(data), 0, 0, 0, 0, 0x40000040)
+struct.pack_into("<H", data, head + 6, sections + 1)
+struct.pack_into("<I", data, option + 56, align(address + len(made), section_align))
+struct.pack_into("<I", data, option + 64, 0)
+struct.pack_into("<II", data, directory + 8 * RESOURCES, address, len(made))
+data += made.ljust(size, b"\0")
+with open(path, "wb") as file:
+    file.write(data)

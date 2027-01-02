@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.player.content.soundcloud
 
 import androidx.compose.animation.core.Animatable
@@ -282,24 +301,25 @@ private const val RISE_STAGGER = 0.6f
  */
 @Composable
 internal fun rememberSteadyPlayhead(
-    rawMs: Long,
+    rawMs: () -> Long,
     running: Boolean,
 ): State<Long> {
-    val playhead = remember { mutableLongStateOf(rawMs) }
+    val playhead = remember { mutableLongStateOf(rawMs()) }
     val latestRaw by rememberUpdatedState(rawMs)
     LaunchedEffect(running) {
         if (!running) {
-            snapshotFlow { latestRaw }.collect { playhead.longValue = it }
+            snapshotFlow { latestRaw() }.collect { playhead.longValue = it }
             return@LaunchedEffect
         }
-        var position = latestRaw.toDouble()
-        var reported = latestRaw
+        var reported = latestRaw()
+        var position = reported.toDouble()
         var reportedAt = -1L
         var lastFrame = -1L
         while (true) {
             withInfiniteAnimationFrameNanos { now ->
-                if (reportedAt < 0L || latestRaw != reported) {
-                    reported = latestRaw
+                val raw = latestRaw()
+                if (reportedAt < 0L || raw != reported) {
+                    reported = raw
                     reportedAt = now
                 }
                 // ponytail: carries the report forward at 1x; at another playback speed the bars trail

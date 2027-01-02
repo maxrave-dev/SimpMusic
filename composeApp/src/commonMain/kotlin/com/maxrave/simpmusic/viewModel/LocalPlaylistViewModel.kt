@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.viewModel
 
 import androidx.compose.ui.graphics.Color
@@ -8,13 +27,8 @@ import androidx.paging.cachedIn
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.filter
 import androidx.paging.insertFooterItem
-import com.maxrave.common.ASC
-import com.maxrave.common.CUSTOM_ORDER
 import com.maxrave.common.Config
-import com.maxrave.common.DESC
 import com.maxrave.common.LOCAL_PLAYLIST_ID
-import com.maxrave.common.TITLE
-import com.maxrave.data.db.Converters
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADING
@@ -23,11 +37,13 @@ import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
 import com.maxrave.domain.data.entities.SetVideoIdEntity
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.aitools.AiToolChange
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.FilterState
@@ -40,6 +56,7 @@ import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.pagination.PagingActions
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
@@ -56,6 +73,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
@@ -91,16 +109,9 @@ class LocalPlaylistViewModel(
     private val dataStoreManager: DataStoreManager,
     private val songRepository: SongRepository,
     private val localPlaylistRepository: LocalPlaylistRepository,
+    private val aiToolsRepository: AiToolsRepository,
 ) : BaseViewModel() {
-    private val converter = Converters()
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
-
-    private var _offset: MutableStateFlow<Int> = MutableStateFlow(0)
-    val offset: StateFlow<Int> = _offset
-
-    fun setOffset(offset: Int) {
-        _offset.value = offset
-    }
 
     var loading: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
@@ -125,7 +136,31 @@ class LocalPlaylistViewModel(
 
     private var newUpdateJob: Job? = null
 
+    /** An AI has deleted the playlist this page shows. */
+    private val _isDeleted = MutableStateFlow(false)
+    val isDeleted: StateFlow<Boolean> get() = _isDeleted
+
+    /** How often an AI has changed the playlist while it is open, for what is read only once. */
+    private val changes = MutableStateFlow(0)
+
     init {
+        viewModelScope.launch {
+            aiToolsRepository.uses.filter { it.change == AiToolChange.PLAYLIST_DELETED }.collect {
+                val id = uiState.value.id
+                if (id != 0L && localPlaylistRepository.getAllLocalPlaylists().first().none { it.id == id }) _isDeleted.value = true
+            }
+        }
+        // An AI changes the playlist while it is open: read again once the last of its songs is through.
+        viewModelScope.launch {
+            aiToolsRepository.reordered.filter { it == uiState.value.id }.collectLatest { id ->
+                delay(300)
+                if (id == uiState.value.id) {
+                    updatePlaylistState(id)
+                    rereadTracks()
+                }
+                changes.value++
+            }
+        }
         viewModelScope.launch {
             setFilter(
                 when (dataStoreManager.localPlaylistFilter.first()) {
@@ -233,9 +268,7 @@ class LocalPlaylistViewModel(
      */
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val searchResults: StateFlow<List<Pair<SongEntity, PairSongLocalPlaylist>>> =
-        _searchQuery
-            .debounce(250)
-            .distinctUntilChanged()
+        combine(_searchQuery.debounce(250).distinctUntilChanged(), changes) { raw, _ -> raw }
             .flatMapLatest { raw ->
                 val query = raw.trim()
                 if (query.length < 2) {
@@ -252,6 +285,12 @@ class LocalPlaylistViewModel(
     }
 
     private val modifications = MutableStateFlow<List<PagingActions<Pair<SongEntity, PairSongLocalPlaylist>>>>(emptyList())
+
+    /** The pager on screen reads again, down to the row the user is at. */
+    private fun rereadTracks() {
+        modifications.value = listOf()
+        lazyTrackPagingItems.value?.refresh()
+    }
 
     private fun getTracksPagingState(
         id: Long,
@@ -797,55 +836,12 @@ class LocalPlaylistViewModel(
                 getTracksPagingState(uiState.value.id, ev.filterState)
             }
 
-            is LocalPlaylistUIEvent.ItemClick -> {
-                val loadedList = lazyTrackPagingItems.value?.itemSnapshotList?.toList() ?: return
-                val clickedSong = loadedList.find { it?.first?.videoId == ev.videoId }?.first ?: return
-
-                setQueueData(
-                    QueueData.Data(
-                        listTracks = loadedList.mapNotNull { it?.first }.toArrayListTrack(),
-                        firstPlayedTrack = clickedSong.toTrack(),
-                        playlistId = LOCAL_PLAYLIST_ID + uiState.value.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${uiState.value.title}\"",
-                        playlistType = PlaylistType.LOCAL_PLAYLIST,
-                        continuation =
-                            if (offset.value > 0) {
-                                when (uiState.value.filterState) {
-                                    FilterState.OlderFirst -> {
-                                        ASC + converter.dateToTimestamp(loadedList.lastOrNull()?.second?.inPlaylist)
-                                    }
-
-                                    FilterState.NewerFirst -> {
-                                        DESC + converter.dateToTimestamp(loadedList.lastOrNull()?.second?.inPlaylist)
-                                    }
-
-                                    FilterState.CustomOrder -> {
-                                        CUSTOM_ORDER + offset.value.toString()
-                                    }
-
-                                    FilterState.Title -> {
-                                        TITLE + offset.value.toString()
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                    ),
-                )
-                loadMediaItem(
-                    clickedSong,
-                    Config.PLAYLIST_CLICK,
-                    loadedList.map { it?.first }.indexOf(clickedSong),
-                )
-            }
+            is LocalPlaylistUIEvent.ItemClick -> playFrom(ev.videoId)
 
             is LocalPlaylistUIEvent.SuggestionsItemClick -> {
                 val suggestionsList = uiState.value.suggestions?.songs ?: return
                 val clickedSong = suggestionsList.find { it.videoId == ev.videoId } ?: return
+                startJob?.cancel()
 
                 setQueueData(
                     QueueData.Data(
@@ -870,62 +866,10 @@ class LocalPlaylistViewModel(
                 )
             }
 
-            is LocalPlaylistUIEvent.PlayClick -> {
-                val loadedList =
-                    lazyTrackPagingItems.value?.itemSnapshotList?.toList() ?: run {
-                        makeToast(getString(Res.string.playlist_is_empty))
-                        return
-                    }
-
-                val firstPlayTrack = loadedList.firstOrNull()?.first?.toTrack()
-                setQueueData(
-                    QueueData.Data(
-                        listTracks = loadedList.mapNotNull { it?.first }.toArrayListTrack(),
-                        firstPlayedTrack = firstPlayTrack,
-                        playlistId = LOCAL_PLAYLIST_ID + uiState.value.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${uiState.value.title}\"",
-                        playlistType = PlaylistType.LOCAL_PLAYLIST,
-                        continuation =
-                            if (offset.value > 0) {
-                                if (offset.value > 0) {
-                                    when (uiState.value.filterState) {
-                                        FilterState.OlderFirst -> {
-                                            ASC + converter.dateToTimestamp(loadedList.lastOrNull()?.second?.inPlaylist)
-                                        }
-
-                                        FilterState.NewerFirst -> {
-                                            DESC + converter.dateToTimestamp(loadedList.lastOrNull()?.second?.inPlaylist)
-                                        }
-
-                                        FilterState.CustomOrder -> {
-                                            CUSTOM_ORDER + offset.value.toString()
-                                        }
-
-                                        FilterState.Title -> {
-                                            TITLE + offset.value.toString()
-                                        }
-                                    }
-                                } else {
-                                    null
-                                }
-                            } else {
-                                null
-                            },
-                    ),
-                )
-                loadMediaItem(
-                    firstPlayTrack,
-                    Config.PLAYLIST_CLICK,
-                    0,
-                )
-            }
+            is LocalPlaylistUIEvent.PlayClick -> playFrom(null)
 
             is LocalPlaylistUIEvent.ShuffleClick -> {
-                viewModelScope.launch {
+                start {
                     // A random row, not a random index into `tracks`: `tracks` keeps the order songs were
                     // added in, so its index named a different song once the playlist had been reordered.
                     val rows = localPlaylistRepository.getPlaylistRows(uiState.value.id)
@@ -933,9 +877,9 @@ class LocalPlaylistViewModel(
                     val first = rows.randomOrNull()
                     if (first == null) {
                         makeToast(getString(Res.string.playlist_is_empty))
-                        return@launch
+                        return@start
                     }
-                    val firstPlayedTrack = songRepository.getSongById(first.songId).singleOrNull()?.toTrack() ?: return@launch
+                    val firstPlayedTrack = songRepository.getSongById(first.songId).singleOrNull()?.toTrack() ?: return@start
                     setQueueData(
                         QueueData.Data(
                             listTracks = arrayListOf(firstPlayedTrack),
@@ -953,6 +897,43 @@ class LocalPlaylistViewModel(
                     shufflePlaylist(first.id)
                 }
             }
+        }
+    }
+
+    private var startJob: Job? = null
+
+    /** The last one asked for wins, also over one whose songs are still being read. */
+    private fun start(load: suspend CoroutineScope.() -> Unit) {
+        startJob?.cancel()
+        startJob = viewModelScope.launch(block = load)
+    }
+
+    /** Plays the whole playlist in the order shown, from [videoId] or its first song. The screen holds only the rows it has loaded. */
+    private fun playFrom(videoId: String?) {
+        val state = uiState.value
+        start {
+            val tracks = localPlaylistRepository.getFullPlaylistTracks(state.id, state.filterState).toArrayListTrack()
+            if (tracks.isEmpty()) {
+                makeToast(getString(Res.string.playlist_is_empty))
+                return@start
+            }
+            val index = if (videoId == null) 0 else tracks.indexOfFirst { it.videoId == videoId }
+            val firstPlayedTrack = tracks.getOrNull(index) ?: return@start
+            setQueueData(
+                QueueData.Data(
+                    listTracks = tracks,
+                    firstPlayedTrack = firstPlayedTrack,
+                    playlistId = LOCAL_PLAYLIST_ID + state.id,
+                    playlistName = "${
+                        getString(
+                            Res.string.playlist,
+                        )
+                    } \"${state.title}\"",
+                    playlistType = PlaylistType.LOCAL_PLAYLIST,
+                    continuation = null,
+                ),
+            )
+            loadMediaItem(firstPlayedTrack, Config.PLAYLIST_CLICK, index)
         }
     }
 
@@ -1017,7 +998,7 @@ class LocalPlaylistViewModel(
             showLoadingDialog(getString(Res.string.add_to_queue))
             val fullTracks = localPlaylistRepository.getFullPlaylistTracks(id = uiState.value.id)
             if (fullTracks.isNotEmpty()) {
-                mediaPlayerHandler.loadMoreCatalog(fullTracks.toArrayListTrack(), true)
+                mediaPlayerHandler.addToQueue(fullTracks.toArrayListTrack())
                 makeToast(getString(Res.string.added_to_queue))
                 hideLoadingDialog()
             } else {

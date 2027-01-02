@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">계속하면 플레이어 캐시가 지워집니다. 계속합니까?</string>
     <string name="quality_video">동영상 품질</string>
     <string name="add_to_queue">대기열에 추가</string>
-    <string name="add_to_queue_disabled_radio">대기열에 추가 (라디오나 믹스를 재생할 때는 비활성)</string>
-    <string name="add_to_queue_disabled_endless">대기열에 추가 (무한 대기열을 켰을 때에는 비활성)</string>
     <string name="download_disabled_live">다운로드 (실시간 스트림에서는 비활성)</string>
     <string name="added_to_queue">대기열에 추가됨</string>
     <string name="new_release">최신 음악</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">LRCLIB에서 제공된 가사</string>
     <string name="sync_first">이 재생목록을 YouTube Music에 먼저 동기화</string>
     <string name="endless_queue">무한 대기열</string>
-    <string name="continue_playing">계속 재생</string>
     <string name="continue_playing_endless_subtitle">대기열이 끝나면 비슷한 음악을 자동으로 추가</string>
     <string name="do_not_show_again">다시 보지 않기</string>
     <string name="auto_check_for_update">업데이트 자동 확인</string>
@@ -559,7 +556,6 @@
     <string name="ai_api_key">내 AI API 키</string>
     <string name="invalid_api_key">잘못된 API 키</string>
     <string name="custom_ai_model_id">사용자 AI 모델 ID</string>
-    <string name="default_models">기본 모델은 "gemini-2.0-flash" 및 "gpt-4o"입니다</string>
     <string name="invalid">잘못됨</string>
     <string name="ai_model_id_required">이 제공자에는 필수입니다</string>
     <string name="default_model_kilo">기본 모델은 "kilo-auto/free"입니다</string>

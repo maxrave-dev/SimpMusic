@@ -1,5 +1,35 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.domain.data.model.aitools.AiCaller
+import com.maxrave.domain.data.model.aitools.AiToolChange
+import com.maxrave.domain.data.model.aitools.AiToolView
+import com.maxrave.domain.mediaservice.player.CastFailure
+import com.maxrave.domain.data.player.AppOnScreen
+import com.maxrave.domain.mediaservice.player.RemoteOutputs
+import simpmusic.composeapp.generated.resources.cast_ended_in_background
+import simpmusic.composeapp.generated.resources.cast_incompatible
+import simpmusic.composeapp.generated.resources.cast_no_compatible_stream
+import simpmusic.composeapp.generated.resources.cast_unreachable
+import com.maxrave.simpmusic.ui.tips.FeatureTipKeys
 import com.maxrave.domain.data.model.genre.SongGenre
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
@@ -26,11 +56,13 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.entities.SongInfoEntity
 import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.model.canvas.CanvasResult
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.promo.Promo
+import com.maxrave.domain.data.model.promo.WhatsNew
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.update.UpdateData
 import com.maxrave.domain.data.player.GenericCastState
@@ -41,6 +73,7 @@ import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.domain.manager.canAskAi
 import com.maxrave.domain.data.model.lyrics.LyricsCandidate
 import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -55,7 +88,8 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.mediaservice.handler.SleepTimerState
-import com.maxrave.domain.mediaservice.handler.addToQueueBlock
+import com.maxrave.domain.repository.AccountRepository
+import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
@@ -67,9 +101,9 @@ import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
+import com.maxrave.domain.repository.WatchRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
-import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.toLyrics
 import com.maxrave.domain.utils.toLyricsEntity
 import com.maxrave.domain.utils.toSongEntity
@@ -83,6 +117,7 @@ import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.agent.AGENT_PET_KEY
 import com.maxrave.simpmusic.ui.theme.TEXT_SIZE_KEY
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.toTextSize
@@ -111,6 +146,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -122,6 +158,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.completeLogin
@@ -129,13 +166,15 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_local_playlist
 import simpmusic.composeapp.generated.resources.added_to_queue
 import simpmusic.composeapp.generated.resources.added_to_youtube_liked
+import simpmusic.composeapp.generated.resources.ai_apps_playlist_not_on_youtube
 import simpmusic.composeapp.generated.resources.dislike_removed
 import simpmusic.composeapp.generated.resources.disliked
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.discord_login_failed
 import simpmusic.composeapp.generated.resources.lastfm_login_failed
+import simpmusic.composeapp.generated.resources.librefm_login_failed
 import simpmusic.composeapp.generated.resources.login_success
-import simpmusic.composeapp.generated.resources.play_next
+import simpmusic.composeapp.generated.resources.queue
 import simpmusic.composeapp.generated.resources.removed_from_youtube_liked
 import simpmusic.composeapp.generated.resources.shared
 import simpmusic.composeapp.generated.resources.updated
@@ -153,8 +192,7 @@ import com.maxrave.simpmusic.utils.SmallerArtwork
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 
-// DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
-// so the ask comes back after an update - same policy as OPEN_APP_TIME.
+// DataStore key for the kotlin-footguns star prompt. Kept across updates: who gave a star is not asked again.
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
 
 /** How long one lyrics source may take. */
@@ -177,7 +215,13 @@ class SharedViewModel(
     private val discordRepository: DiscordRepository,
     private val librarySyncRepository: LibrarySyncRepository,
     private val usageStatisticsRepository: UsageStatisticsRepository,
+    private val accountRepository: AccountRepository,
+    private val aiToolsRepository: AiToolsRepository,
+    private val watchRepository: WatchRepository,
 ) : BaseViewModel() {
+    /** Pages an AI has the app open. */
+    val aiViews: SharedFlow<AiToolView> get() = aiToolsRepository.views
+
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
     var isFirstSuggestions: Boolean = false
@@ -187,6 +231,53 @@ class SharedViewModel(
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
+
+    private val _youTubeSessionExpired = MutableStateFlow(false)
+    val youTubeSessionExpired: StateFlow<Boolean> = _youTubeSessionExpired.asStateFlow()
+
+    fun dismissYouTubeSessionExpired() {
+        _youTubeSessionExpired.value = false
+    }
+
+    private var youTubeSessionChecked = false
+
+    /**
+     * Asks YouTube whether the saved sign-in still works, until it has answered once in this process. Called as the
+     * app comes on screen, not from init: a widget can create this ViewModel long before that, maybe offline.
+     */
+    fun checkYouTubeSession() {
+        if (youTubeSessionChecked) return
+        youTubeSessionChecked = true
+        viewModelScope.launch {
+            // Straight from DataStore: the YouTube client gets the same values later, from its own startup collectors.
+            val signIn =
+                combine(
+                    dataStoreManager.loggedIn,
+                    dataStoreManager.cookie,
+                    dataStoreManager.authUser,
+                    dataStoreManager.pageId,
+                ) { loggedIn, cookie, authUser, pageId ->
+                    Triple(cookie, authUser, pageId).takeIf { loggedIn == TRUE && cookie.isNotBlank() }
+                }
+            val checked = signIn.first()
+            val response =
+                checked?.let { (cookie, authUser, pageId) ->
+                    accountRepository.isYouTubeSessionValid(cookie, authUser, pageId.ifEmpty { null }).first()
+                }
+            // Signed out, no answer, or one about an account no longer in use: ask again the next time on screen.
+            if (response !is Resource.Success || signIn.first() != checked) {
+                youTubeSessionChecked = false
+                return@launch
+            }
+            if (response.data == false) {
+                _youTubeSessionExpired.value = true
+                // The notice is about this sign-in only: gone once the user has signed in again or switched account.
+                // OrNull: an iOS restore closes DataStore, which ends this flow without a change.
+                signIn.firstOrNull { it != checked }
+                _youTubeSessionExpired.value = false
+            }
+        }
+    }
 
     private var _liked: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val liked: SharedFlow<Boolean> = _liked.asSharedFlow()
@@ -236,6 +327,14 @@ class SharedViewModel(
 
     fun consumeFullscreenLyricsRequest() {
         _fullscreenLyricsRequest.value = false
+    }
+
+    // The same for the queue, which an AI can have the app show.
+    private val _queueRequest = MutableStateFlow(false)
+    val queueRequest: StateFlow<Boolean> = _queueRequest
+
+    fun requestQueue(requested: Boolean) {
+        _queueRequest.value = requested
     }
 
     private var getFormatFlowJob: Job? = null
@@ -387,6 +486,7 @@ class SharedViewModel(
 
         // shortcut: pairing loads from its own file and may not be read yet at launch, so wait up to 2 s for it.
         val syncPaired = withTimeoutOrNull(2.seconds) { librarySyncRepository.state.first { it.isPaired } } != null
+        val apps = aiToolsRepository.settings.first()
         val crossfadeMs = d.crossfadeDuration.first()
         val crossfade =
             when {
@@ -411,6 +511,7 @@ class SharedViewModel(
                         "system_font" to key(SYSTEM_FONT_KEY),
                         "text_size" to d.getString(TEXT_SIZE_KEY).first().toTextSize().name.lowercase(),
                         "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
+                        "tips" to (d.getString(FeatureTipKeys.ENABLED).first() != FALSE).toString(),
                         *listOfNotNull(currentAppIcon()?.let { "app_icon" to it.name.lowercase() }).toTypedArray(),
                     ),
                 "settings_content" to
@@ -500,9 +601,16 @@ class SharedViewModel(
                         // A model name, not personal data; capped because it is typed by hand.
                         "ai_model" to d.customModelId.first().take(64).ifEmpty { "default" },
                         "ai_key_set" to d.aiApiKey.isSet(),
+                        "exa_key_set" to d.exaApiKey.isSet(),
+                        "agent_instructions_set" to d.agentInstructions.isSet(),
                         "ai_base_url_set" to d.customOpenAIBaseUrl.isSet(),
                         "ai_headers_set" to d.customOpenAIHeaders.isSet(),
                         "ai_translation" to d.useAITranslation.on(),
+                        "agent" to apps.isAgentOn.toString(),
+                        "agent_pet" to key(AGENT_PET_KEY),
+                        "ai_ticked" to apps.ticked.map { it.name.lowercase() }.sorted().joinToString(","),
+                        // On an iPhone what Siri may do; Android has no switch for them.
+                        "ai_apps" to apps.isOutsideOn.toString(),
                     ),
                 "settings_services" to
                     Telemetry.attributes(
@@ -516,6 +624,8 @@ class SharedViewModel(
                         "lastfm_scrobble" to d.lastfmScrobbleEnabled.on(),
                         "listenbrainz_signed_in" to d.listenBrainzToken.isSet(),
                         "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
+                        "librefm_signed_in" to d.librefmSession.first().sessionKey.isNotEmpty().toString(),
+                        "teal_signed_in" to d.tealSession.first().did.isNotEmpty().toString(),
                         "sponsorblock" to d.sponsorBlockEnabled.on(),
                         "sponsorblock_categories" to d.getSponsorBlockCategories().sorted().joinToString(","),
                         "local_tracking" to d.localTrackingEnabled.on(),
@@ -523,6 +633,8 @@ class SharedViewModel(
                 "settings_other" to
                     Telemetry.attributes(
                         *listOfNotNull(("cache_limit" to d.maxSongCacheSize.first().toString()).takeIf { getPlatform() == Platform.Android }).toTypedArray(),
+                        // A watch whose SimpMusic has reported to this phone. Only Android can have one.
+                        *listOfNotNull(("watch_paired" to (watchRepository.watch.first() != null).toString()).takeIf { watchRepository.available }).toTypedArray(),
                         "auto_backup" to if (d.autoBackupEnabled.first() == TRUE) d.autoBackupFrequency.first() else "off",
                         "keep_backups" to d.autoBackupMaxFiles.first().toString(),
                         "backup_downloaded" to d.backupDownloaded.on(),
@@ -537,6 +649,29 @@ class SharedViewModel(
 
     init {
         startUsageStatistics()
+        // What the agent does is told in its chat, but for what goes wrong once it has answered.
+        viewModelScope.launch {
+            aiToolsRepository.uses
+                .filter { it.from == AiCaller.AGENT && it.change == AiToolChange.PLAYLIST_NOT_ON_YOUTUBE }
+                .collect { makeToast(getPluralString(Res.plurals.ai_apps_playlist_not_on_youtube, it.count, it.caller, it.count, it.name.orEmpty())) }
+        }
+        // Why a cast to a TV or speaker on the network ended on its own.
+        viewModelScope.launch {
+            RemoteOutputs.failures.collect { failure ->
+                // A cast that ended while the app was in the background is told once the user is back.
+                AppOnScreen.onScreen.first { it }
+                makeToast(
+                    getString(
+                        when (failure) {
+                            CastFailure.NO_COMPATIBLE_STREAM -> Res.string.cast_no_compatible_stream
+                            CastFailure.UNREACHABLE -> Res.string.cast_unreachable
+                            CastFailure.INCOMPATIBLE -> Res.string.cast_incompatible
+                            CastFailure.ENDED_IN_BACKGROUND -> Res.string.cast_ended_in_background
+                        },
+                    ),
+                )
+            }
+        }
         if (getPlatform() == Platform.Desktop) {
             viewModelScope.launch {
                 while (true) {
@@ -550,9 +685,18 @@ class SharedViewModel(
         }
         viewModelScope.launch {
             log("SharedViewModel init")
+            // Before the stored version is overwritten below: which version this install came from
+            // decides which tooltips it is shown ("0" = a fresh install, every tip).
+            if (dataStoreManager.getString(FeatureTipKeys.BASELINE).first() == null) {
+                val previous = dataStoreManager.appVersion.first()
+                dataStoreManager.putString(FeatureTipKeys.BASELINE, previous.ifEmpty { "0" })
+            }
+            // A fresh install has nothing to catch up on. Before openApp() below, which Home waits for.
+            if (dataStoreManager.appVersion.first().isEmpty()) {
+                dataStoreManager.putString(WhatsNew.seenKey(appIdentity.isDevBuild), WhatsNew.VERSION)
+            }
             if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {
                 dataStoreManager.resetOpenAppTime()
-                dataStoreManager.putString(FOOTGUNS_STAR_KEY, "false")
                 dataStoreManager.setAppVersion(
                     VersionManager.getVersionName(),
                 )
@@ -692,6 +836,7 @@ class SharedViewModel(
                             ?: -1L
                     _timeline.update { it.copy(total = seededTotal) }
                     state.songEntity?.let { track ->
+                        val source = mediaPlayerHandler.queueData.value?.data
                         _nowPlayingScreenData.value =
                             NowPlayingScreenData(
                                 nowPlayingTitle = track.title,
@@ -704,15 +849,8 @@ class SharedViewModel(
                                 canvasData = null,
                                 lyricsData = null,
                                 songInfoData = null,
-                                playlistName =
-                                    mediaPlayerHandler.queueData.value
-                                        ?.data
-                                        ?.playlistName ?: "",
-                                isRadioQueue =
-                                    mediaPlayerHandler.queueData.value
-                                        ?.data
-                                        ?.playlistId
-                                        ?.isEndlessQueueId() == true,
+                                playlistName = queueSourceName(source),
+                                isRadioQueue = source?.isRadio == true,
                             )
                     }
                     state.mediaItem.let { now ->
@@ -853,10 +991,11 @@ class SharedViewModel(
             val playlistNameJob =
                 launch {
                     mediaPlayerHandler.queueData.collectLatest { queue ->
+                        val sourceName = queueSourceName(queue?.data)
                         _nowPlayingScreenData.update {
                             it.copy(
-                                playlistName = queue?.data?.playlistName ?: "",
-                                isRadioQueue = queue?.data?.playlistId?.isEndlessQueueId() == true,
+                                playlistName = sourceName,
+                                isRadioQueue = queue?.data?.isRadio == true,
                             )
                         }
                     }
@@ -908,6 +1047,25 @@ class SharedViewModel(
                 makeToast(getString(Res.string.login_success))
             } else {
                 makeToast(getString(Res.string.lastfm_login_failed))
+            }
+        }
+    }
+
+    /** Finishes a Libre.fm login from the `simpmusic://librefm-auth` callback, as [completeLastfmLogin] does for Last.fm. */
+    fun completeLibrefmLogin(token: String) {
+        if (token.isEmpty()) return
+        if (!org.simpmusic.librefm.consumePendingLibrefmLogin()) {
+            Logger.w("Auth", "Libre.fm: callback with no login waiting, ignored")
+            return
+        }
+        viewModelScope.launch {
+            val session = org.simpmusic.librefm.completeLibrefmLogin(token)
+            if (session != null) {
+                dataStoreManager.setLibrefmSession(sessionKey = session.sessionKey, username = session.username)
+                dataStoreManager.setLibrefmScrobbleEnabled(true)
+                makeToast(getString(Res.string.login_success))
+            } else {
+                makeToast(getString(Res.string.librefm_login_failed))
             }
         }
     }
@@ -1057,6 +1215,21 @@ class SharedViewModel(
                 key,
                 withShownPromo(dataStoreManager.getString(key).first(), VersionManager.getVersionName(), id),
             )
+        }
+    }
+
+    suspend fun isWhatsNewSeen(): Boolean = WhatsNew.isSeen(dataStoreManager.getString(WhatsNew.seenKey(appIdentity.isDevBuild)).first())
+
+    /** What's new of this release out of the same block, null as long as the block has none. */
+    fun whatsNew(language: String): Flow<WhatsNew.Offer?> =
+        dataStoreManager
+            .getString(Promo.cacheKey(appIdentity.isDevBuild))
+            .distinctUntilChanged()
+            .map { WhatsNew.offer(block = it, language = language, hasWatch = watchRepository.available) }
+
+    fun markWhatsNewSeen() {
+        viewModelScope.launch {
+            dataStoreManager.putString(WhatsNew.seenKey(appIdentity.isDevBuild), WhatsNew.VERSION)
         }
     }
 
@@ -1367,7 +1540,6 @@ class SharedViewModel(
         index: Int? = null,
     ) {
         viewModelScope.launch {
-            mediaPlayerHandler.clearMediaItems()
             mediaPlayerHandler.onSongChosen(track.videoId)
             songRepository.insertSong(track.toSongEntity()).lastOrNull()?.let {
                 println("insertSong: $it")
@@ -2235,11 +2407,7 @@ class SharedViewModel(
     ) {
         Logger.d(tag, "Get AI Translation Lyrics for $videoId")
         if (dataStoreManager.useAITranslation.first() == TRUE &&
-            // Kilo is the one provider that translates without a key.
-            (
-                dataStoreManager.aiApiKey.first().isNotEmpty() ||
-                    dataStoreManager.aiProvider.first() == DataStoreManager.AI_PROVIDER_KILO
-            ) &&
+            canAskAi(dataStoreManager.aiProvider.first(), dataStoreManager.aiApiKey.first()) &&
             dataStoreManager.enableTranslateLyric.first() == FALSE
         ) {
             val savedTranslatedLyrics =
@@ -2323,18 +2491,13 @@ class SharedViewModel(
         _recreateActivity.value = false
     }
 
+    private suspend fun queueSourceName(data: QueueData.Data?): String =
+        if (data?.playing?.queueSource == QueueSource.QUEUED) getString(Res.string.queue) else data?.playlistName.orEmpty()
+
     fun addListToQueue(listTrack: ArrayList<Track>) {
         viewModelScope.launch {
-            // A radio, a mix or an Endless queue has no end to append to, so a single song (the swipe
-            // on a song row) goes right after the current one instead.
-            val endlessQueue = dataStoreManager.endlessQueue.first() == TRUE
-            if (listTrack.size == 1 && mediaPlayerHandler.queueData.value.addToQueueBlock(endlessQueue) != null) {
-                mediaPlayerHandler.playNext(listTrack.first())
-                makeToast(getString(Res.string.play_next))
-            } else {
-                mediaPlayerHandler.loadMoreCatalog(listTrack)
-                makeToast(getString(Res.string.added_to_queue))
-            }
+            mediaPlayerHandler.addToQueue(listTrack)
+            makeToast(getString(Res.string.added_to_queue))
         }
     }
 
@@ -2425,6 +2588,8 @@ class SharedViewModel(
     fun getTextSize(): Flow<TextSize> = dataStoreManager.getString(TEXT_SIZE_KEY).map { it.toTextSize() }
 
     fun getLocalTrackingEnabled() = dataStoreManager.localTrackingEnabled
+
+    suspend fun getLinkedPage(listId: String) = playlistRepository.getLinkedPage(listId)
 
     // Drives the Mix for you tab: YouTube hands an anonymous session no mixes at all.
     fun getYouTubeLoggedIn() = dataStoreManager.loggedIn

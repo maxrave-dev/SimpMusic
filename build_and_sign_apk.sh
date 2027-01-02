@@ -9,6 +9,7 @@ BUILD_VARIANT="full"
 # --vivo builds vivoAndroidApp: the same app under a package vivo's Origin Island follows
 MODULE="androidApp"
 NAME_SUFFIX=""
+GRADLE_ARGS=""
 KEYSTORE_PATH="./simpmusic.jks"
 # Read passwords from environment variables or use default (for backward compatibility)
 KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD}"
@@ -42,6 +43,7 @@ print_usage() {
   echo "  --full             Build full with Sentry"
   echo "  --foss             Build foss, compatibility with F-Droid, no Sentry"
   echo "  --vivo             Build the vivo edition (vivoAndroidApp, arm64-v8a only)"
+  echo "  --wear             Build the Wear OS app (wearApp, one APK per processor)"
   echo "  -h, --help         Show this help message"
   echo ""
   echo "Environment variables:"
@@ -59,6 +61,8 @@ while [[ "$#" -gt 0 ]]; do
     --release) BUILD_TYPE="release" ;;
     --debug) BUILD_TYPE="debug" ;;
     --vivo) MODULE="vivoAndroidApp"; NAME_SUFFIX="-vivo" ;;
+    # Its own Google part comes from :watchLink; everything else is built as FOSS, without Cast.
+    --wear) MODULE="wearApp"; BUILD_VARIANT="wear"; GRADLE_ARGS="-PisFullBuild=false" ;;
     -h|--help) print_usage ;;
     *) echo "Unknown parameter: $1"; print_usage ;;
   esac
@@ -91,7 +95,7 @@ echo "Project cleaned successfully."
 
 # Step 2: Build the APK
 echo "[Step 2] Building APK..."
-./gradlew "$MODULE":assemble"$BUILD_TYPE"
+./gradlew "$MODULE":assemble"$BUILD_TYPE" $GRADLE_ARGS
 echo "APK built successfully."
 
 # Step 3: Locate the built APKs

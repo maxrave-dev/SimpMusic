@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.player.content
 
 import androidx.compose.animation.AnimatedVisibility
@@ -88,6 +107,7 @@ import com.maxrave.simpmusic.ui.component.BlurredPicture
 import com.maxrave.simpmusic.ui.component.LyricText
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
+import com.maxrave.simpmusic.ui.component.agent.petGround
 import com.maxrave.simpmusic.ui.component.LyricsFlowBackground
 import com.maxrave.simpmusic.ui.component.rememberAnimatedLyricsBackground
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
@@ -452,8 +472,8 @@ private fun AppleMusicMainView(
                 beyondViewportPageCount = 1,
                 userScrollEnabled = !isRepeatOne && state.artworkQueue.isNotEmpty(),
                 key = { idx ->
-                    val vid = state.artworkQueue.getOrNull(idx)?.videoId.orEmpty()
-                    "appleMusicArtwork_${vid}_$idx"
+                    val track = state.artworkQueue.getOrNull(idx)
+                    track?.rowId?.takeIf { it != 0L } ?: "appleMusicArtwork_${track?.videoId.orEmpty()}_$idx"
                 },
             ) { page ->
                 AppleMusicArtworkPage(
@@ -508,6 +528,9 @@ private fun AppleMusicMainView(
                 )
             }
         }
+
+        // Where the still cover ends, also under a taller clip: what is below that is the title's.
+        Spacer(Modifier.fillMaxWidth().height(topInset + artworkHeight).petGround())
 
         // The wash under the status bar: as dark as the sleeve's own top band is bright, 16%–65%,
         // so a dark cover is left almost untouched and a bright one still carries white icons.
@@ -872,7 +895,7 @@ internal fun BoxScope.AppleMusicArtworkBackdrop(
         LyricsFlowBackground(
             artwork = artwork,
             videoId = state.videoId,
-            positionMs = state.timelineState.current,
+            positionMs = { state.timelineState.current },
             playing = state.controllerState.isPlaying,
             dim = 0f,
         )

@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Deze actie wist de spelercache. Doorgaan?</string>
     <string name="quality_video">Videokwaliteit</string>
     <string name="add_to_queue">Toevoegen aan wachtrij</string>
-    <string name="add_to_queue_disabled_radio">Toevoegen aan wachtrij (uitgeschakeld tijdens radio of mix)</string>
-    <string name="add_to_queue_disabled_endless">Toevoegen aan wachtrij (uitgeschakeld als eindeloze wachtrij aan staat)</string>
     <string name="download_disabled_live">Downloaden (uitgeschakeld voor livestreams)</string>
     <string name="added_to_queue">Toegevoegd aan wachtrij</string>
     <string name="new_release">Nieuwe release</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Songteksten van LRCLIB</string>
     <string name="sync_first">Synchroniseer deze afspeellijst eerst met YouTube Music</string>
     <string name="endless_queue">Eindeloze wachtrij</string>
-    <string name="continue_playing">Verder afspelen</string>
     <string name="continue_playing_endless_subtitle">Voegt automatisch vergelijkbare nummers toe als de wachtrij op is</string>
     <string name="do_not_show_again">Niet meer tonen</string>
     <string name="auto_check_for_update">Automatisch controleren op updates</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">Je AI-API-sleutel</string>
     <string name="invalid_api_key">Ongeldige API-sleutel</string>
     <string name="custom_ai_model_id">Aangepaste AI-model-ID</string>
-    <string name="default_models">Standaardmodellen zijn "gemini-2.0-flash" en "gpt-4o"</string>
     <string name="invalid">Ongeldig</string>
     <string name="ai_model_id_required">Vereist voor deze provider</string>
     <string name="default_model_kilo">Standaardmodel is "kilo-auto/free"</string>

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
@@ -90,7 +109,12 @@ import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
+import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.ui.component.SearchBarExit
@@ -1256,20 +1280,20 @@ fun PlaylistScreen(
                         count = selectedIds.size,
                         onDismiss = { showSelectionSheet = false },
                         onPlayNext = {
-                            selectionViewModel.playNext(selectedIds)
+                            selectionViewModel.playNext(selectedIds, tracks)
                             selectionState.exit()
                         },
                         onAddToQueue = {
-                            selectionViewModel.addToQueue(selectedIds)
+                            selectionViewModel.addToQueue(selectedIds, tracks)
                             selectionState.exit()
                         },
                         onAddToPlaylist = { showSelectionAddToPlaylist = true },
                         onDownload = {
-                            selectionViewModel.download(selectedIds)
+                            selectionViewModel.download(selectedIds, tracks)
                             selectionState.exit()
                         },
                         onAddToFavorite = {
-                            selectionViewModel.addToFavorite(selectedIds)
+                            selectionViewModel.addToFavorite(selectedIds, tracks)
                             selectionState.exit()
                         },
                     )
@@ -1283,7 +1307,7 @@ fun PlaylistScreen(
                         listYouTubePlaylist = emptyList(),
                         onDismiss = { showSelectionAddToPlaylist = false },
                         onClick = { playlist ->
-                            selectionViewModel.addToPlaylist(playlist.id, selectedIds)
+                            selectionViewModel.addToPlaylist(playlist.id, selectedIds, tracks)
                             selectionState.exit()
                         },
                         onYTPlaylistClick = {},
@@ -1323,6 +1347,16 @@ fun PlaylistScreen(
                             viewModel.updatePlaylistTitle(newTitle, data.id)
                         },
                         onAddToQueue = if (data.isRadio) null else addToQueue,
+                        speedDialPin =
+                            SpeedDialPin(
+                                kind = SpeedDialKind.PLAYLIST,
+                                id = data.id,
+                                title = data.title,
+                                artists = listOf(data.author).filter { it.name.isNotBlank() }.map { Artist(null, it.name) },
+                                thumbnail = data.thumbnail,
+                            ),
+                        watchPick =
+                            if (data.isRadio) null else WatchPick(WatchItemKind.YOUTUBE, data.id, data.title, thumbnail = data.thumbnail),
                         shareCard =
                             ShareCardItem(
                                 title = data.title,

@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Aquesta acció suprimirà la memòria cau del jugador. Continuar?</string>
     <string name="quality_video">Qualitat del vídeo</string>
     <string name="add_to_queue">Afegeix a la cua</string>
-    <string name="add_to_queue_disabled_radio">Afegeix a la cua (desactivat mentre sona una ràdio o un mix)</string>
-    <string name="add_to_queue_disabled_endless">Afegeix a la cua (desactivat amb la cua infinita activada)</string>
     <string name="download_disabled_live">Baixa (desactivat per a emissions en directe)</string>
     <string name="added_to_queue">Afegit a la cua</string>
     <string name="new_release">Nova versió</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Lletra proporcionada per LRCLIB</string>
     <string name="sync_first">Sincronitza aquesta llista amb YouTube Music primer</string>
     <string name="endless_queue">Cua de reproducció sense fi</string>
-    <string name="continue_playing">Continua reproduint</string>
     <string name="continue_playing_endless_subtitle">Afegeix automàticament cançons similars quan s'acaba la cua</string>
     <string name="do_not_show_again">No ho tornis a mostrar</string>
     <string name="auto_check_for_update">Busca actualitzacions automàticament</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">La seva clau de l'API de la IA</string>
     <string name="invalid_api_key">Clau de l'API de la IA invàlida</string>
     <string name="custom_ai_model_id">ID de model d'IA personalitzat</string>
-    <string name="default_models">Els models per defecte són "gemini-2.0-flash" i "gpt-4o"</string>
     <string name="invalid">Invàlid</string>
     <string name="ai_model_id_required">Obligatori per a aquest proveïdor</string>
     <string name="default_model_kilo">El model predeterminat és "kilo-auto/free"</string>

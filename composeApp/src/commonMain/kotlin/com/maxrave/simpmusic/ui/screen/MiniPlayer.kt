@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -121,7 +141,7 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
-import com.maxrave.simpmusic.ui.component.QueueBottomSheet
+import com.maxrave.simpmusic.ui.component.queue.QueueBottomSheet
 import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.rememberGlassLuminance
@@ -137,6 +157,7 @@ import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -156,12 +177,15 @@ import kotlin.math.roundToLong
 private const val TAG = "MiniPlayer"
 
 /**
- * The mini player animates for as long as music plays (progress retargeted every tick, the wavy ring,
- * scrolling titles), and on iOS each of those frames re-renders the whole window, its glass blurs
+ * The mini player animates while music plays (the wavy ring for as long as it does, titles for their
+ * first rounds), and on iOS each of those frames re-renders the whole window, its glass blurs
  * included. Voting 30 halves those frames whenever the mini player is the only thing moving; anything
  * else that moves (a scroll, a transition) still votes its own rate.
  */
 private const val MINI_PLAYER_FRAME_RATE = 30f
+
+/** The progress moves on this often, about a pixel of the glass card's line. Every tick of the player redrew it. */
+private const val PROGRESS_STEP_MS = 200L
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -182,6 +206,9 @@ fun MiniPlayer(
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
     // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
+
+    // The progress moves for as long as music plays, so it is left out while nobody sees it.
+    val isCovered = LocalPageCovered.current
 
     val layer = rememberGraphicsLayer()
 
@@ -217,22 +244,13 @@ fun MiniPlayer(
         remember {
             mutableStateOf(false)
         }
-    val (progress, setProgress) =
-        remember {
-            mutableFloatStateOf(0f)
-        }
+    var progress by remember { mutableFloatStateOf(0f) }
     val (isCrossfading, setIsCrossfading) =
         remember {
             mutableStateOf(false)
         }
 
     val coroutineScope = rememberCoroutineScope()
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-        label = "",
-    )
 
     val offsetX = remember { Animatable(initialValue = 0f) }
     val offsetY = remember { Animatable(0f) }
@@ -264,11 +282,11 @@ fun MiniPlayer(
                     loading = timeline.loading
                     val prog =
                         if (timeline.total > 0L && timeline.current >= 0L) {
-                            timeline.current.toFloat() / timeline.total
+                            (timeline.current - timeline.current % PROGRESS_STEP_MS).toFloat() / timeline.total
                         } else {
                             0f
                         }
-                    setProgress(prog)
+                    progress = prog
                 }
             }
         job1.join()
@@ -403,8 +421,14 @@ fun MiniPlayer(
                                         .align(Alignment.CenterVertically),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (isFlat) {
+                                if (isFlat && !isCovered) {
                                     // Progress rides a ring around the artwork: wavy while playing, flat when paused.
+                                    // Animated here alone: the glass card's line would redraw every frame with it.
+                                    val animatedProgress by animateFloatAsState(
+                                        targetValue = progress,
+                                        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                                        label = "",
+                                    )
                                     val ringStroke = Stroke(width = with(LocalDensity.current) { 3.dp.toPx() }, cap = StrokeCap.Round)
                                     CircularWavyProgressIndicator(
                                         progress = { animatedProgress },
@@ -570,7 +594,7 @@ fun MiniPlayer(
                     Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
                 }
                 // The flat card shows progress as the ring around its artwork instead.
-                if (!isFlat) {
+                if (!isFlat && !isCovered) {
                     Box(
                         modifier =
                             Modifier
@@ -581,7 +605,7 @@ fun MiniPlayer(
                     ) {
                         LeftToRight {
                             LinearProgressIndicator(
-                                progress = { animatedProgress },
+                                progress = { progress },
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -999,12 +1023,14 @@ fun MiniPlayer(
                     }
                     // Desktop mini player button (JVM only)
                     if (getPlatform() == Platform.Desktop) {
-                        IconButton(onClick = { toggleMiniPlayer() }) {
-                            Icon(
-                                imageVector = SimpIcons.PictureInPictureAlt,
-                                tint = textColor,
-                                contentDescription = "Mini Player",
-                            )
+                        FeatureTip("desktop_mini_player") {
+                            IconButton(onClick = { toggleMiniPlayer() }) {
+                                Icon(
+                                    imageVector = SimpIcons.PictureInPictureAlt,
+                                    tint = textColor,
+                                    contentDescription = "Mini Player",
+                                )
+                            }
                         }
                     }
                     var isVolumeSliding by rememberSaveable {

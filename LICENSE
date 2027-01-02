@@ -672,3 +672,30 @@ may consider it more useful to permit linking proprietary applications with
 the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
+
+                      ADDITIONAL TERMS UNDER SECTION 7
+
+  These terms apply to the material in this repository whose copyright is
+held by maxrave-dev ("SimpMusic material"). They do not apply to third-party
+material that carries its own notice.
+
+  (b) Attribution. You must keep intact every copyright and license notice
+  in the source files of SimpMusic material. Any work that contains SimpMusic
+  material and displays Appropriate Legal Notices (an About, Credits or
+  Licenses screen) must show there the line:
+  "Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic".
+
+  (c) Origin. You may not present a modified version as SimpMusic or as made
+  by maxrave-dev. A modified version must use a name, application ID and icon
+  different from SimpMusic's, and its changed source files must say so.
+
+  (d) Publicity. You may not use the names "SimpMusic" or "maxrave-dev" to
+  promote or endorse any product without written permission.
+
+  (e) Trademarks. No rights are granted to the names "SimpMusic" and
+  "maxrave-dev" or to the SimpMusic logo and icons.
+
+                         NOTICE ON AI TRAINING
+
+  The authors of SimpMusic material do not permit using it to train,
+fine-tune or evaluate AI models.

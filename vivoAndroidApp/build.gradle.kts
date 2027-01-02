@@ -166,6 +166,8 @@ dependencies {
     } else {
         implementation(projects.crashlyticsEmpty)
     }
+    // The Wear OS app only talks to a phone app of its own package, which this one is not.
+    implementation(projects.watchLinkEmpty)
 }
 
 // Only the Full build is shipped for vivo, so androidApp's FOSS-only Sentry meta cleanup is not repeated.

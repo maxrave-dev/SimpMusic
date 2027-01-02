@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.player.content
 
 import androidx.compose.animation.core.Animatable
@@ -6,6 +25,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -106,12 +127,16 @@ private fun Int.toKhzLabel(): String {
  * Everything a Now Playing content layer reads. The shell ([com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent])
  * owns the ViewModel collection, palette animation, sheets/dialogs and gesture state machines;
  * a content composable only renders from this snapshot.
+ *
+ * The position moves twenty times a second, so it comes in as a [State] the shell never reads itself: a new
+ * object of this class makes everything that takes it run again. Read [timelineState] and [sliderValue] as
+ * deep as they are shown, and [loading], [crossfading], [live] and [totalMs] where the position does not matter.
  */
 @Stable
 class NowPlayingContentState(
     val screenData: NowPlayingScreenData,
     val controllerState: ControlState,
-    val timelineState: TimeLine,
+    private val timeline: State<TimeLine>,
     val timelineFlow: StateFlow<TimeLine>,
     val likeStatus: Boolean,
     // The add-to-YouTube-Liked request is still waiting for YouTube.
@@ -131,7 +156,7 @@ class NowPlayingContentState(
     /** The covers of the crossfade that is running, or of the last one. */
     val outgoingCover: String?,
     val incomingCover: String?,
-    val sliderValue: Float,
+    private val slider: State<Float>,
     /** Draws the bar from the outgoing song's length to this one's: a slider shows `sliderHandover.shown(sliderValue / 100f)`. */
     val sliderHandover: SliderHandover,
     val currentLyricLineIndex: Int,
@@ -161,7 +186,17 @@ class NowPlayingContentState(
      * at startup is still being rebuilt: the same id the comments sheet uses.
      */
     val videoId: String? = null,
-)
+    /** Whether Settings has the agent on, and so its button stands beside Comments. */
+    val hasAgent: Boolean = false,
+) {
+    val timelineState: TimeLine get() = timeline.value
+    val sliderValue: Float get() = slider.value
+
+    val loading: Boolean by derivedStateOf { timeline.value.loading }
+    val crossfading: Boolean by derivedStateOf { timeline.value.isCrossfading }
+    val live: Boolean by derivedStateOf { timeline.value.isLive }
+    val totalMs: Long by derivedStateOf { timeline.value.total }
+}
 
 /**
  * Everything a Now Playing content layer can do. All callbacks land in the shell, which owns
@@ -170,7 +205,6 @@ class NowPlayingContentState(
 @Stable
 class NowPlayingContentActions(
     val onUIEvent: (UIEvent) -> Unit,
-    val onSeekToQueueIndex: (Int) -> Unit,
     val onArtworkBitmap: (ImageBitmap) -> Unit,
     val onSliderChange: (Float) -> Unit,
     val onSliderChangeFinished: () -> Unit,
@@ -186,6 +220,8 @@ class NowPlayingContentActions(
     val onShowComments: () -> Unit,
     /** Opens the comments sheet with [draft] already in its box (the SoundCloud style's emoji). */
     val onWriteComment: (draft: String) -> Unit,
+    /** Opens the agent's chat about the song that plays. */
+    val onShowAgent: () -> Unit,
     val onShowFullscreenLyrics: () -> Unit,
     val onShowVoteDialog: () -> Unit,
     /** Writes the lyrics timing offset — the same value Settings › Lyrics edits. */
@@ -193,10 +229,5 @@ class NowPlayingContentActions(
     val onEnterFullscreenVideo: () -> Unit,
     val onDismiss: () -> Unit,
     val onToolbarVisibilityChange: (Boolean) -> Unit,
-    /** Reorders the queue. `from`/`to` are absolute indices into [NowPlayingContentState.artworkQueue]. */
-    val onMoveQueueItem: (from: Int, to: Int) -> Unit,
-    /** Removes one queue entry. `index` is an absolute index into [NowPlayingContentState.artworkQueue]. */
-    val onRemoveQueueItem: (index: Int) -> Unit,
-    /** Opens the full song sheet for one queue entry; `index` is absolute, as above. */
-    val onQueueItemMore: (index: Int, track: Track) -> Unit,
+    val onQueueItemMore: (Track) -> Unit,
 )

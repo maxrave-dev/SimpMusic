@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.TipLayer
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -1208,7 +1228,7 @@ private fun AnimatedWord(
                 translationY = -eased * EMP_RISE_EM * amount * fontPx
             },
     ) {
-        if (!wordIsLeftToRight) {
+        if (!wordIsLeftToRight || word.needsComplexShaping()) {
             // Keep Arabic shaping and combining marks intact, including RTL words in an LTR line.
             ShapedLyricsWord(
                 word = word,
@@ -1318,6 +1338,19 @@ private fun AnimatedWord(
     }
 }
 
+// Scripts whose letters join or carry marks(Devanagari and other indic scripts)
+// break when drawn one character at a time
+private fun String.needsComplexShaping(): Boolean =
+    any { c ->
+        c.code in 0x0300..0x036F ||
+            c.code in 0x0900..0x0DFF ||
+            c.code in 0x0E00..0x0FFF ||
+            c.code in 0x1000..0x109F ||
+            c.code in 0x1780..0x17FF ||
+            c.code == 0x200C ||
+            c.code == 0x200D
+    }
+
 @Composable
 private fun ShapedLyricsWord(
     word: String,
@@ -1407,21 +1440,24 @@ fun FullscreenLyricsSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RectangleShape,
     ) {
-        FullscreenLyricsContent(
-            sharedViewModel = sharedViewModel,
-            navController = navController,
-            color = color,
-            state = state,
-            actions = actions,
-            nowPlayingStyle = nowPlayingStyle,
-            // A dismiss the page asks for itself slides the sheet away before it leaves
-            // composition, instead of cutting it off mid-screen.
-            onDismiss = {
-                coroutineScope.launch {
-                    sheetState.hide()
-                    onDismiss()
-                }
-            },
-        )
+        // A tip layer of its own: it covers the player, whose tips must wait.
+        TipLayer {
+            FullscreenLyricsContent(
+                sharedViewModel = sharedViewModel,
+                navController = navController,
+                color = color,
+                state = state,
+                actions = actions,
+                nowPlayingStyle = nowPlayingStyle,
+                // A dismiss the page asks for itself slides the sheet away before it leaves
+                // composition, instead of cutting it off mid-screen.
+                onDismiss = {
+                    coroutineScope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                    }
+                },
+            )
+        }
     }
 }

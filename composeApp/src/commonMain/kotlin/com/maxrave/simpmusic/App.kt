@@ -1,5 +1,35 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic
 
+import androidx.compose.runtime.rememberUpdatedState
+import com.maxrave.simpmusic.ui.navigation.toDestination
+import com.maxrave.simpmusic.ui.tips.TipLayer
+import com.maxrave.domain.repository.WatchRepository
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
+import com.maxrave.domain.utils.isVersionBehind
+import com.maxrave.simpmusic.ui.component.WatchUpdateDialog
+import com.maxrave.simpmusic.ui.navigation.destination.home.WatchDestination
+import com.maxrave.simpmusic.ui.screen.home.watch.DOWNLOAD_PAGE
+import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -27,6 +57,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -55,15 +86,21 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import com.maxrave.common.LibraryChipType
+import com.maxrave.domain.data.model.aitools.AiToolViewKind
+import com.maxrave.domain.data.model.browse.LinkedPage
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -84,6 +121,9 @@ import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
 import com.maxrave.simpmusic.ui.component.LocalUserStarted
+import com.maxrave.simpmusic.ui.component.agent.AgentOverPage
+import com.maxrave.simpmusic.ui.component.agent.AgentPet
+import com.maxrave.simpmusic.ui.component.agent.PetHome
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
@@ -97,6 +137,8 @@ import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestinat
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
+import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.navigation.graph.AppNavigationGraph
@@ -106,6 +148,7 @@ import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
+import com.maxrave.simpmusic.ui.theme.LocalPageCovered
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowDark
@@ -144,6 +187,7 @@ import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.do_not_show_again
 import simpmusic.composeapp.generated.resources.download
 import simpmusic.composeapp.generated.resources.good_night
+import simpmusic.composeapp.generated.resources.later
 import simpmusic.composeapp.generated.resources.notification
 import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.sleep_timer_off
@@ -153,6 +197,9 @@ import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.update_available
 import simpmusic.composeapp.generated.resources.update_message
 import simpmusic.composeapp.generated.resources.yes
+import simpmusic.composeapp.generated.resources.youtube_session_expired_message
+import simpmusic.composeapp.generated.resources.youtube_session_expired_sign_in
+import simpmusic.composeapp.generated.resources.youtube_session_expired_title
 import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
@@ -176,6 +223,9 @@ fun App(
     val updateData by viewModel.updateResponse.collectAsStateWithLifecycle()
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
+    val youTubeSessionExpired by viewModel.youTubeSessionExpired.collectAsStateWithLifecycle()
+    // Every time the app comes on screen; the ViewModel stops asking once it has an answer.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.checkYouTubeSession() }
 
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
@@ -219,6 +269,10 @@ fun App(
         mutableStateOf(false)
     }
 
+    // Told by the full-screen player itself, for LocalPageCovered. Not on a tablet: its sheet is narrower than
+    // the window there, and the page shows on both sides of it.
+    var playerCovers by remember { mutableStateOf(false) }
+
     // Fullscreen
     var isInFullscreen by rememberSaveable {
         mutableStateOf(false)
@@ -232,11 +286,30 @@ fun App(
         mutableStateOf(false)
     }
 
+    // The watch app has to be on this phone's version. The phone goes first: this waits until the update check
+    // has found nothing newer for it, and until the watch is near enough to take a file.
+    val watchRepository = koinInject<WatchRepository>()
+    val watch by watchRepository.watch.collectAsStateWithLifecycle(null)
+    var watchUpdateAsked by rememberSaveable { mutableStateOf(false) }
+    val watchIsBehind =
+        watch?.let { isVersionBehind(it.versionName, VersionManager.getVersionName()) } == true &&
+            updateData?.let { !VersionManager.isBehind(it.tagName) } == true
+    val offerWatchUpdate = watchIsBehind && !watchUpdateAsked
+    // Asking for nearby watches costs a call every few seconds, so only while there is something to offer.
+    val watchIsNear by remember(offerWatchUpdate) {
+        if (offerWatchUpdate) watchRepository.peers.map { peers -> peers.any { it.connected && it.hasApp } } else flowOf(false)
+    }.collectAsStateWithLifecycle(false)
+    val showWatchUpdateDialog = offerWatchUpdate && watchIsNear
+
     // Every dialog this file raises on its own. Home's launch banner waits until none is up; see
     // LocalAppDialogOpen. (The banner waits for a running update check by itself.)
-    val appDialogOpen =
-        shouldShowUpdateDialog || showNotificationPermissionDialog ||
+    val otherAppDialogOpen =
+        shouldShowUpdateDialog || showWatchUpdateDialog || showNotificationPermissionDialog ||
             showDesktopNotificationPermissionDialog || sleepTimerState.isDone
+    val showYouTubeSessionExpiredDialog = youTubeSessionExpired && !otherAppDialogOpen
+    val appDialogOpen = otherAppDialogOpen || showYouTubeSessionExpiredDialog
+    val tipCoordinator = koinInject<FeatureTipCoordinator>()
+    LaunchedEffect(appDialogOpen) { tipCoordinator.setHold("app_dialog", appDialogOpen) }
 
     // Set by the first press or wheel scroll anywhere in the app this launch, or by opening Now
     // Playing. A launch banner that has not had its turn yet then waits for a later launch.
@@ -253,7 +326,8 @@ fun App(
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
         val data = intent.data
-        Logger.d("MainActivity", "onCreate: $data")
+        // A sign-in callback carries its token in the query: log only which callback it was.
+        Logger.d("MainActivity", "onCreate: ${if (data?.host?.endsWith("-auth") == true) "${data.scheme}://${data.host}" else data}")
         if (data != null) {
             // A link that launched the app can get here before NavHost, composed further down, has
             // set its graph, and navigating then throws. Wait here, before any setIntent(null):
@@ -276,6 +350,14 @@ fun App(
                 // of it. The token is handed straight to the shared view model, and the screen
                 // closes itself when it sees a session key appear.
                 token?.let { viewModel.completeLastfmLogin(it) }
+            } else if (data.scheme == "simpmusic" && data.host == "librefm-auth") {
+                // Libre.fm sends the user back here after they approve access: simpmusic://librefm-auth?token=….
+                // No navigation, as with Last.fm: the login screen is already open and closes itself
+                // once the session is stored.
+                val token = data.getQueryParameter("token")
+                Logger.d("MainActivity", "Libre.fm callback, token present: ${!token.isNullOrEmpty()}")
+                viewModel.setIntent(null)
+                token?.let { viewModel.completeLibrefmLogin(it) }
             } else if (data.scheme == "simpmusic" && data.host == "discord-auth") {
                 // Discord sends the user back here after they approve SimpMusic (Full builds):
                 // simpmusic://discord-auth?code=…&state=…. No navigation, as with Last.fm: the login
@@ -307,6 +389,9 @@ fun App(
                 // would lose a navigation waiting on these reads.
                 val localTrackingOn = viewModel.getLocalTrackingEnabled().first() == TRUE
                 val youTubeLoggedIn = viewModel.getYouTubeLoggedIn().first() == TRUE
+                val linkedPage = if (appPath == "playlist") data.getQueryParameter("list")?.let { viewModel.getLinkedPage(it) } else null
+                // A newer link that came during these waits is the one to follow, and its own run of this effect does.
+                if (viewModel.intent.value != intent) return@LaunchedEffect
                 viewModel.setIntent(null)
                 when (appPath) {
                     "watch" -> {
@@ -316,15 +401,7 @@ fun App(
                     }
 
                     "playlist" -> {
-                        data.getQueryParameter("list")?.let { playlistId ->
-                            if (playlistId.startsWith("OLAK5uy_")) {
-                                navController.navigate(AlbumDestination(browseId = playlistId))
-                            } else if (playlistId.startsWith("VL")) {
-                                navController.navigate(PlaylistDestination(playlistId = playlistId))
-                            } else {
-                                navController.navigate(PlaylistDestination(playlistId = "VL$playlistId"))
-                            }
-                        }
+                        linkedPage?.let { navController.navigateToLinkedPage(it) }
                     }
 
                     "channel", "c" -> {
@@ -430,26 +507,11 @@ fun App(
                         data
                             .getQueryParameter("list")
                             ?.let { playlistId ->
+                                // Asked before setIntent(null), which would cancel the wait, as above.
+                                val linkedPage = viewModel.getLinkedPage(playlistId)
+                                if (viewModel.intent.value != intent) return@LaunchedEffect
                                 viewModel.setIntent(null)
-                                if (playlistId.startsWith("OLAK5uy_")) {
-                                    navController.navigate(
-                                        AlbumDestination(
-                                            browseId = playlistId,
-                                        ),
-                                    )
-                                } else if (playlistId.startsWith("VL")) {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = playlistId,
-                                        ),
-                                    )
-                                } else {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = "VL$playlistId",
-                                        ),
-                                    )
-                                }
+                                navController.navigateToLinkedPage(linkedPage)
                             }
                     }
 
@@ -497,6 +559,7 @@ fun App(
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
+    LaunchedEffect(navBackStackEntry?.id) { tipCoordinator.onNavigated() }
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
         navBackStackEntry?.let { entry ->
@@ -557,6 +620,26 @@ fun App(
     }
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
+    val playerCoversPages by rememberUpdatedState(!isTabletLandscape)
+
+    // What an AI has the app show. The agent's sheet makes way by itself.
+    LaunchedEffect(Unit) {
+        var opened: Pair<Any, String?>? = null
+        viewModel.aiViews.collect { view ->
+            val page = view.toDestination()
+            if (page == null) {
+                if (view.kind == AiToolViewKind.QUEUE) viewModel.requestQueue(true) else viewModel.requestFullscreenLyrics()
+                isShowNowPlaylistScreen = true
+            } else {
+                if (playerCoversPages) isShowNowPlaylistScreen = false
+                // Not twice over itself. launchSingleTop would open one playlist in the place of another as well.
+                if (opened != page to navController.currentBackStackEntry?.id) {
+                    navController.navigate(page)
+                    opened = page to navController.currentBackStackEntry?.id
+                }
+            }
+        }
+    }
 
     AppTheme(
         themeMode = themeMode,
@@ -642,17 +725,19 @@ fun App(
                                 )
                             }
                             if (useFoldingBar) {
-                                LiquidGlassAppBottomNavigationBar(
-                                    navController = navController,
-                                    backdrop = backdrop,
-                                    viewModel = viewModel,
-                                    onOpenNowPlaying = { isShowNowPlaylistScreen = true },
-                                    isScrolledToTop = isScrolledToTop,
-                                    showAnalyticsTab = showAnalyticsTab,
-                                    showMixForYouTab = showMixForYouTab,
-                                    liquidGlass = isLiquidGlassEnabled == TRUE,
-                                ) { klass ->
-                                    viewModel.reloadDestination(klass)
+                                CompositionLocalProvider(LocalPageCovered provides (playerCovers && !isTablet)) {
+                                    LiquidGlassAppBottomNavigationBar(
+                                        navController = navController,
+                                        backdrop = backdrop,
+                                        viewModel = viewModel,
+                                        onOpenNowPlaying = { isShowNowPlaylistScreen = true },
+                                        isScrolledToTop = isScrolledToTop,
+                                        showAnalyticsTab = showAnalyticsTab,
+                                        showMixForYouTab = showMixForYouTab,
+                                        liquidGlass = isLiquidGlassEnabled == TRUE,
+                                    ) { klass ->
+                                        viewModel.reloadDestination(klass)
+                                    }
                                 }
                             } else {
                                 AppBottomNavigationBar(
@@ -668,6 +753,28 @@ fun App(
                 }
             },
             content = { innerPadding ->
+                // How wide Now Playing is beside the page, see where it is laid out.
+                val nowPlayingWidth: Density.(Int) -> Int = { whole ->
+                    (((whole - 80.dp.roundToPx()) * 0.35f).roundToInt() - if (isDesktopShell) 8.dp.roundToPx() else 0).coerceIn(0, whole)
+                }
+                // Above the pages, and outside of what glass records: it would draw all of that anew with each move of the pet.
+                val pet: @Composable () -> Unit = {
+                    if (isNavBarVisible && !isInFullscreen && (!isShowNowPlaylistScreen || isTabletLandscape)) {
+                        CompositionLocalProvider(
+                            LocalAppBackdrop provides backdrop,
+                            LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
+                        ) {
+                            AgentPet(
+                                home = PetHome.PAGES,
+                                ground = { height -> height - innerPadding.calculateBottomPadding().toPx() },
+                                // Now Playing beside the page: it goes there when it is put there, and does not begin on it.
+                                beside = { width -> if (isShowNowPlaylistScreen) nowPlayingWidth(width).toFloat() else 0f },
+                                navController = navController,
+                                onLeave = {},
+                            )
+                        }
+                    }
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -818,6 +925,7 @@ fun App(
                                         CompositionLocalProvider(
                                             LocalAppDialogOpen provides appDialogOpen,
                                             LocalNowPlayingOpen provides isShowNowPlaylistScreen,
+                                            LocalPageCovered provides (playerCovers && !isTablet),
                                             LocalUserStarted provides userStarted,
                                             // Glass action sheets opened from these screens refract it.
                                             LocalAppBackdrop provides backdrop,
@@ -839,6 +947,13 @@ fun App(
                                                     isScrolledToTop = it
                                                 },
                                             )
+                                            // Its sheet can open over the player, so it is not what the player covers.
+                                            CompositionLocalProvider(LocalPageCovered provides false) {
+                                                AgentOverPage(
+                                                    navController = navController,
+                                                    onLeave = { if (playerCoversPages) isShowNowPlaylistScreen = false },
+                                                )
+                                            }
                                         }
                                     }
                                     if (!isDesktopShell) {
@@ -865,11 +980,7 @@ fun App(
                                         // own width; otherwise it would follow the sidebar. On Desktop it is 8dp
                                         // less, the spacer it no longer has, so the card keeps its exact size.
                                         .layout { measurable, constraints ->
-                                            val width =
-                                                (
-                                                    ((constraints.maxWidth - 80.dp.roundToPx()) * 0.35f).roundToInt() -
-                                                        if (isDesktopShell) 8.dp.roundToPx() else 0
-                                                ).coerceIn(0, constraints.maxWidth)
+                                            val width = nowPlayingWidth(constraints.maxWidth)
                                             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                                             layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
                                         },
@@ -912,13 +1023,15 @@ fun App(
                                                 LocalAppBackdrop provides if (isDesktopShell) backdrop else null,
                                                 LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
                                             ) {
-                                                NowPlayingScreenContent(
-                                                    navController = navController,
-                                                    sharedViewModel = viewModel,
-                                                    isExpanded = true,
-                                                    dismissIcon = SimpIcons.ArrowForwardIos,
-                                                ) {
-                                                    isShowNowPlaylistScreen = false
+                                                TipLayer(modal = false) {
+                                                    NowPlayingScreenContent(
+                                                        navController = navController,
+                                                        sharedViewModel = viewModel,
+                                                        isExpanded = true,
+                                                        dismissIcon = SimpIcons.ArrowForwardIos,
+                                                    ) {
+                                                        isShowNowPlaylistScreen = false
+                                                    }
                                                 }
                                             }
                                         }
@@ -930,14 +1043,55 @@ fun App(
                     }
                 }
 
+                pet()
+
                 if (isShowNowPlaylistScreen && !isTabletLandscape) {
                     ForceDarkContent {
                         NowPlayingScreen(
                             navController = navController,
+                            onCover = { playerCovers = it },
                         ) {
                             isShowNowPlaylistScreen = false
                         }
                     }
+                }
+
+                if (showYouTubeSessionExpiredDialog) {
+                    AlertDialog(
+                        onDismissRequest = viewModel::dismissYouTubeSessionExpired,
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    viewModel.dismissYouTubeSessionExpired()
+                                    // On a phone the player is a full-screen sheet and would hide the login page.
+                                    isShowNowPlaylistScreen = false
+                                    navController.navigate(LoginDestination) { launchSingleTop = true }
+                                },
+                            ) {
+                                Text(
+                                    stringResource(Res.string.youtube_session_expired_sign_in),
+                                    color = LocalContentColor.current,
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = viewModel::dismissYouTubeSessionExpired) {
+                                Text(
+                                    stringResource(Res.string.later),
+                                    color = LocalContentColor.current,
+                                )
+                            }
+                        },
+                        title = {
+                            Text(
+                                stringResource(Res.string.youtube_session_expired_title),
+                                style = typo().titleSmall,
+                            )
+                        },
+                        text = {
+                            Text(stringResource(Res.string.youtube_session_expired_message))
+                        },
+                    )
                 }
 
                 if (sleepTimerState.isDone) {
@@ -976,6 +1130,18 @@ fun App(
                     )
                 }
 
+                watch?.takeIf { showWatchUpdateDialog }?.let { old ->
+                    WatchUpdateDialog(
+                        watch = old,
+                        onDismiss = { watchUpdateAsked = true },
+                        onDownload = {
+                            watchUpdateAsked = true
+                            // The Watch page is where the downloaded file goes next, so it waits behind the browser.
+                            navController.navigate(WatchDestination) { launchSingleTop = true }
+                            openUrl(DOWNLOAD_PAGE)
+                        },
+                    )
+                }
                 if (shouldShowUpdateDialog) {
                     val response = updateData ?: return@Scaffold
                     AlertDialog(
@@ -1186,3 +1352,10 @@ fun App(
         )
     }
 }
+
+private fun NavController.navigateToLinkedPage(page: LinkedPage) =
+    when (page.kind) {
+        LinkedPage.Kind.ALBUM -> navigate(AlbumDestination(browseId = page.id))
+        LinkedPage.Kind.PLAYLIST -> navigate(PlaylistDestination(playlistId = page.id))
+        LinkedPage.Kind.PODCAST -> navigate(PodcastDestination(podcastId = page.id))
+    }

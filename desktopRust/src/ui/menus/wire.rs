@@ -1,0 +1,108 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
+//! What a menu makes of what the server says about the queue and a song while it is open.
+
+use crate::{
+    api::menu::{Facts, Song},
+    models::player::Sleep,
+    t, tn,
+};
+
+impl Facts {
+    pub(super) fn queue_never_ends(&self) -> bool {
+        self.queue.never_ends
+    }
+
+    pub(super) fn add_to_queue_label(&self) -> &'static str {
+        if self.queue.size == 0 {
+            t!(create_new_queue_and_play)
+        } else {
+            t!(add_to_queue)
+        }
+    }
+}
+
+/// entities/DownloadState.kt; anything else reads as not downloaded.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Download {
+    None,
+    Running,
+    Done,
+}
+
+impl Song {
+    pub(super) fn download(&self) -> Download {
+        match self.download_state {
+            1 | 2 => Download::Running,
+            3 => Download::Done,
+            _ => Download::None,
+        }
+    }
+    /// A broadcast has no file to keep.
+    pub(super) fn download_refused(&self) -> bool {
+        self.is_live && self.download_state == 0
+    }
+    pub(super) fn artist_names(&self) -> String {
+        let names: Vec<_> = self.artists.iter().map(|a| a.name.as_str()).collect();
+        names.join(", ")
+    }
+}
+
+impl Sleep {
+    pub(super) fn running(self) -> bool {
+        self.minutes > 0 || self.songs > 0 || self.at_queue_end
+    }
+    pub(super) fn label(self) -> String {
+        if self.at_queue_end {
+            t!(sleep_timer_end_of_queue).into()
+        } else if self.songs == 1 {
+            t!(sleep_timer_end_of_song).into()
+        } else if self.songs > 1 {
+            tn!(sleep_timer_songs_left, self.songs, self.songs)
+        } else {
+            t!(sleep_timer, self.minutes)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{models::player::Sleep, t};
+
+    #[test]
+    fn a_running_timer_names_what_it_waits_for() {
+        let sleep = |minutes, songs, at_queue_end| Sleep {
+            minutes,
+            songs,
+            at_queue_end,
+            ..Sleep::default()
+        };
+        assert!(!sleep(0, 0, false).running());
+        for (timer, label) in [
+            (sleep(12, 0, false), t!(sleep_timer, 12)),
+            (sleep(0, 1, false), t!(sleep_timer_end_of_song).into()),
+            (sleep(0, 4, false), crate::tn!(sleep_timer_songs_left, 4, 4)),
+            (sleep(0, 0, true), t!(sleep_timer_end_of_queue).into()),
+        ] {
+            assert!(timer.running());
+            assert_eq!(timer.label(), label);
+        }
+    }
+}
