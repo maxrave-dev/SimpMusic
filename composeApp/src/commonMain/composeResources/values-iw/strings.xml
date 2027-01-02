@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="Song_and_artist_name">שיר • %1$s</string>
-    <string name="playlist_and_author">רשימת השמעה • %1$s</string>
+    <string name="playlist_and_author">פלייליסט • %1$s</string>
     <string name="album_and_artist_name">אלבום • %1$s</string>
     <string name="subscribers">%1$s מנויים</string>
     <string name="year_and_category">%1$s • %2$s</string>
@@ -10,16 +10,16 @@
     <string name="clear_search_history">נקה היסטוריית חיפוש</string>
     <string name="liked">אהבת</string>
     <string name="liked_songs">שירים שאהבת</string>
-    <string name="liked_songs_by">על ידי %1$s</string>
+    <string name="liked_songs_by">מאת %1$s</string>
     <plurals name="liked_songs_count">
         <item quantity="one">שיר %1$d</item>
         <item quantity="two">%1$d שירים</item>
         <item quantity="other">%1$d שירים</item>
     </plurals>
     <plurals name="library_artist_count">
-        <item quantity="one">זמר %1$d</item>
-        <item quantity="two">%1$d זמרים</item>
-        <item quantity="other">%1$d זמרים</item>
+        <item quantity="one">אמן %1$d</item>
+        <item quantity="two">%1$d אמנים</item>
+        <item quantity="other">%1$d אמנים</item>
     </plurals>
     <string name="library_favorite_empty_hint">לחץ על כפתור הלב בשיר כלשהו כדי לשמור אותו כאן.</string>
     <string name="like">לייק</string>
@@ -34,9 +34,9 @@
     <string name="live_badge">שידור חי</string>
     <string name="cache_size">%1$s מ"ב</string>
     <string name="favorite">מועדף</string>
-    <string name="followed">עוקב</string>
+    <string name="followed">במעקב</string>
     <string name="most_played">הכי מושמעים</string>
-    <string name="Downloaded">הורד</string>
+    <string name="Downloaded">שירים שהורדו</string>
     <string name="favorite_playlists">פלייליסטים מועדפים</string>
     <string name="no_favorite_playlists">אין פלייליסטים מועדפים</string>
     <string name="downloaded_playlists">פלייליסטים שהורדו</string>
@@ -152,7 +152,7 @@
     <string name="visit_blog">בקרו בבלוג</string>
     <string name="paypal">PayPal</string>
     <string name="title">כותרת</string>
-    <string name="custom_order">הזמנה מותאמת אישית</string>
+    <string name="custom_order">סדר מותאם אישית</string>
     <string name="album">אלבום</string>
     <string name="youtube_url">קישור ל-YouTube</string>
     <string name="download_url">הורד קישור</string>
@@ -261,7 +261,7 @@
     <string name="your_youtube_playlists">הפלייליסטים שלך ב-YouTube</string>
     <string name="no_YouTube_playlists">אין פלייליסטים ב-YouTube</string>
     <string name="track">רצועה/ות</string>
-    <string name="save_to_local_playlist">שמור הפלייליסט המקומי</string>
+    <string name="save_to_local_playlist">שמור כפלייליסט מקומי</string>
     <string name="added_local_playlist">נוסף פלייליסט מקומי</string>
     <string name="sync">סנכרן עם YouTube Music</string>
     <string name="synced">מסונכרן עם YouTube Music</string>
@@ -281,6 +281,16 @@
     <string name="update_playlist">עדכן פלייליסט מ-YouTube Music</string>
     <string name="backup_create_success">הגיבוי נוצר בהצלחה</string>
     <string name="backup_create_failed">יצירת הגיבוי נכשלה</string>
+    <string name="lyrics_sources">מקורות מילים</string>
+    <string name="lyrics_sources_off">כל המקורות כבויים</string>
+    <string name="log_in_to_spotify_first">התחבר ל-Spotify תחילה</string>
+    <string name="prefer_word_by_word">העדף מילה-במילה</string>
+    <string name="prefer_word_by_word_description">המשך לחפש ברשימה כאשר למקור יש רק מילים מסונכרנות לפי שורה</string>
+    <string name="find_other_lyrics">מצא מילים אחרות</string>
+    <string name="use_these_lyrics">השתמש במילים האלו</string>
+    <string name="back_to_automatic_lyrics">חזור למילים אוטומטיות</string>
+    <string name="find_lyrics_nothing">לא נמצאו מילים. נסה לשנות את הכותרת או את האמן.</string>
+    <string name="find_lyrics_no_answer">אין תשובה מ-%1$s</string>
     <string name="use_ai_translation">השתמש בבינה מלאכותית לתרגום מילים</string>
     <string name="use_ai_translation_description">הפעל תרגום מילים לשירים בעזרת בינה מלאכותית</string>
     <string name="translation_language">שפת התרגום</string>
@@ -317,8 +327,8 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="such_as_music_video_lyrics_video_podcasts_and_more">כגון קליפ מוזיקה, וידאו מילים, פודקאסטים, ועוד</string>
     <string name="radio_audio_only">נגן גרסת אודיו במקום קליפ מוזיקה ב"מצב רדיו"</string>
     <string name="radio_audio_only_description">נגן את גרסת האודיו במקום הקליפים כשיש כאלו, ודלג על רמיקסים ומאש-אפים שקיימים רק כקליפי מוזיקה. פלייליסטים ואלבומים לא מושפעים מהגדרה זו</string>
-    <string name="skip_ai_artists">דלג על אמנים שנוצרו ב-AI ברדיו</string>
-    <string name="skip_ai_artists_description">מדלג על ערוצים מ-AiSList, רשימה קהילתית של ערוצי AI (CC BY-NC 4.0) שמתעדכנת מדי יום. פלייליסטים ואלבומים לא מושפעים</string>
+    <string name="skip_ai_artists">דלג על אמני בינה מלאכותית ברדיו</string>
+    <string name="skip_ai_artists_description">מדלג על ערוצים מ-AiSList, רשימה קהילתית של ערוצי בינה מלאכותית (CC BY-NC 4.0) שמתעדכנת מדי יום. פלייליסטים ואלבומים לא מושפעים</string>
     <string name="video_quality">איכות וידאו</string>
     <plurals name="n_song">
         <item quantity="one">%d שיר</item>
@@ -416,7 +426,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="offline_mode">מצב לא מקוון</string>
     <string name="added_to_youtube_liked">נוסף לרשימת התכנים שאהבת ב-YouTube</string>
     <string name="removed_from_youtube_liked">הוסר מרשימת התכנים שאהבת ב-YouTube</string>
-    <string name="dislike_on_youtube">דיסלייק (YouTube Music לא ימליץ על שיר זה לעתים קרובות)</string>
+    <string name="dislike_on_youtube">דיסלייק (YouTube Music ימליץ על השיר הזה לעתים רחוקות יותר)</string>
     <string name="disliked">ביצעת דיסלייק</string>
     <string name="disliking">מבצע דיסלייק…</string>
     <string name="home_limit">אחזר את מגבלת נתוני הבית</string>
@@ -516,6 +526,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="proxy_password_message">אנא הקלידו את הסיסמא של הפרוקסי שלכם (אופציונלי)</string>
     <string name="five_seconds">חמש שניות</string>
     <string name="lyrics_provider_lrc">מילים מסופקות על ידי LRCLIB</string>
+    <string name="lyrics_provided_by">מילים מסופקות על ידי %1$s</string>
     <string name="sync_first">סנכרן את הפלייליסט הזה ל-YouTube Music קודם</string>
     <string name="endless_queue">תור ללא הפסקה</string>
     <string name="continue_playing_endless_subtitle">מוסיף שירים דומים אוטומטית כשתור ההשמעה נגמר</string>
@@ -564,7 +575,6 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="ai_api_key">מפתח ה-API שלך לבינה מלאכותית</string>
     <string name="invalid_api_key">מפתח API לא תקין</string>
     <string name="custom_ai_model_id">מזהה מודל בינה מלאכותית מותאם אישית</string>
-    <string name="default_models">מודלי בחירת המחדל הם "gemini-2.0-flash" ו-"gpt-4o"</string>
     <string name="invalid">לא תקין</string>
     <string name="ai_model_id_required">נדרש עבור ספק זה</string>
     <string name="default_model_kilo">המודל המוגדר כברירת מחדל הוא "kilo-auto/free"</string>
@@ -649,6 +659,10 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="scroll_long_text_description">כותרות ושמות ארוכים מדי לשורה שלהם יפעילו גלילה לרוחב. כבה כדי לשמור אותם דוממים</string>
     <string name="use_system_font">השתמש בגופן המערכת</string>
     <string name="use_system_font_description">הצג טקסט בגופן של המכשיר שלך במקום Poppins</string>
+    <string name="text_size">גודל טקסט</string>
+    <string name="text_size_small">קטן</string>
+    <string name="text_size_default">ברירת מחדל</string>
+    <string name="text_size_large">גדול</string>
     <string name="your_library">הספרייה שלך</string>
     <string name="play_explicit_content">נגן תוכן מפורש</string>
     <string name="play_explicit_content_description">הפעל כדי לנגן תוכן מפורש</string>
@@ -675,8 +689,8 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="listenbrainz">ListenBrainz</string>
     <string name="log_in_to_listenbrainz">התחבר ל-ListenBrainz</string>
     <string name="log_out_from_listenbrainz">התנתק מ-ListenBrainz</string>
-    <string name="intro_login_to_listenbrainz">הדבק את אסימון המשתמש שלך כדי לבצע scrobble למה שאתה מאזין לו</string>
-    <string name="listenbrainz_scrobbling_info">שלח את מה שאתה מנגן לפרופיל ה-ListenBrainz שלך</string>
+    <string name="intro_login_to_listenbrainz">הדבק את אסימון המשתמש שלך כדי לבצע תיעוד למה שאתה מאזין לו</string>
+    <string name="listenbrainz_scrobbling_info">שלח את מה שאתה מאזין לו לפרופיל ה-ListenBrainz שלך</string>
     <string name="listenbrainz_user_token">אסימון משתמש של ListenBrainz</string>
     <string name="listenbrainz_token_message">העתק את אסימון המשתמש שלך מ-listenbrainz.org/settings והדבק אותו כאן.</string>
     <string name="user_token">אסימון משתמש</string>
@@ -922,7 +936,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="wrapped_clock_caption">%1$s ממה שניגנת היה בין %2$s ל-%3$s.</string>
     <string name="wrapped_biggest_day_title">יום אחד ניצח את כל האחרים</string>
     <string name="wrapped_biggest_day_plays">האזנות — נגד ממוצע טיפוסי של %1$s</string>
-    <string name="wrapped_biggest_day_caption">האזנת %1$s%2$s פעמים ביום הזה.</string>
+    <string name="wrapped_biggest_day_caption">האזנת ל-%2$s %1$s פעמים ביום ההוא.</string>
     <string name="wrapped_type_title">חמש קריאות על אופן ההאזנה שלך</string>
     <string name="wrapped_type_the">ה</string>
     <string name="wrapped_archetype_regular">רגיל</string>
@@ -931,10 +945,10 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="wrapped_archetype_devotee">מסור</string>
     <string name="wrapped_archetype_deep_diver">צוללן</string>
     <string name="wrapped_archetype_regular_desc">%1$s מהשנה הייתה מוזיקה. לא עושים בינג' למוזיקה — פשוט משאירים אותה דלוקה.</string>
-    <string name="wrapped_archetype_explorer_desc">%1$s מהאמנים ששמעת היו חדשים לך. המשכת ללכת.</string>
+    <string name="wrapped_archetype_explorer_desc">%1$s מהאמנים ששמעת היו חדשים לך. המשכת לחקור.</string>
     <string name="wrapped_archetype_omnivore_desc">ההאזנות שלך התפרסו על פני %1$s אמנים, אף אחד מהם לא היה אחראי.</string>
     <string name="wrapped_archetype_devotee_desc">%1$s מהשנה שלך הלכה לחמישה אמנים. אתה יודע בדיוק מה אתה אוהב.</string>
-    <string name="wrapped_archetype_deep_diver_desc">האזנת מחדש ל-%1$s מההאזנות שלך. אתה מוצא שיר ואתה נשאר בשבילו.</string>
+    <string name="wrapped_archetype_deep_diver_desc">האזנת מחדש ל-%1$s מההאזנות שלך. אתה מוצא שיר ונשאר איתו.</string>
     <string name="wrapped_decades_title">עד כמה רחוק הלכת</string>
     <string name="wrapped_decades_caption">נלקח מתוך %1$s האזנות שאלבומם נשא שנה. רדיו וסרטונים עצמאיים אינם נושאים שנה, לכן הם אינם מופיעים כאן.</string>
     <string name="wrapped_share_title">שנה שלמה, תמונה אחת</string>
@@ -1001,8 +1015,8 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="login_sync_code_expired">הקוד במחשב שלך פג. הצג אחד חדש וסרוק אותו שוב.</string>
     <string name="login_sync_failed">משהו השתבש. אנא נסה שוב.</string>
     <string name="library_sync_title">סנכרון ספרייה</string>
-    <string name="library_sync_not_paired_desktop">לא מקושר · שתף לייקים, אמנים, אלבומים, פודקאסטים, פלייליסטים להיסטוריה עם הטלפון שלך</string>
-    <string name="library_sync_not_paired_android">לא מקושר · שתף לייקים, אמנים, אלבומים, פודקאסטים, פלייליסטים להיסטוריה עם המחשב שלך</string>
+    <string name="library_sync_not_paired_desktop">לא מקושר · שתף לייקים, אמנים, אלבומים, פודקאסטים, פלייליסטים והיסטוריה עם הטלפון שלך</string>
+    <string name="library_sync_not_paired_android">לא מקושר · שתף לייקים, אמנים, אלבומים, פודקאסטים, פלייליסטים והיסטוריה עם המחשב שלך</string>
     <string name="library_sync_peer_synced">%1$s  · סונכרן %2$s</string>
     <string name="library_sync_peer_not_synced">%1$s · עדיין לא סונכרן</string>
     <string name="library_sync_just_now">ממש עכשיו</string>
@@ -1075,7 +1089,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="receipt_share_title">שתף את הקבלה שלך</string>
     <string name="receipt_order">הזמנה #%1$s עבור %2$s</string>
     <string name="receipt_order_anonymous">הזמנה #%1$s</string>
-    <string name="receipt_date">%1$s,%2$s%3$s,%4$s</string>
+    <string name="receipt_date">%1$s,%2$s %3$s,%4$s</string>
     <string name="receipt_qty">כמות</string>
     <string name="receipt_item">פריט</string>
     <string name="receipt_amount">אורך</string>
@@ -1195,7 +1209,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="browser_login_rejected">לא ניתן היה לאמת את הכניסה. בדוק את החיבור שלך, או היכנס שוב בפרופיל דפדפן זה ורענן.</string>
     <string name="browser_login_refresh">רענן פרופילי דפדפן</string>
     <string name="soundcloud_play_count_info">%1$s - מידע על השיר</string>
-    <string name="replay_mix">נגן מיקס מחדש</string>
+    <string name="replay_mix">מיקס ניגון מחדש</string>
     <string name="replay_mix_subtitle">המושמעים ביותר לאחרונה · מתעדכן מדי יום</string>
     <string name="app_icon_title">סמל האפליקציה</string>
     <string name="app_icon_liquid_glass">זכוכית נוזלית</string>
