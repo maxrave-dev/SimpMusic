@@ -194,7 +194,7 @@ impl Render for WindowBar {
         );
         let ink = Theme::current(cx).scheme.on_surface_variant;
         let agent = mark.map(|mark| {
-            BarButton {
+            let button = BarButton {
                 glyph: Some(mark.ink(ink).into_any_element()),
                 ..button(
                     "home-agent",
@@ -203,8 +203,8 @@ impl Render for WindowBar {
                     24.,
                     Box::new(|_, _, cx| agent::show(false, cx)),
                 )
-            }
-            .into_any_element()
+            };
+            Tipped::new("home_agent", button).into_any_element()
         });
         let account_pill = window_bar::pill(
             agent.into_iter().chain([
@@ -225,13 +225,18 @@ impl Render for WindowBar {
                     Box::new(|_, _, cx| nav::open(Route::Notifications, cx)),
                 )
                 .into_any_element(),
-                button(
-                    "home-settings",
-                    t!(settings),
-                    Icon::Settings,
-                    22.,
-                    Box::new(|_, _, cx| nav::open(Route::Settings, cx)),
+                // Where the agent is switched on, for whom it is off.
+                Tipped::new(
+                    "home_ai",
+                    button(
+                        "home-settings",
+                        t!(settings),
+                        Icon::Settings,
+                        22.,
+                        Box::new(|_, _, cx| nav::open(Route::Settings, cx)),
+                    ),
                 )
+                .enabled(agent::is_off(cx))
                 .into_any_element(),
             ]),
             cx,

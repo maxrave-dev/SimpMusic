@@ -76,6 +76,10 @@ class AgentViewModel(
     private val _isOn = MutableStateFlow(false)
     val isOn: StateFlow<Boolean> = _isOn
 
+    /** It has been read, and it is off. For a moment after the start neither this nor [isOn] is so. */
+    private val _isOff = MutableStateFlow(false)
+    val isOff: StateFlow<Boolean> = _isOff
+
     /** Null until it is known whether there is a key. */
     private val _isSetUp = MutableStateFlow<Boolean?>(null)
     val isSetUp: StateFlow<Boolean?> = _isSetUp
@@ -100,7 +104,12 @@ class AgentViewModel(
     val memories: StateFlow<List<AgentMemory>?> = _memories
 
     init {
-        viewModelScope.launch { tools.settings.collect { _isOn.value = it.isAgentOn } }
+        viewModelScope.launch {
+            tools.settings.collect {
+                _isOn.value = it.isAgentOn
+                _isOff.value = !it.isAgentOn
+            }
+        }
         viewModelScope.launch { dataStoreManager.isAiSetUp.collect { _isSetUp.value = it } }
         viewModelScope.launch { dataStoreManager.aiProvider.collect { _provider.value = it } }
         viewModelScope.launch { memory.memories.collect { _memories.value = it } }

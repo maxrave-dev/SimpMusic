@@ -56,6 +56,7 @@ pub(super) fn switch(rows: &Rows) -> SettingItem {
         rows.settings.ai_tools.apps.enabled,
         choose(rows, |on| AiChoice::On(AiUser::Apps, on)),
     )
+    .tip("ai_apps")
 }
 
 /// How AI apps get in: other devices, where they find this computer, and how one is set up.
@@ -184,8 +185,8 @@ pub(super) fn instructions(rows: &Rows) -> SettingItem {
     } else {
         line
     };
-    SettingItem::new(keys::AGENT_INSTRUCTIONS.0, t!(agent_instructions), subtitle).on_click(
-        rows.asks(|rows| {
+    let row = SettingItem::new(keys::AGENT_INSTRUCTIONS.0, t!(agent_instructions), subtitle)
+        .on_click(rows.asks(|rows| {
             let store = rows.store.clone();
             let written = rows.settings.text(keys::AGENT_INSTRUCTIONS).to_owned();
             Alert::field(
@@ -200,14 +201,21 @@ pub(super) fn instructions(rows: &Rows) -> SettingItem {
                     })
                 },
             )
-        }),
-    )
+        }));
+    if rows.settings.ai_tools.agent.enabled {
+        row.tip("ai_instructions")
+    } else {
+        row
+    }
 }
 
 /// The agent as a pet in the window (SettingScreen.kt).
 pub(super) fn pet(rows: &Rows) -> SettingItem {
-    rows.switch(keys::AGENT_PET, t!(agent_pet), t!(agent_pet_summary))
-        .enabled(rows.settings.ai_tools.agent.enabled)
+    let is_on = rows.settings.ai_tools.agent.enabled;
+    let row = rows
+        .switch(keys::AGENT_PET, t!(agent_pet), t!(agent_pet_summary))
+        .enabled(is_on);
+    if is_on { row.tip("ai_pet") } else { row }
 }
 
 /// The beginning of a long text, in one line.

@@ -177,6 +177,7 @@ internal class UsageStatistics(
                     "system_font" to key("system_font"),
                     "text_size" to textSize.lowercase(),
                     "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
+                    "tips" to (d.getString("feature_tips_enabled").first() != FALSE).toString(),
                 ),
             "settings_content" to
                 mapOf(
@@ -260,6 +261,8 @@ internal class UsageStatistics(
                     "lastfm_scrobble" to d.lastfmScrobbleEnabled.on(),
                     "listenbrainz_signed_in" to d.listenBrainzToken.isSet(),
                     "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
+                    "librefm_signed_in" to d.librefmSession.first().sessionKey.isNotEmpty().toString(),
+                    "teal_signed_in" to d.tealSession.first().did.isNotEmpty().toString(),
                     "sponsorblock" to d.sponsorBlockEnabled.on(),
                     "sponsorblock_categories" to d.getSponsorBlockCategories().sorted().joinToString(","),
                     "local_tracking" to d.localTrackingEnabled.on(),

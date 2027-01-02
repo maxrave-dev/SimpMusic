@@ -46,6 +46,7 @@ import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
 import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
 import com.maxrave.simpmusic.utils.MixCoverInterceptor
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
+import com.maxrave.simpmusic.viewModel.applyPendingRestore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,6 +90,10 @@ class SimpMusicApplication :
         configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
         // Before Koin: DiscordRepository is created at start and reads which login this build uses.
         configDiscord(BuildKonfig.discordClientId)
+        // The crash screen runs in a process of its own and needs none of this. It must not open the database:
+        // a broken one would take the crash screen down too, and a restore may be putting a new one in place.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getProcessName() != packageName) return
+        applyPendingRestore(this)
         startKoin {
             androidLogger(level = Level.DEBUG)
             androidContext(this@SimpMusicApplication)

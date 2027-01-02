@@ -44,7 +44,10 @@ import com.maxrave.simpmusic.extension.getSizeOfFile
 import com.maxrave.simpmusic.extension.zipInputStream
 import com.maxrave.simpmusic.extension.zipOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
@@ -54,11 +57,10 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.restore_success
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.util.Locale
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.thread
 
 actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): SettingsStorageSectionFraction? {
     val application: Context = getKoin().get()
@@ -118,80 +120,91 @@ actual suspend fun readPickedFile(uri: Uri): ByteArray {
         ?: error("Cannot open $uri")
 }
 
+private const val SETTINGS_FILE = "$SETTINGS_FILENAME.preferences_pb"
+
+/** Where a backup is unpacked. Read in full, the folder takes [pendingRestore]'s name, so that one is always whole. */
+private fun unpackingRestore(context: Context) = context.filesDir / "unpacking-restore"
+
+/** A whole backup, waiting for the next start to put it in place. */
+private fun pendingRestore(context: Context) = context.filesDir / "pending-restore"
+
+/** One at a time: a second restore would write into the folder the first is filling. */
+private val restoring = Mutex()
+
+/** Called before Koin opens the database and the settings, so nothing is replaced under a running app. */
+fun applyPendingRestore(context: Context) {
+    // Downloads can be thousands of files: they are moved out of the way here and deleted beside the start.
+    val discarded = context.filesDir / "discarded-restore"
+    fun discard(folder: File) {
+        discarded.mkdirs()
+        folder.renameTo(discarded / System.nanoTime().toString())
+    }
+
+    val unpacking = unpackingRestore(context)
+    if (unpacking.exists()) discard(unpacking)
+    val pending = pendingRestore(context)
+    if (pending.exists()) {
+        val targets =
+            mapOf(
+                SETTINGS_FILE to context.filesDir / "datastore" / SETTINGS_FILE,
+                DB_NAME to context.getDatabasePath(DB_NAME),
+                EXOPLAYER_DB_NAME to context.getDatabasePath(EXOPLAYER_DB_NAME),
+                DOWNLOAD_EXOPLAYER_FOLDER to context.filesDir / DOWNLOAD_EXOPLAYER_FOLDER,
+            )
+        val moved =
+            targets.all { (name, target) ->
+                val source = pending / name
+                if (!source.exists()) return@all true
+                // A -wal left by the old database would bring its content back.
+                listOf("-wal", "-shm", "-journal").forEach { File(target.path + it).delete() }
+                // A file is replaced in one step, a folder has to go first.
+                if (target.isDirectory) discard(target)
+                target.parentFile?.mkdirs()
+                source.renameTo(target)
+            }
+        if (moved) {
+            discard(pending)
+        } else {
+            Logger.e("BackupRestore", "Restore not finished, trying again at the next start")
+        }
+    }
+    if (discarded.exists()) thread { discarded.deleteRecursively() }
+}
+
 actual suspend fun restoreNative(
     commonRepository: CommonRepository,
     uri: Uri,
     getData: () -> Unit,
-) {
+): Unit = restoring.withLock {
     val application: Context = getKoin().get()
-    application.applicationContext.contentResolver.openInputStream(uri.toAndroidUri())?.use {
-        it.zipInputStream().use { inputStream ->
-            var entry =
-                try {
-                    inputStream.nextEntry
-                } catch (e: Exception) {
-                    null
+    val unpacking = unpackingRestore(application)
+    unpacking.deleteRecursively()
+    try {
+        val input = application.contentResolver.openInputStream(uri.toAndroidUri()) ?: error("Cannot open $uri")
+        input.zipInputStream().use { zip ->
+            // Read to the end before anything is replaced: each entry's CRC is checked as it finishes.
+            generateSequence { zip.nextEntry }
+                .filter { !it.isDirectory }
+                .filter { it.name in setOf(SETTINGS_FILE, DB_NAME, EXOPLAYER_DB_NAME) || it.name.startsWith("$DOWNLOAD_EXOPLAYER_FOLDER/") }
+                .forEach { entry ->
+                    require(".." !in entry.name) { "Backup entry outside its folder" }
+                    val target = unpacking / entry.name
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { zip.copyTo(it) }
                 }
-
-            var downloadFolderCleared = false
-
-            while (entry != null) {
-                Logger.d("BackupRestore", "Processing entry: ${entry.name}")
-                when {
-                    entry.name == "$SETTINGS_FILENAME.preferences_pb" -> {
-                        (application.filesDir / "datastore" / "$SETTINGS_FILENAME.preferences_pb")
-                            .outputStream()
-                            .use { outputStream ->
-                                inputStream.copyTo(outputStream)
-                            }
-                    }
-
-                    entry.name == DB_NAME -> {
-                        runBlocking(Dispatchers.IO) {
-                            commonRepository.databaseDaoCheckpoint()
-                            commonRepository.closeDatabase()
-                        }
-                        FileOutputStream(commonRepository.getDatabasePath()).use { outputStream ->
-                            inputStream.copyTo(outputStream)
-                        }
-                    }
-
-                    entry.name == EXOPLAYER_DB_NAME -> {
-                        FileOutputStream(application.getDatabasePath(EXOPLAYER_DB_NAME)).use { outputStream ->
-                            inputStream.copyTo(outputStream)
-                        }
-                    }
-
-                    entry.name.startsWith("$DOWNLOAD_EXOPLAYER_FOLDER/") -> {
-                        Logger.d("BackupRestore", "Found download entry: ${entry.name}")
-                        // Clear download folder on first encounter
-                        if (!downloadFolderCleared) {
-                            val downloadFolder = application.filesDir / DOWNLOAD_EXOPLAYER_FOLDER
-                            Logger.d("BackupRestore", "=== RESTORE: Download folder contents BEFORE clearing ===")
-                            debugFolderContents(downloadFolder)
-                            Logger.d("BackupRestore", "Clearing download folder: ${downloadFolder.absolutePath}")
-                            clearFolder(downloadFolder)
-                            Logger.d("BackupRestore", "=== RESTORE: Download folder contents AFTER clearing ===")
-                            debugFolderContents(downloadFolder)
-                            downloadFolderCleared = true
-                        }
-                        restoreFolder(entry.name, inputStream, "download")
-                    }
-
-                    else -> {
-                        Logger.d("BackupRestore", "Unhandled entry: ${entry.name}")
-                    }
-                }
-                entry = inputStream.nextEntry
-            }
         }
+        require((unpacking / DB_NAME).length() > 0) { "Backup contains no music database" }
+        val pending = pendingRestore(application)
+        pending.deleteRecursively()
+        check(unpacking.renameTo(pending)) { "Cannot keep the unpacked backup" }
+    } catch (e: Throwable) {
+        unpacking.deleteRecursively()
+        throw e
     }
-    // Final debug check
-    val downloadFolder = application.filesDir / DOWNLOAD_EXOPLAYER_FOLDER
-    Logger.d("BackupRestore", "=== RESTORE: Download folder contents AFTER RESTORE ===")
-    debugFolderContents(downloadFolder)
 
-    withContext(Dispatchers.Main) {
+    // Leaving Settings cancels the caller but does not take the restore back: the user picked the file and was
+    // told it is in progress, so it goes on to the restart.
+    withContext(NonCancellable + Dispatchers.Main) {
         showToast(getString(Res.string.restore_success), ToastGravity.Bottom)
 //                        mediaPlayerHandler.stopMediaService(application)
         stopService(application)
@@ -245,59 +258,6 @@ private fun debugFolderContents(
         } else if (file.isDirectory) {
             debugFolderContents(file, level + 1)
         }
-    }
-}
-
-private fun clearFolder(folder: File) {
-    if (folder.exists() && folder.isDirectory) {
-        Logger.d("BackupRestore", "Clearing folder: ${folder.absolutePath}")
-        folder.listFiles()?.forEach { file ->
-            if (file.isFile) {
-                Logger.d("BackupRestore", "Deleting file: ${file.name}")
-                file.delete()
-            } else if (file.isDirectory) {
-                clearFolder(file) // Recursive
-                Logger.d("BackupRestore", "Deleting directory: ${file.name}")
-                file.delete() // Delete empty directory
-            }
-        }
-    }
-}
-
-private fun restoreFolder(
-    entryName: String,
-    zipInputStream: ZipInputStream,
-    baseFolderName: String,
-) {
-    val application: Context = getKoin().get()
-    Logger.d("BackupRestore", "Restoring entry: $entryName")
-
-    // Extract relative path from entry name
-    val relativePath = entryName.removePrefix("$baseFolderName/")
-    val targetFile = application.filesDir / baseFolderName / relativePath
-
-    Logger.d("BackupRestore", "Target file path: ${targetFile.absolutePath}")
-    Logger.d("BackupRestore", "Relative path: $relativePath")
-
-    // Create parent directories if they don't exist
-    val parentCreated = targetFile.parentFile?.mkdirs()
-    Logger.d("BackupRestore", "Parent dir created: $parentCreated, parent exists: ${targetFile.parentFile?.exists()}")
-
-    try {
-        // Restore the file content
-        targetFile.outputStream().use { outputStream ->
-            val bytesWritten = zipInputStream.copyTo(outputStream)
-            Logger.d("BackupRestore", "Restored file: ${targetFile.name}, bytes: $bytesWritten")
-
-            // Verify file was created
-            if (targetFile.exists()) {
-                Logger.d("BackupRestore", "File exists after restore: ${targetFile.name}, size: ${targetFile.length()}")
-            } else {
-                Logger.e("BackupRestore", "File NOT created: ${targetFile.name}")
-            }
-        }
-    } catch (e: Exception) {
-        Logger.e("BackupRestore", "Error restoring file: ${targetFile.name}")
     }
 }
 

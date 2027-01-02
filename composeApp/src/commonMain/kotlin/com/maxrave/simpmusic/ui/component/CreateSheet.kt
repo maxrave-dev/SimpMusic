@@ -110,13 +110,17 @@ fun CreateActions(
     val room by koinInject<ListenTogetherRepository>().room.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var showPlaylistName by remember { mutableStateOf(false) }
-    val hasAgent by koinViewModel<AgentViewModel>().isOn.collectAsStateWithLifecycle()
+    val agent = koinViewModel<AgentViewModel>()
+    val hasAgent by agent.isOn.collectAsStateWithLifecycle()
+    val isAgentOff by agent.isOff.collectAsStateWithLifecycle()
     var showAgent by rememberSaveable { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onBackground
 
     val agentButton: @Composable () -> Unit = {
         if (hasAgent) {
-            IconButton(onClick = { showAgent = true }, modifier = Modifier.size(44.dp)) { AgentMark(tint = tint) }
+            FeatureTip("home_agent") {
+                IconButton(onClick = { showAgent = true }, modifier = Modifier.size(44.dp)) { AgentMark(tint = tint) }
+            }
         }
     }
     val createButton: @Composable () -> Unit = {
@@ -146,8 +150,11 @@ fun CreateActions(
     }
     val settingsButton: @Composable () -> Unit = {
         if (onSettings != null) {
-            IconButton(onClick = onSettings, modifier = Modifier.size(44.dp)) {
-                Icon(SimpIcons.Settings, contentDescription = stringResource(Res.string.settings), tint = tint)
+            // Where the agent is switched on, for whom it is off.
+            FeatureTip("home_ai", enabled = isAgentOff) {
+                IconButton(onClick = onSettings, modifier = Modifier.size(44.dp)) {
+                    Icon(SimpIcons.Settings, contentDescription = stringResource(Res.string.settings), tint = tint)
+                }
             }
         }
     }

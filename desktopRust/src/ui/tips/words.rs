@@ -32,17 +32,20 @@ macro_rules! tips {
     };
 }
 
-/// FeatureTips.kt, in its order, without the three whose controls only a phone has: search_recognize,
-/// library_cached and settings_android_auto.
+/// FeatureTips.kt, in its order, without the five whose controls only a phone has: search_recognize,
+/// library_cached, settings_android_auto, settings_watch and ai_siri. The server has to know each of them (tipIds).
 pub(super) const TIPS: &[Tip] = tips! {
+    "home_ai", "3.0.0", tip_home_ai_title, tip_home_ai_body;
+    "home_agent", "3.0.0", tip_home_agent_title, tip_home_agent_body;
     "home_create", "2.4.0", tip_home_create_title, tip_home_create_body;
     "home_avatar", "2.9.0", tip_home_avatar_title, tip_home_avatar_body;
     "home_moods", "0", tip_home_moods_title, tip_home_moods_body;
+    "home_speed_dial", "3.0.0", tip_home_speed_dial_title, tip_home_speed_dial_body;
     "search_filters", "0", tip_search_filters_title, tip_search_filters_body;
     "player_output", "2.10.0", tip_player_output_title, tip_player_output_body;
     "player_lyrics", "0", tip_player_lyrics_title, tip_player_lyrics_body;
     "player_comments", "2.4.0", tip_player_comments_title, tip_player_comments_body;
-    "player_queue", "0", tip_player_queue_title, tip_player_queue_body;
+    "player_queue", "3.0.0", tip_player_queue_title, tip_player_queue_body;
     "lyrics_share", "0", tip_lyrics_share_title, tip_lyrics_share_body;
     "menu_find_lyrics", "2.9.0", tip_menu_find_lyrics_title, tip_menu_find_lyrics_body;
     "menu_block", "2.9.0", tip_menu_block_title, tip_menu_block_body;
@@ -61,6 +64,11 @@ pub(super) const TIPS: &[Tip] = tips! {
     "settings_network", "2.9.0", tip_settings_network_title, tip_settings_network_body;
     "settings_devices", "2.6.0", tip_settings_devices_title, tip_settings_devices_body;
     "settings_scrobbling", "2.10.0", tip_settings_scrobbling_title, tip_settings_scrobbling_body;
+    "ai_agent", "3.0.0", tip_ai_agent_title, tip_ai_agent_body;
+    "ai_apple", "3.0.0", tip_ai_apple_title, tip_ai_apple_body;
+    "ai_apps", "3.0.0", tip_ai_apps_title, tip_ai_apps_body;
+    "ai_pet", "3.0.0", tip_ai_pet_title, tip_ai_pet_body;
+    "ai_instructions", "3.0.0", tip_ai_instructions_title, tip_ai_instructions_body;
     "desktop_sidebar", "2.4.0", tip_desktop_sidebar_title, tip_desktop_sidebar_body;
     "desktop_mini_player", "0", tip_desktop_mini_player_title, tip_desktop_mini_player_body;
 };

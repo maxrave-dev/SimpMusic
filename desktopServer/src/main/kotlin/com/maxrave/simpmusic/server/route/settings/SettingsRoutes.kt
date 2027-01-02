@@ -75,13 +75,16 @@ import kotlinx.serialization.json.booleanOrNull
 /** The ids of ui/tips/FeatureTips.kt. */
 internal val tipIds =
     listOf(
-        "home_create", "home_avatar", "home_moods", "search_recognize", "search_filters",
+        "home_ai", "home_agent", "home_create", "home_avatar", "home_moods", "home_speed_dial",
+        "search_recognize", "search_filters",
         "player_output", "player_lyrics", "player_comments", "player_queue", "lyrics_share",
         "menu_find_lyrics", "menu_block", "menu_sleep_timer", "menu_share_image",
         "library_replay_mix", "library_wrapped", "library_taste", "library_cached",
         "analytics_range", "analytics_receipt", "analytics_calendar", "artist_you_and", "artist_liked",
         "settings_media_quality", "settings_equalizer", "settings_network", "settings_devices",
-        "settings_android_auto", "settings_scrobbling", "desktop_sidebar", "desktop_mini_player",
+        "settings_android_auto", "settings_scrobbling", "settings_watch",
+        "ai_agent", "ai_apple", "ai_siri", "ai_apps", "ai_pet", "ai_instructions",
+        "desktop_sidebar", "desktop_mini_player",
     )
 
 @Serializable

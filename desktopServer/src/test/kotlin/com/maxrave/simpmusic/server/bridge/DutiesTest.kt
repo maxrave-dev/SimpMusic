@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -91,5 +92,14 @@ class DutiesTest {
         assertEquals(tipIds.size, tipIds.map(::tipSeenKey).toSet().size)
         assertEquals("feature_tip_seen_home_create", tipSeenKey("home_create"))
         assertTrue("home_create" in tipIds)
+    }
+
+    /** One that is not known here is never stored as seen, and comes back at every start. */
+    @Test
+    fun everyTipOfTheWindowIsKnown() {
+        val words = File("../desktopRust/src/ui/tips/words.rs").readText()
+        val shown = Regex("""^ {4}"(\w+)", "[\d.]+", tip_""", RegexOption.MULTILINE).findAll(words).map { it.groupValues[1] }.toList()
+        assertTrue("home_create" in shown)
+        assertEquals(emptyList<String>(), shown - tipIds.toSet())
     }
 }

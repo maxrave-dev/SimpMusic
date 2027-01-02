@@ -169,7 +169,7 @@ fun HomeSpeedDial(
         )
     }
     Column {
-        HomeSectionHeader(data = header, navController = navController, onPlayAll = {})
+        HomeSectionHeader(data = header, navController = navController, onPlayAll = {}, titleTip = "home_speed_dial")
         // The gap the other shelves get from the padding of their cards.
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
             if (maxWidth < PAGES_BELOW) SpeedDialPages(items, maxWidth, tile) else SpeedDialStrip(items, maxWidth, tile)

@@ -17,7 +17,7 @@
  * hosting service or app store.
  */
 
-use super::{Click, button::Clickable, text::Text};
+use super::{Click, button::Clickable, text::Text, tip::Tipped};
 use crate::{
     artwork::Picture,
     theme::{Theme, typography::Role},
@@ -83,6 +83,7 @@ pub struct SectionHeader {
     picture: Option<Picture>,
     action: Option<Click>,
     button: Option<SectionHeaderButton>,
+    tip: Option<&'static str>,
 }
 impl SectionHeader {
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
@@ -93,7 +94,13 @@ impl SectionHeader {
             picture: None,
             action: None,
             button: None,
+            tip: None,
         }
+    }
+    /// The tip that points at the title.
+    pub fn tip(mut self, id: &'static str) -> Self {
+        self.tip = Some(id);
+        self
     }
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
@@ -119,6 +126,19 @@ impl RenderOnce for SectionHeader {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let ink = Theme::current(cx).scheme.on_surface;
         let rtl = LayoutDirection::global(cx).is_rtl();
+        let words = Text::new(self.title.clone())
+            .role(Role::HeadlineMedium)
+            .color(ink)
+            .lines(1);
+        let words = match self.tip {
+            // As wide as the words alone, which is what the tip cuts out.
+            Some(tip) => div()
+                .flex()
+                .when(rtl, |d| d.flex_row_reverse())
+                .child(Tipped::new(tip, words))
+                .into_any_element(),
+            None => words.into_any_element(),
+        };
         let title = div()
             .relative()
             .flex()
@@ -141,12 +161,7 @@ impl RenderOnce for SectionHeader {
                             .filter(|s| !s.is_empty())
                             .map(|s| Text::new(s).role(Role::BodySmall)),
                     )
-                    .child(
-                        Text::new(self.title.clone())
-                            .role(Role::HeadlineMedium)
-                            .color(ink)
-                            .lines(1),
-                    ),
+                    .child(words),
             );
         let title = if let Some(action) = self.action {
             Clickable {

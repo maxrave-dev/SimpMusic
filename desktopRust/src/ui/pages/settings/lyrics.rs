@@ -310,13 +310,14 @@ pub fn ai(rows: &Rows, cx: &App) -> SettingGroup {
     let kilo = provider == KILO;
     let keyless = kilo || provider == APPLE;
     let has_key = settings.is_set(keys::AI_KEY);
+    let has_apple = settings
+        .options
+        .ai_providers
+        .iter()
+        .any(|it| it.id == APPLE);
     // Restored from another computer it can be chosen without being there, and then no key helps.
     let can_translate = if provider == APPLE {
-        settings
-            .options
-            .ai_providers
-            .iter()
-            .any(|it| it.id == APPLE)
+        has_apple
     } else {
         has_key || kilo
     };
@@ -335,26 +336,30 @@ pub fn ai(rows: &Rows, cx: &App) -> SettingGroup {
         0 => t!(agent_memory_summary).to_owned(),
         count => tn!(agent_things, count, count),
     };
+    let chooser = SettingItem::new(
+        keys::AI_PROVIDER.0,
+        t!(ai_provider),
+        provider_name(settings),
+    )
+    .on_click(rows.asks(move |rows| {
+        let store = rows.store.clone();
+        rows.pick(
+            rows.settings.text(keys::AI_PROVIDER),
+            t!(ai_provider),
+            &choices,
+            move |value, _, cx| {
+                store.update(cx, |store, cx| store.text(keys::AI_PROVIDER, value, cx))
+            },
+        )
+    }));
+    let chooser = if has_apple && provider != APPLE {
+        chooser.tip("ai_apple")
+    } else {
+        chooser
+    };
     let mut group = rows
         .group(t!(ai))
-        .row(
-            SettingItem::new(
-                keys::AI_PROVIDER.0,
-                t!(ai_provider),
-                provider_name(settings),
-            )
-            .on_click(rows.asks(move |rows| {
-                let store = rows.store.clone();
-                rows.pick(
-                    rows.settings.text(keys::AI_PROVIDER),
-                    t!(ai_provider),
-                    &choices,
-                    move |value, _, cx| {
-                        store.update(cx, |store, cx| store.text(keys::AI_PROVIDER, value, cx))
-                    },
-                )
-            })),
-        )
+        .row(chooser)
         .row(
             SettingItem::new(
                 keys::AI_KEY.0,
@@ -436,10 +441,12 @@ pub fn ai(rows: &Rows, cx: &App) -> SettingGroup {
             .enabled(can_translate),
         )
         .row(
-            SettingItem::new("agent", t!(agent), t!(agent_summary)).switch(
-                settings.ai_tools.agent.enabled,
-                ai_apps::choose(rows, |on| AiChoice::On(AiUser::Agent, on)),
-            ),
+            SettingItem::new("agent", t!(agent), t!(agent_summary))
+                .tip("ai_agent")
+                .switch(
+                    settings.ai_tools.agent.enabled,
+                    ai_apps::choose(rows, |on| AiChoice::On(AiUser::Agent, on)),
+                ),
         )
         .row(ai_apps::switch(rows))
         .row(data)

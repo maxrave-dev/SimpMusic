@@ -86,6 +86,7 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
             )
         }
         // The one tooltip coordinator for every window and screen.

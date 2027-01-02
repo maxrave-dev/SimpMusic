@@ -52,6 +52,8 @@ pub(crate) struct Edits {
 
 pub(crate) struct Agent {
     pub chat: Rc<Chat>,
+    /// The server has told of it. Until then it is not known whether it is switched on.
+    is_told: bool,
     /// The last one there was, kept while its dialog fades out.
     preview: Option<Rc<Preview>>,
     waiting: bool,
@@ -72,6 +74,7 @@ impl Global for Opened {}
 pub(crate) fn install(cx: &mut App) -> Entity<Agent> {
     let agent = cx.new(|_| Agent {
         chat: Rc::default(),
+        is_told: false,
         preview: None,
         waiting: false,
         edits: Edits::default(),
@@ -197,6 +200,14 @@ pub(crate) fn mark(cx: &App) -> Option<AgentMark> {
     })
 }
 
+/// It is known to be switched off in Settings.
+pub(crate) fn is_off(cx: &App) -> bool {
+    cx.try_global::<Installed>().is_some_and(|it| {
+        let agent = it.agent.read(cx);
+        agent.is_told && !agent.chat.is_on
+    })
+}
+
 /// Milliseconds since 1970.
 pub(crate) fn now() -> i64 {
     jiff::Timestamp::now().as_millisecond()
@@ -234,6 +245,7 @@ impl Agent {
             }));
         }
         self.chat = Rc::new(chat);
+        self.is_told = true;
         cx.notify();
     }
 

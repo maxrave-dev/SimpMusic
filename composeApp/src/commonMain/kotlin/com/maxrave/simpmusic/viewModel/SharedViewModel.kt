@@ -100,6 +100,7 @@ import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
+import com.maxrave.domain.repository.WatchRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.toLyrics
@@ -215,6 +216,7 @@ class SharedViewModel(
     private val librarySyncRepository: LibrarySyncRepository,
     private val usageStatisticsRepository: UsageStatisticsRepository,
     private val accountRepository: AccountRepository,
+    private val watchRepository: WatchRepository,
     private val aiToolsRepository: AiToolsRepository,
 ) : BaseViewModel() {
     /** Pages an AI has the app open. */
@@ -508,6 +510,7 @@ class SharedViewModel(
                         "marquee" to (d.getString(TITLE_MARQUEE_KEY).first() != FALSE).toString(),
                         "system_font" to key(SYSTEM_FONT_KEY),
                         "text_size" to d.getString(TEXT_SIZE_KEY).first().toTextSize().name.lowercase(),
+                        "tips" to (d.getString(FeatureTipKeys.ENABLED).first() != FALSE).toString(),
                         "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
                         *listOfNotNull(currentAppIcon()?.let { "app_icon" to it.name.lowercase() }).toTypedArray(),
                     ),
@@ -620,6 +623,8 @@ class SharedViewModel(
                         "lastfm_signed_in" to d.lastfmSessionKey.isSet(),
                         "lastfm_scrobble" to d.lastfmScrobbleEnabled.on(),
                         "listenbrainz_signed_in" to d.listenBrainzToken.isSet(),
+                        "librefm_signed_in" to d.librefmSession.first().sessionKey.isNotEmpty().toString(),
+                        "teal_signed_in" to d.tealSession.first().did.isNotEmpty().toString(),
                         "listenbrainz_scrobble" to d.listenBrainzScrobbleEnabled.on(),
                         "sponsorblock" to d.sponsorBlockEnabled.on(),
                         "sponsorblock_categories" to d.getSponsorBlockCategories().sorted().joinToString(","),
@@ -627,6 +632,8 @@ class SharedViewModel(
                     ),
                 "settings_other" to
                     Telemetry.attributes(
+                        // A watch whose SimpMusic has reported to this phone. Only Android can have one.
+                        *listOfNotNull(("watch_paired" to (watchRepository.watch.first() != null).toString()).takeIf { watchRepository.available }).toTypedArray(),
                         *listOfNotNull(("cache_limit" to d.maxSongCacheSize.first().toString()).takeIf { getPlatform() == Platform.Android }).toTypedArray(),
                         "auto_backup" to if (d.autoBackupEnabled.first() == TRUE) d.autoBackupFrequency.first() else "off",
                         "keep_backups" to d.autoBackupMaxFiles.first().toString(),

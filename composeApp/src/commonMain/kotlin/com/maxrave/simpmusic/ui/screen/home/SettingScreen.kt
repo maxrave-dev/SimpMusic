@@ -99,6 +99,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -228,6 +229,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -737,6 +739,8 @@ fun SettingScreen(
     val librarySyncState by viewModel.librarySyncState.collectAsStateWithLifecycle()
     val watchRepository = koinInject<WatchRepository>()
     val watch by watchRepository.watch.collectAsStateWithLifecycle(null)
+    // Looked up once: what answers this asks Play services again every few seconds for as long as it is listened to.
+    val hasWatch by produceState(false) { value = !watchRepository.peers.firstOrNull().isNullOrEmpty() }
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
@@ -1057,13 +1061,15 @@ fun SettingScreen(
                             onClick = { showLibrarySyncDialog = true },
                         )
                         if (watchRepository.available) {
-                            SettingItem(
-                                title = stringResource(Res.string.watch),
-                                subtitle =
-                                    watch?.let { stringResource(Res.string.watch_songs_downloaded, it.name, it.songCount) }
-                                        ?: stringResource(Res.string.watch_not_set_up),
-                                onClick = { navController.navigate(WatchDestination) },
-                            )
+                            FeatureTip("settings_watch", enabled = hasWatch) {
+                                SettingItem(
+                                    title = stringResource(Res.string.watch),
+                                    subtitle =
+                                        watch?.let { stringResource(Res.string.watch_songs_downloaded, it.name, it.songCount) }
+                                            ?: stringResource(Res.string.watch_not_set_up),
+                                    onClick = { navController.navigate(WatchDestination) },
+                                )
+                            }
                         }
                     }
                     SettingGroup(title = stringResource(Res.string.user_interface)) {
@@ -2411,30 +2417,32 @@ fun SettingScreen(
             }
             item(key = "AI") {
                 SettingGroup(title = stringResource(Res.string.ai)) {
-                    SettingItem(
-                        title = stringResource(Res.string.ai_provider),
-                        subtitle = aiProviderNames[aiProvider] ?: stringResource(Res.string.unknown),
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.ai_provider) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect = aiProviderNames.map { (provider, name) -> (provider == aiProvider) to name },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            val selected = state.selectOne?.getSelected()
-                                            viewModel.setAIProvider(
-                                                aiProviderNames.entries.firstOrNull { it.value == selected }?.key
-                                                    ?: DataStoreManager.AI_PROVIDER_OPENAI,
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
+                    FeatureTip("ai_apple", enabled = hasOnDeviceAi && !isApple) {
+                        SettingItem(
+                            title = stringResource(Res.string.ai_provider),
+                            subtitle = aiProviderNames[aiProvider] ?: stringResource(Res.string.unknown),
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.ai_provider) },
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = aiProviderNames.map { (provider, name) -> (provider == aiProvider) to name },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                val selected = state.selectOne?.getSelected()
+                                                viewModel.setAIProvider(
+                                                    aiProviderNames.entries.firstOrNull { it.value == selected }?.key
+                                                        ?: DataStoreManager.AI_PROVIDER_OPENAI,
+                                                )
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.ai_api_key),
                         subtitle = if (isHasApiKey) "XXXXXXXXXX" else "N/A",
@@ -2580,18 +2588,22 @@ fun SettingScreen(
                         switch = (useAITranslation to { viewModel.setAITranslation(it) }),
                         isEnable = isKeylessProvider || isHasApiKey && !isApple,
                     )
-                    SettingItem(
-                        title = stringResource(Res.string.agent),
-                        subtitle = stringResource(Res.string.agent_summary),
-                        switch = (aiTools.isAgentOn to { on -> viewModel.changeAiTools { it.copy(isAgentOn = on) } }),
-                    )
+                    FeatureTip("ai_agent") {
+                        SettingItem(
+                            title = stringResource(Res.string.agent),
+                            subtitle = stringResource(Res.string.agent_summary),
+                            switch = (aiTools.isAgentOn to { on -> viewModel.changeAiTools { it.copy(isAgentOn = on) } }),
+                        )
+                    }
                     val hasSiri = getPlatform() == Platform.iOS
                     if (hasSiri) {
-                        SettingItem(
-                            title = stringResource(Res.string.siri_enabled),
-                            subtitle = stringResource(Res.string.siri_enabled_summary),
-                            switch = (aiTools.isOutsideOn to { on -> viewModel.changeAiTools { it.copy(isOutsideOn = on) } }),
-                        )
+                        FeatureTip("ai_siri") {
+                            SettingItem(
+                                title = stringResource(Res.string.siri_enabled),
+                                subtitle = stringResource(Res.string.siri_enabled_summary),
+                                switch = (aiTools.isOutsideOn to { on -> viewModel.changeAiTools { it.copy(isOutsideOn = on) } }),
+                            )
+                        }
                     }
                     // What is ticked counts for the agent and for Siri alike.
                     AiAccessItems(
@@ -2604,40 +2616,44 @@ fun SettingScreen(
                         onAlert = viewModel::setAlertData,
                         onChange = viewModel::changeAiTools,
                     )
-                    SettingItem(
-                        title = stringResource(Res.string.agent_instructions),
-                        subtitle = agentInstructions.asSubtitle().ifEmpty { stringResource(Res.string.agent_instructions_summary) },
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.agent_instructions) },
-                                    textField =
-                                        SettingAlertState.TextFieldData(
-                                            label = runBlocking { getString(Res.string.agent_instructions) },
-                                            value = agentInstructions,
-                                            verifyCodeBlock = {
-                                                val length = it.trim().length
-                                                (length <= DataStoreManager.LONGEST_AGENT_INSTRUCTIONS) to
-                                                    "$length / ${DataStoreManager.LONGEST_AGENT_INSTRUCTIONS}"
+                    FeatureTip("ai_instructions", enabled = aiTools.isAgentOn) {
+                        SettingItem(
+                            title = stringResource(Res.string.agent_instructions),
+                            subtitle = agentInstructions.asSubtitle().ifEmpty { stringResource(Res.string.agent_instructions_summary) },
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.agent_instructions) },
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = runBlocking { getString(Res.string.agent_instructions) },
+                                                value = agentInstructions,
+                                                verifyCodeBlock = {
+                                                    val length = it.trim().length
+                                                    (length <= DataStoreManager.LONGEST_AGENT_INSTRUCTIONS) to
+                                                        "$length / ${DataStoreManager.LONGEST_AGENT_INSTRUCTIONS}"
+                                                },
+                                                isLong = true,
+                                            ),
+                                        message = runBlocking { getString(Res.string.agent_instructions_message) },
+                                        confirm =
+                                            runBlocking { getString(Res.string.save) } to { state ->
+                                                viewModel.setAgentInstructions(state.textField?.value ?: "")
                                             },
-                                            isLong = true,
-                                        ),
-                                    message = runBlocking { getString(Res.string.agent_instructions_message) },
-                                    confirm =
-                                        runBlocking { getString(Res.string.save) } to { state ->
-                                            viewModel.setAgentInstructions(state.textField?.value ?: "")
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.agent_pet),
-                        subtitle = stringResource(Res.string.agent_pet_summary),
-                        isEnable = aiTools.isAgentOn,
-                        switch = (agentPet to { viewModel.setAgentPet(it) }),
-                    )
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                    FeatureTip("ai_pet", enabled = aiTools.isAgentOn) {
+                        SettingItem(
+                            title = stringResource(Res.string.agent_pet),
+                            subtitle = stringResource(Res.string.agent_pet_summary),
+                            isEnable = aiTools.isAgentOn,
+                            switch = (agentPet to { viewModel.setAgentPet(it) }),
+                        )
+                    }
                     // To be read and cleared with the switch off too.
                     SettingItem(
                         title = stringResource(Res.string.agent_memory),

@@ -223,6 +223,9 @@ pub(super) fn shelf(
         .zip(data.subtitle.as_deref())
         .is_some_and(|(name, subtitle)| name.to_lowercase() == subtitle.to_lowercase());
     let mut title = SectionHeader::new("shelf-title", data.title.clone());
+    if !row.tiles.is_empty() {
+        title = title.tip("home_speed_dial");
+    }
     if quick {
         title = title.subtitle(t!(let_s_start_with_a_radio));
     } else if let Some(subtitle) = &data.subtitle {

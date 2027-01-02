@@ -144,6 +144,7 @@ import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import org.jetbrains.compose.resources.painterResource
@@ -227,6 +228,8 @@ fun HomeSectionHeader(
     data: HomeItem,
     navController: NavController,
     onPlayAll: () -> Unit,
+    /** The tip that points at the title. */
+    titleTip: String = "",
 ) {
     val channelId = data.channelId
     val moreEndpoint = data.moreEndpoint
@@ -291,13 +294,16 @@ fun HomeSectionHeader(
                     style = typo().bodySmall,
                 )
             }
-            Text(
-                text = data.title,
-                style = typo().headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            FeatureTip(titleTip) {
+                Text(
+                    text = data.title,
+                    style = typo().headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    // A tip cuts out the words alone.
+                    modifier = if (titleTip.isEmpty()) Modifier.fillMaxWidth() else Modifier,
+                )
+            }
         }
         if (moreEndpoint != null) {
             SectionHeaderButton(
